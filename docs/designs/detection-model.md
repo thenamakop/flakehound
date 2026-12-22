@@ -471,7 +471,19 @@ The entries in the table are **run problems**. They are shown, and they count as
 
 ### 3.7 Choosing the dialect
 
-Reports do not name the runner that wrote them. flakehound looks for signs that only one runner writes, such as `go.version` properties, a `pytest tests` root name or Surefire's schema link. Phase 2 sets the exact signs from real reports.
+Reports do not name the runner that wrote them. flakehound looks for signs that only one runner writes, set from real reports:
+
+| Dialect | Sign |
+| --- | --- |
+| `vitest` | The root is `testsuites` with `name="vitest tests"` |
+| `jest` | The root is `testsuites` with `name="jest tests"` |
+| `pytest` | The root is `testsuites` with `name="pytest tests"` |
+| `nextest` | The root is `testsuites` with a `uuid` attribute |
+| `gotestsum` | A `go.version` property before the first test |
+| `surefire` | The root's `xsi:noNamespaceSchemaLocation` ends with `surefire-test-report.xsd` |
+| `playwright` | The root is `testsuites` with an empty `id` and an empty `name` |
+
+The root names of Vitest, Jest and pytest can be changed in their settings. Such a report matches no sign.
 
 If no sign matches, or two dialects match, the generic dialect is used. It understands the retry elements in section 3.4 but has none of the exceptions in 3.2, 3.5 and 3.6. The result is fewer histories and more ambiguous ids, never a false `flaky`. A `dialect` option sets the runner by hand, and `doctor` shows which dialect was chosen for each file and why.
 

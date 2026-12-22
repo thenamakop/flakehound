@@ -30,7 +30,7 @@ export type TestResult =
   | { kind: 'ambiguous'; id: TestId; files: string[]; results: Attempt[] };
 
 export type Dialect =
-  'generic' | 'vitest' | 'jest' | 'pytest' | 'nextest' | 'go' | 'surefire' | 'playwright';
+  'generic' | 'vitest' | 'jest' | 'pytest' | 'nextest' | 'gotestsum' | 'surefire' | 'playwright';
 
 /** An entry that is not a test (design 3.6). It counts as a failure for `gate`. */
 export interface RunProblem {

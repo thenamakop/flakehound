@@ -1,0 +1,109 @@
+// What differs between runners (design 3), checked against reports the runners wrote.
+import { describe, expect, test } from 'vitest';
+import type { Dialect, ParsedJob } from './model.js';
+import { parseJUnit } from './parse.js';
+import { find, fixture, outcomes, parse, parseFixture, report } from './testing.js';
+
+const names = (job: ParsedJob) => job.tests.map((t) => t.id.name);
+const problems = (job: ParsedJob) => job.problems.map((p) => [p.name, p.outcome]);
+
+/** Every report is recognised; without its sign it is not; a dialect set by hand wins. */
+function signs(dialect: Dialect, files: string[], sign: RegExp): void {
+  test.each(files)('%s is recognised', async (file) => {
+    const job = await parseFixture(file);
+    expect(job.rejected).toEqual([]);
+    expect(job.reports).toEqual([{ report: file, dialect, reason: `signs of ${dialect}` }]);
+  });
+
+  test('without the sign the generic dialect is used, unless set by hand', async () => {
+    const [chunk] = fixture(files[0] as string).data as Uint8Array[];
+    const text = new TextDecoder().decode(chunk);
+    expect(text).toMatch(sign);
+    const stripped = report('r.xml', text.replace(new RegExp(sign, 'g'), ''));
+    expect((await parseJUnit([stripped])).reports[0]?.dialect).toBe('generic');
+    expect((await parseJUnit([stripped], { dialect })).reports[0]?.dialect).toBe(dialect);
+  });
+}
+
+describe('vitest', () => {
+  signs(
+    'vitest',
+    [
+      'vitest/main.xml',
+      'vitest/passed.xml',
+      'vitest/retry.xml',
+      'vitest/hooks.xml',
+      'vitest/load-error.xml',
+      'vitest/unhandled.xml',
+      'vitest/projects-default.xml',
+      'vitest/projects-named.xml',
+      'vitest/coverage.xml',
+    ],
+    / name="vitest tests"/,
+  );
+
+  test('the file is the suite and the source file', async () => {
+    const t = find(await parseFixture('vitest/main.xml'), 'checkout > rejects a wrong total');
+    expect(t.id).toMatchObject({
+      suite: 'tests/checkout.test.js',
+      classname: 'tests/checkout.test.js',
+    });
+    expect(t).toMatchObject({ file: 'tests/checkout.test.js' });
+    expect(outcomes(t)).toEqual(['failed']);
+  });
+
+  test('suite and classname are paths, so the checkout directory is removed', async () => {
+    const job = await parse(
+      '<testsuites name="vitest tests"><testsuite name="C:\\w\\a.test.ts"><testcase classname="C:\\w\\a.test.ts" name="a\\b"/></testsuite></testsuites>',
+      { checkoutDir: 'C:\\w' },
+    );
+    expect(job.tests[0]?.id).toEqual({ suite: 'a.test.ts', classname: 'a.test.ts', name: 'a\\b' });
+  });
+
+  test('a retry that passed leaves no trace, and soft assertions are one attempt', async () => {
+    const retried = await parseFixture('vitest/retry.xml');
+    expect(outcomes(find(retried, 'passes on the second try'))).toEqual(['passed']);
+    const soft = find(
+      await parseFixture('vitest/main.xml'),
+      'checkout > fails two soft assertions',
+    );
+    expect(outcomes(soft)).toEqual(['failed']);
+  });
+
+  test('unhandled errors are a run problem, not a test', async () => {
+    const job = await parseFixture('vitest/unhandled.xml');
+    expect(job.problems).toMatchObject([{ suite: 'vitest unhandled errors', outcome: 'error' }]);
+    expect(names(job)).toEqual(['leaves a rejected promise behind']);
+  });
+
+  test('a file that fails to load is a run problem', async () => {
+    const job = await parseFixture('vitest/load-error.xml');
+    expect(problems(job)).toEqual([['load/load.test.js', 'failed']]);
+    expect(job.tests).toEqual([]);
+  });
+
+  test('a failed describe hook is a run problem', async () => {
+    const job = await parseFixture('vitest/hooks.xml');
+    expect(problems(job)).toEqual([
+      ['broken setup', 'failed'],
+      ['broken teardown', 'failed'],
+    ]);
+    expect(names(job)).toEqual(['broken setup > never runs', 'broken teardown > runs first']);
+  });
+
+  test('the generic dialect has none of these exceptions', async () => {
+    const job = await parseFixture('vitest/hooks.xml', { dialect: 'generic' });
+    expect(job.problems).toEqual([]);
+    expect(job.tests).toHaveLength(4);
+  });
+
+  test('a file run in two projects is ambiguous unless the suite name says which', async () => {
+    const both = await parseFixture('vitest/projects-default.xml');
+    expect(both.tests.map((t) => t.kind)).toEqual(['ambiguous']);
+    const named = await parseFixture('vitest/projects-named.xml');
+    expect(named.tests.map((t) => [t.kind, t.id.suite])).toEqual([
+      ['single', 'node-a projects/shared.test.js'],
+      ['single', 'node-b projects/shared.test.js'],
+    ]);
+  });
+});

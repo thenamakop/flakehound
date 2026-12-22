@@ -1,6 +1,6 @@
 // All report files of one job give one result, design 2.1 and 1.5.
 import { readAttempts } from './attempts.js';
-import { chooseDialect, identify } from './dialect.js';
+import { chooseDialect, findBlockNames, identify, isRunProblem } from './dialect.js';
 import { ReportError } from './errors.js';
 import type {
   Attempt,
@@ -94,6 +94,11 @@ async function readFile(
         );
       }
       const { dialect } = choose(signs);
+      if (isRunProblem(dialect, testcase)) {
+        const result = testcase.results.find((r) => r.tag === 'failure' || r.tag === 'error');
+        if (result) problem(result, testcase.suites.at(-1)?.name ?? '', testcase.name);
+        return;
+      }
       const identity = identify(dialect, testcase);
       const id = normalizeTestId(identity.id, {
         paths: identity.paths,
@@ -113,7 +118,24 @@ async function readFile(
     },
   });
   for (const message of notes) warnings.push({ report: source.name, message });
-  return { ...choose(signs), entries, problems, warnings, tests };
+  const { dialect, reason } = choose(signs);
+  if (dialect === 'vitest') moveBlockHooks(source.name, entries, problems);
+  return { dialect, reason, entries, problems, warnings, tests };
+}
+
+function moveBlockHooks(
+  report: string,
+  entries: FileResult['entries'],
+  problems: RunProblem[],
+): void {
+  const isBlock = findBlockNames(Array.from(entries.values(), ([e]) => e.id));
+  for (const [key, [{ id, attempts }]] of entries) {
+    const [first] = attempts;
+    if ((first.outcome !== 'failed' && first.outcome !== 'error') || !isBlock(id)) continue;
+    const { outcome, failure } = first;
+    problems.push({ report, suite: id.suite, name: id.name, outcome, failure });
+    entries.delete(key);
+  }
 }
 
 const filesOf = (entries: Entry[]): string[] => entries.flatMap((e) => (e.file ? [e.file] : []));

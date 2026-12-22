@@ -11,7 +11,7 @@ const SIGNS: Record<Exclude<Dialect, 'generic'>, (signs: Signs) => boolean> = {
   jest: (s) => rootName(s, 'jest tests'),
   pytest: (s) => rootName(s, 'pytest tests'),
   nextest: (s) => s.rootTag === 'testsuites' && s.rootAttributes.uuid !== undefined,
-  go: (s) => s.goVersion,
+  gotestsum: (s) => s.goVersion,
   surefire: (s) =>
     s.rootAttributes['xsi:noNamespaceSchemaLocation']?.endsWith('surefire-test-report.xsd') ??
     false,
@@ -39,11 +39,57 @@ export interface Identity {
   file: string | null;
 }
 
-export function identify(_dialect: Dialect, testcase: RawCase): Identity {
+export function identify(dialect: Dialect, testcase: RawCase): Identity {
   const { classname, name, file, suites } = testcase;
-  return {
-    id: { suite: suites.map((s) => s.name).join(SUITE_SEPARATOR), classname, name },
-    paths: [],
-    file,
+  const suite = suites.at(-1)?.name ?? '';
+  switch (dialect) {
+    case 'generic': {
+      const all = suites.map((s) => s.name).join(SUITE_SEPARATOR);
+      return { id: { suite: all, classname, name }, paths: [], file };
+    }
+    case 'vitest':
+      return {
+        id: { suite, classname, name },
+        paths: ['suite', 'classname'],
+        file: file ?? classname,
+      };
+    default:
+      return { id: { suite, classname, name }, paths: [], file };
+  }
+}
+
+const failing = ({ results }: RawCase): boolean =>
+  results.some((r) => r.tag === 'failure' || r.tag === 'error');
+
+/** An entry that is not a test, design 3.6. */
+export function isRunProblem(dialect: Dialect, testcase: RawCase): boolean {
+  const { classname, name, suites } = testcase;
+  const suite = suites.at(-1)?.name ?? '';
+  switch (dialect) {
+    case 'vitest':
+      // A file that fails to load, or a hook outside every describe, is named after the file.
+      return suite === 'vitest unhandled errors' || (name === classname && failing(testcase));
+    default:
+      return false;
+  }
+}
+
+/**
+ * A failed Vitest describe hook is written like a test named after the block. The only sign is that
+ * other names in the file start with that name. The result tells whether an id is such a block.
+ */
+export function findBlockNames(ids: TestId[]): (id: TestId) => boolean {
+  const key = ({ suite, classname, name }: TestId) => `${suite}\0${classname}\0${name}`;
+  const sorted = ids.map(key).sort();
+  return (id) => {
+    const prefix = `${key(id)} > `;
+    let low = 0;
+    let high = sorted.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((sorted[middle] as string) < prefix) low = middle + 1;
+      else high = middle;
+    }
+    return sorted[low]?.startsWith(prefix) ?? false;
   };
 }

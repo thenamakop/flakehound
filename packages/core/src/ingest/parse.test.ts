@@ -163,7 +163,10 @@ describe('dialect choice (design 3.7)', () => {
     const job = await parse(
       '<testsuites name="jest tests"><testsuite name="s"><properties><property name="go.version" value="go1"/></properties><testcase name="t"/></testsuite></testsuites>',
     );
-    expect(job.reports[0]).toMatchObject({ dialect: 'generic', reason: 'signs of jest and go' });
+    expect(job.reports[0]).toMatchObject({
+      dialect: 'generic',
+      reason: 'signs of jest and gotestsum',
+    });
   });
 
   test('a dialect set by hand wins', async () => {
