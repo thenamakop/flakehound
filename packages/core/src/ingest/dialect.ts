@@ -53,6 +53,11 @@ export function identify(dialect: Dialect, testcase: RawCase): Identity {
         paths: ['suite', 'classname'],
         file: file ?? classname,
       };
+    case 'jest':
+      // Without addFileAttribute the suite name is the first describe title, which is not a path.
+      return file === null
+        ? { id: { suite, classname, name }, paths: [], file }
+        : { id: { suite: file, classname, name }, paths: ['suite'], file };
     default:
       return { id: { suite, classname, name }, paths: [], file };
   }
@@ -69,6 +74,11 @@ export function isRunProblem(dialect: Dialect, testcase: RawCase): boolean {
     case 'vitest':
       // A file that fails to load, or a hook outside every describe, is named after the file.
       return suite === 'vitest unhandled errors' || (name === classname && failing(testcase));
+    case 'jest':
+      return (
+        classname.trim() === 'Test suite failed to run' ||
+        name.trimStart().startsWith('Test execution failure')
+      );
     default:
       return false;
   }

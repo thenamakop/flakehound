@@ -107,3 +107,66 @@ describe('vitest', () => {
     ]);
   });
 });
+
+describe('jest', () => {
+  signs(
+    'jest',
+    [
+      'jest/main.xml',
+      'jest/main-file.xml',
+      'jest/passed.xml',
+      'jest/retry.xml',
+      'jest/same-name.xml',
+      'jest/same-name-file.xml',
+      'jest/hooks.xml',
+      'jest/load-error.xml',
+      'jest/load-error-silent.xml',
+      'jest/coverage.xml',
+    ],
+    / name="jest tests"/,
+  );
+
+  test('the file attribute is the suite and is a path', async () => {
+    const t = find(await parseFixture('jest/main-file.xml'), 'checkout rejects a wrong total');
+    expect(t.id.suite).toBe('main/checkout.test.js');
+    const job = await parse(
+      '<testsuites name="jest tests"><testsuite name="utils"><testcase classname="c" name="n" file="C:\\w\\a.test.js"/></testsuite></testsuites>',
+      { checkoutDir: 'C:\\w' },
+    );
+    expect(job.tests[0]).toMatchObject({ id: { suite: 'a.test.js' }, file: 'a.test.js' });
+  });
+
+  test('without the file attribute the suite name is the suite, so equal names collide', async () => {
+    const without = await parseFixture('jest/same-name.xml');
+    expect(without.tests.map((t) => [t.kind, t.id.suite])).toEqual([['ambiguous', 'utils']]);
+    const withFile = await parseFixture('jest/same-name-file.xml');
+    expect(withFile.tests.map((t) => [t.kind, t.id.suite])).toEqual([
+      ['single', 'two/a/utils.test.js'],
+      ['single', 'two/b/utils.test.js'],
+    ]);
+  });
+
+  test('a suite that fails to load is a run problem', async () => {
+    const job = await parseFixture('jest/load-error.xml');
+    expect(problems(job)).toEqual([
+      ['load/load.test.js', 'error'],
+      ['load/load.test.js', 'failed'],
+    ]);
+    expect(names(job)).toEqual(['passes']);
+    expect(job.tests[0]?.id.suite).toBe('undefined');
+  });
+
+  test('a failed afterAll is a run problem; a failed beforeAll is a failed test', async () => {
+    const job = await parseFixture('jest/hooks.xml');
+    expect(job.problems).toMatchObject([
+      { name: expect.stringMatching(/^ Test execution failure/), outcome: 'failed' },
+    ]);
+    expect(outcomes(find(job, 'broken setup never runs'))).toEqual(['failed']);
+    expect(outcomes(find(job, 'broken teardown runs first'))).toEqual(['passed']);
+  });
+
+  test('a retry leaves no trace', async () => {
+    const job = await parseFixture('jest/retry.xml');
+    expect(outcomes(find(job, 'passes on the second try'))).toEqual(['passed']);
+  });
+});
