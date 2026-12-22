@@ -135,6 +135,12 @@ describe('characters that XML forbids are replaced and counted', () => {
     expect(job.warnings).toEqual([]);
   });
 
+  test('a replaced character keeps the line and column of a later error', async () => {
+    const error = async (text: string) =>
+      (await read(`<testsuite>\n  ${text}</testsuites>`)).rejected[0]?.message;
+    expect(await error('\u0000&#1;x')).toBe(await error('a&#9;x'));
+  });
+
   test('two names that become equal are ambiguous', async () => {
     const job = await read(suite('<testcase name="a\u0001"/><testcase name="a&#2;"/>'));
     expect(job.tests).toMatchObject([{ kind: 'ambiguous', id: { name: 'a�' } }]);
