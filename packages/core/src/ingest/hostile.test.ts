@@ -1,6 +1,7 @@
 // Hostile and damaged reports are read safely or rejected as a whole (ticket 03).
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -70,6 +71,26 @@ describe('DOCTYPE', () => {
       rmSync(dir, { recursive: true });
     }
   });
+});
+
+// The test above sees connections and leaked text; that no file is read follows from this one.
+test('neither the reader nor its parser imports anything that could open a file or an address', () => {
+  const outside = (file: string | URL, pattern: RegExp): string[] =>
+    Array.from(readFileSync(file, 'utf8').matchAll(pattern), (m) => m[1] ?? '').filter(
+      (name) => !name.startsWith('.'),
+    );
+  const reader = readdirSync(new URL('.', import.meta.url))
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && f !== 'testing.ts')
+    .flatMap((f) =>
+      outside(new URL(f, import.meta.url), /(?:from |import\(|require\()['"]([^'"]+)/g),
+    );
+  expect([...new Set(reader)].sort()).toEqual(['node:crypto', 'saxes']);
+  const saxes = outside(createRequire(import.meta.url).resolve('saxes'), /require\("([^"]+)/g);
+  expect(saxes.sort()).toEqual([
+    'xmlchars/xml/1.0/ed5',
+    'xmlchars/xml/1.1/ed2',
+    'xmlchars/xmlns/1.0/ed3',
+  ]);
 });
 
 describe('malformed XML is rejected with line and column, never repaired', () => {
