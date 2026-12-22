@@ -1473,9 +1473,9 @@ The docs describe this flow: add the entry in its own small pull request, have s
 
 ### 10.1 How the numbers were made
 
-The values below come from prototypes, not from the product. **All of them were measured on Node 24.24.0** on a development laptop. CI runners can be slower. The values show whether a budget is realistic. Phases 2 to 6 measure the real code.
+The values below come from prototypes, not from the product, except those for reading reports, which were measured on the reader itself (Node 24.21.0, worst of three runs). **The prototype values were measured on Node 24.24.0** on a development laptop. CI runners can be slower. The values show whether a budget is realistic. Phases 2 to 6 measure the real code.
 
-Each value is the worse of two runs. The same scripts were first run on Node 26.13.0. Most times were close, but peak memory with many tests was about 25% higher on Node 24: 253 MB instead of 202 MB for 505,000 tests. The Node 26 numbers are not used.
+Each prototype value is the worse of two runs. The same scripts were first run on Node 26.13.0. Most times were close, but peak memory with many tests was about 25% higher on Node 24: 253 MB instead of 202 MB for 505,000 tests. The Node 26 numbers are not used.
 
 The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one job.
 
@@ -1483,7 +1483,7 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 
 | Budget (plan section 8) | Value | Node | Kind | Fits? |
 | --- | --- | --- | --- | --- |
-| 100 MB JUnit file read with flat memory; speed published | 0.46 s and 81 MB of memory for 10,000 tests | 24.24 | Measured, prototype | Yes, with the new wording in 10.3 |
+| 100 MB JUnit file read with flat memory; speed published | 0.63 s and 110 MB of memory for 10,000 tests | 24.21 | Measured, reader | Yes, with the new wording in 10.3 |
 | 1,000,000 results analyzed in under 5 s | 0.13 s; 0.26 s for the full window of 2,000,000 | 24.24 | Measured, prototype | Yes, except in the extreme case below |
 | Under 15 s added to a job with 10,000 tests | 0.83 s of local work, leaving about 14 s for the network | 24.24 | Local part measured. Network: not measured yet, Phase 5 | Likely (10.4) |
 | HTML report under 2 MB for 10,000 tests × 100 runs | 0.06 MB of data for 158 listed tests, and at most 1 MB of messages | 24.24 | Measured, data only | Yes, with the limits in 10.5 |
@@ -1507,18 +1507,18 @@ A project with more flaky tests than this can miss the 5 s. Phase 3 measures the
 
 **Memory grows with the number of unique tests, not with the size of the file.** Logs and long messages cost almost nothing, because they are read and dropped. Every test id has to be kept, to find ids that appear twice.
 
-| Report (Node 24.24) | Tests | Size | Time | Speed | Peak memory |
+| Report (Node 24.21) | Tests | Size | Time | Speed | Peak memory |
 | --- | --- | --- | --- | --- | --- |
-| Small | 10,000 | 1.66 MB | 0.06 s | 29 MB/s | 54 MB |
-| Large logs | 10,000 | 104.51 MB | 0.46 s | 228 MB/s | 81 MB |
-| Only short tests | 505,000 | 84.75 MB | 1.94 s | 44 MB/s | 253 MB |
-| The limit | 1,000,000 | 167.94 MB | 3.79 s | 44 MB/s | 349 MB |
+| Small | 10,000 | 1.66 MB | 0.13 s | 13 MB/s | 84 MB |
+| Large logs | 10,000 | 105.01 MB | 0.63 s | 166 MB/s | 110 MB |
+| Only short tests | 505,000 | 84.75 MB | 4.59 s | 19 MB/s | 606 MB |
+| The limit | 1,000,000 | 167.94 MB | 9.59 s | 18 MB/s | 1,011 MB |
 
-**Budget:** under 150 MB of memory for 10,000 tests in a 100 MB file. Each further test costs about 270 to 350 bytes. This replaces "flat memory" in the project plan.
+**Budget:** under 150 MB of memory for 10,000 tests in a 100 MB file. Each further test costs about 800 to 1,050 bytes, so a job at the limit needs about 1 GB. This replaces "flat memory" in the project plan.
 
 A job with more than 1,000,000 tests is rejected with a clear input error (section 9.2). The earlier limit of 500,000 was too low: a 100 MB file with only short tests has about 596,000.
 
-The measurements above used the `saxes` 6.0.0 parser. `sax` 2.0.0 needed 0.17 s instead of 0.46 s for the file with large logs, with similar memory.
+In the prototype, `sax` 2.0.0 needed 0.17 s where `saxes` 6.0.0 needed 0.46 s for the file with large logs, with similar memory.
 
 **Choosing the parser.** Phase 2 builds a prototype with each candidate. A parser must pass all of these:
 
