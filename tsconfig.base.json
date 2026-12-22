@@ -9,6 +9,7 @@
     "target": "ES2023",
     "types": ["node"],
     "composite": true,
+    // ponytail: saxes types fail under exactOptionalPropertyTypes; drop when a saxes release fixes them.
     "skipLibCheck": true
   }
 }

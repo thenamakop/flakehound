@@ -49,9 +49,12 @@ The adapter around the parser has to do the following. Each rule needs a test.
 
 - Extend `SaxesParser` in a subclass. On a plain parser, the eighth handler made parsing about nine times slower (0.45 s to 3.95 s on the 104 MB report).
 - Replace forbidden characters written as references (`&#x1B;`) by overriding `parseEntity`, and raw ones before each `write`. Both are counted. Line and column stay correct. `parseEntity` is internal to the library, which is why the version is pinned.
-- Enforce the depth and attribute limits itself. Between two calls to `write`, `parser.position` counts the last chunk twice, so the adapter counts the characters it has written.
+- Enforce the depth and attribute limits itself.
+- Write in pieces of 64 KB, and between them check what `saxes` holds: shorten its text, and reject a report whose names, entity reference or attribute list grow past their limits. These are private fields of the library. A test covers each.
 - Listen for text only inside elements whose text is kept. Without a handler, `saxes` does not collect text: a 100 MB `system-out` peaked at 66 MB, against 305 MB with a handler.
 
-`saxes` collects a CDATA section whether or not anyone listens: one section of 100 MB peaked at 259 MB. Memory therefore also grows with the largest single CDATA section, and the design has no limit for that. A section too long for a JavaScript string must end as a rejected report, not as a crash.
+`saxes` collects a CDATA section, a comment and an attribute value whether or not anyone listens, and builds them from many small pieces that cost far more memory than their length. Before the adapter shortened them, a 150 MB attribute ended the process. Anything that the parser throws must still end as a rejected report, not as a crash.
+
+The adapter also copies the strings it keeps. A short string cut from a chunk keeps the whole chunk alive: without the copies, 10,000 tests in a 105 MB report peaked at 315 MB instead of about 110 MB.
 
 Revisit this decision if `saxes` gets a security advisory or needs a fix that is not released.

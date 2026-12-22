@@ -71,6 +71,10 @@ export interface Limits {
   maxMessageLength: number;
   maxTests: number;
   maxIdLength: number;
+  /** Attributes of one element. */
+  maxAttributes: number;
+  /** Failure text of one job after which each further failure keeps only its start. */
+  maxTotalTextLength: number;
 }
 
 export interface ReportSource {

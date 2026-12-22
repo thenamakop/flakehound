@@ -159,7 +159,7 @@ describe('jest', () => {
   test('a failed afterAll is a run problem; a failed beforeAll is a failed test', async () => {
     const job = await parseFixture('jest/hooks.xml');
     expect(job.problems).toMatchObject([
-      { name: expect.stringMatching(/^ Test execution failure/), outcome: 'failed' },
+      { name: expect.stringMatching(/^Test execution failure/), outcome: 'failed' },
     ]);
     expect(outcomes(find(job, 'broken setup never runs'))).toEqual(['failed']);
     expect(outcomes(find(job, 'broken teardown runs first'))).toEqual(['passed']);

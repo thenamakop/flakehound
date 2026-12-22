@@ -31,6 +31,8 @@ test('the defaults are the values of design 9.2', () => {
     maxMessageLength: 64 * 2 ** 10,
     maxTests: 1_000_000,
     maxIdLength: 1000,
+    maxAttributes: 1000,
+    maxTotalTextLength: 32 * 2 ** 20,
   });
 });
 
@@ -91,19 +93,6 @@ describe('breaking a limit rejects the whole report', () => {
     expect(job.rejected).toHaveLength(1);
     expect(read.chunks).toBe(1);
   });
-
-  test('text too long for a JavaScript string is a rejected report, not a crash', async () => {
-    const megabyte = bytes('x'.repeat(2 ** 20));
-    const data = (async function* () {
-      yield bytes('<testsuite><![CDATA[');
-      for (let i = 0; i < 520; i++) yield megabyte;
-      yield bytes(']]></testsuite>');
-    })();
-    const job = await parseJUnit([{ name: 'report.xml', data }], {
-      limits: { maxFileBytes: 2 ** 30 },
-    });
-    expect(messages(job)).toEqual([expect.stringMatching(/^report\.xml:\d+:\d+: .*string/i)]);
-  }, 60_000);
 });
 
 describe('long text is cut', () => {

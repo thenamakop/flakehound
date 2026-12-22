@@ -33,7 +33,12 @@ const WINDOWS_TEMP_PATH =
   /(?<![\w>])[a-z]:[\\/](?:[^\\/:*?"<>|\n]+[\\/])*?temp[\\/][^\s"'<>|,;)\]:]*/gi;
 const ADDRESS = /\b0x[0-9a-f]{9,16}\b/gi;
 
-const clean = (text: string): string => text.normalize('NFC').replace(/\s+/g, ' ').trim();
+// NFC sorts a run of combining marks in quadratic time. No real text has more than 30 in a row
+// (the Stream-Safe limit of UAX 15), so such a text is left as it is.
+const LONG_MARK_RUN = /\p{M}{31}/u;
+const nfc = (text: string): string => (LONG_MARK_RUN.test(text) ? text : text.normalize('NFC'));
+
+const clean = (text: string): string => nfc(text).replace(/\s+/g, ' ').trim();
 
 export function normalizePath(path: string, checkoutDir?: string): string {
   let slashed = path.replaceAll('\\', '/');
@@ -43,33 +48,46 @@ export function normalizePath(path: string, checkoutDir?: string): string {
   return slashed;
 }
 
-function cutLong(part: string, max: number): string {
+/** A copy that does not keep the larger string alive that it was sliced from. */
+export const detach = (text: string): string =>
+  text.length < 13 ? text : Buffer.from(text).toString(); // V8 copies shorter slices itself
+
+export function cutLong(part: string, max: number): string {
   if (part.length <= max) return part;
   const hash = createHash('sha256').update(part).digest('hex').slice(0, 16);
   let end = max - hash.length - 1;
   const last = part.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end--;
   // The cut can leave the start of a long hex number, which now looks like an address.
-  return `${part.slice(0, end).replace(ADDRESS, '<addr>')}#${hash}`;
+  return detach(`${part.slice(0, end).replace(ADDRESS, '<addr>')}#${hash}`);
 }
 
-function normalizePart(part: string, isPath: boolean, options: NormalizeOptions): string {
-  let text = part
-    .split(SUITE_SEPARATOR)
-    .map((piece) =>
-      // Cleaned before the path step, so that stray spaces cannot hide the checkout directory.
-      isPath
-        ? clean(normalizePath(clean(piece), options.checkoutDir && clean(options.checkoutDir)))
-        : clean(piece),
-    )
-    .join(SUITE_SEPARATOR);
+function normalizeName(piece: string, isPath: boolean, options: NormalizeOptions): string {
+  // Cleaned before the path step, so that stray spaces cannot hide the checkout directory.
+  let text = isPath
+    ? clean(normalizePath(clean(piece), options.checkoutDir && clean(options.checkoutDir)))
+    : clean(piece);
   for (const rule of options.rules ?? []) text = text.replace(rule.pattern, rule.replace);
-  text = text
-    .replace(TEMP_PATH, '<tmp>')
-    .replace(WINDOWS_TEMP_PATH, '<tmp>')
-    .replace(ADDRESS, '<addr>')
-    .normalize('NFC');
+  text = nfc(
+    text.replace(TEMP_PATH, '<tmp>').replace(WINDOWS_TEMP_PATH, '<tmp>').replace(ADDRESS, '<addr>'),
+  );
   return cutLong(text, options.maxLength ?? 1000);
+}
+
+/** The text of one suite nested in another, whose own parts are already normalized. */
+export function nestSuite(parent: string, child: string, options: NormalizeOptions): string {
+  return cutLong(`${parent}${SUITE_SEPARATOR}${child}`, options.maxLength ?? 1000);
+}
+
+/**
+ * One part of an id. The steps apply to each nested suite's name, so that the work for a suite is
+ * done once, however many tests are below it.
+ */
+export function normalizePart(part: string, isPath: boolean, options: NormalizeOptions): string {
+  return part
+    .split(SUITE_SEPARATOR)
+    .map((piece) => normalizeName(piece, isPath, options))
+    .reduce((parent, child) => nestSuite(parent, child, options));
 }
 
 export function normalizeTestId(id: TestId, options: NormalizeOptions = {}): TestId {

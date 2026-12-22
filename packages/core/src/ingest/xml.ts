@@ -2,6 +2,7 @@
 import { SaxesParser, type SaxesTagPlain } from 'saxes';
 import { ReportError } from './errors.js';
 import type { Limits, ReportSource } from './model.js';
+import { detach } from './normalize.js';
 
 const RESULT_TAGS = [
   'failure',
@@ -90,6 +91,7 @@ class Parser extends SaxesParser {
 
 // saxes declares this method private, so a subclass cannot override it in TypeScript. That is why
 // saxes is pinned to an exact version.
+// ponytail: replaces a private method; use a public entity option when saxes has one.
 Object.defineProperty(Parser.prototype, 'parseEntity', {
   value(this: Parser, entity: string): string {
     const named = NAMED_ENTITIES.get(entity);
@@ -104,6 +106,29 @@ Object.defineProperty(Parser.prototype, 'parseEntity', {
     return '\ufffd';
   },
 });
+
+/**
+ * What saxes collects until a construct ends: text, CDATA, comments, processing instructions and
+ * attribute values in `text`, and so on. A report that never ends one would grow them without limit.
+ * ponytail: private state of the pinned saxes; a parser with size limits would replace it.
+ */
+interface Held {
+  text: string;
+  name: string;
+  entity: string;
+  attribList: unknown[];
+}
+
+/** The parser gets the text in pieces of this size, and what it holds is checked between them. */
+const SLICE = 2 ** 16;
+const MAX_ENTITY_LENGTH = 1000;
+/** What a failure keeps once the job has used up `maxTotalTextLength`. */
+const SHORT_TEXT_LENGTH = 4096;
+
+/** Failure text that the job may still keep in full. */
+export interface TextBudget {
+  left: number;
+}
 
 type Encoding = 'utf-8' | 'utf-16le' | 'utf-16be';
 
@@ -125,6 +150,7 @@ const count = (n: number): string => n.toLocaleString('en-US');
 export async function readReport(
   source: ReportSource,
   limits: Limits,
+  budget: TextBudget,
   handlers: Handlers,
 ): Promise<ReadResult> {
   const parser = new Parser();
@@ -137,6 +163,7 @@ export async function readReport(
   let testcase: RawCase | null = null;
   let result: RawResult | null = null;
   let resultDepth = 0;
+  let textLength = 0;
   let capturing = false;
 
   const fail = (reason: string, cause?: unknown): never => {
@@ -151,7 +178,7 @@ export async function readReport(
   const onText = (text: string): void => {
     if (!result) return;
     const { type, message, body } = result;
-    const room = limits.maxMessageLength - type.length - message.length - body.length;
+    const room = textLength - type.length - message.length - body.length;
     if (room > 0) result.body += text.slice(0, room);
   };
 
@@ -183,13 +210,16 @@ export async function readReport(
     if (name === 'utf-8' && encoding !== 'utf-8') notes.push(`${said}; read as UTF-16`);
     else reject(said);
   });
+  const tooManyAttributes = (): never =>
+    fail(`an element has more than ${count(limits.maxAttributes)} attributes`);
   parser.on('opentag', (tag: SaxesTagPlain) => {
     const attributes = tag.attributes;
     if (open.length >= limits.maxDepth) {
       fail(`elements are nested more than ${count(limits.maxDepth)} deep`);
     }
-    // ponytail: checked when the tag is complete; maxFileBytes bounds what is buffered until then.
-    for (const value of Object.values(attributes)) {
+    const values = Object.values(attributes);
+    if (values.length > limits.maxAttributes) tooManyAttributes();
+    for (const value of values) {
       if (value.length > limits.maxAttributeLength) {
         fail(`an attribute is longer than ${count(limits.maxAttributeLength)} characters`);
       }
@@ -198,20 +228,22 @@ export async function readReport(
     open.push(tag.name);
     if (parent === undefined) {
       signs.rootTag = tag.name;
-      signs.rootAttributes = { ...attributes };
+      signs.rootAttributes = Object.fromEntries(
+        Object.entries(attributes).map(([key, value]) => [key, detach(value)]),
+      );
     }
     if (tag.name === 'testsuite') {
       suites.push({
         seq: seq++,
-        name: attributes.name ?? '',
-        hostname: attributes.hostname ?? null,
+        name: detach(attributes.name ?? ''),
+        hostname: attributes.hostname === undefined ? null : detach(attributes.hostname),
       });
     } else if (tag.name === 'testcase') {
       if (testcase) fail('testcase inside a testcase');
       testcase = {
-        classname: attributes.classname ?? '',
-        name: attributes.name ?? '',
-        file: attributes.file ?? null,
+        classname: detach(attributes.classname ?? ''),
+        name: detach(attributes.name ?? ''),
+        file: attributes.file === undefined ? null : detach(attributes.file),
         durationMs: durationMs(attributes.time),
         suites: suites.slice(),
         results: [],
@@ -221,8 +253,12 @@ export async function readReport(
     } else if (isResultTag(tag.name) && !result) {
       const direct = testcase ? parent === 'testcase' : parent?.startsWith('testsuite');
       if (direct) {
-        const type = (attributes.type ?? '').slice(0, limits.maxMessageLength);
-        const message = (attributes.message ?? '').slice(0, limits.maxMessageLength - type.length);
+        textLength =
+          budget.left > 0
+            ? limits.maxMessageLength
+            : Math.min(limits.maxMessageLength, SHORT_TEXT_LENGTH);
+        const type = detach((attributes.type ?? '').slice(0, textLength));
+        const message = detach((attributes.message ?? '').slice(0, textLength - type.length));
         result = {
           tag: tag.name,
           type,
@@ -237,7 +273,8 @@ export async function readReport(
   });
   parser.on('closetag', (tag) => {
     if (result && open.length === resultDepth) {
-      result.body = result.body.trim();
+      result.body = detach(result.body.trim());
+      budget.left -= result.type.length + result.message.length + result.body.length;
       if (testcase) testcase.results.push(result);
       else handlers.stray(result, suites.slice());
       result = null;
@@ -261,6 +298,20 @@ export async function readReport(
     }
   };
 
+  // What is kept of anything is shorter than this, and a longer attribute stays over its limit.
+  const keep = Math.max(limits.maxAttributeLength, limits.maxMessageLength) + 1;
+  const held = parser as unknown as Held;
+  const bound = (): void => {
+    if (held.text.length > 2 * keep) held.text = held.text.slice(0, keep);
+    if (held.name.length > limits.maxAttributeLength) {
+      fail(`a name is longer than ${count(limits.maxAttributeLength)} characters`);
+    }
+    if (held.entity.length > MAX_ENTITY_LENGTH) {
+      fail(`an entity reference is longer than ${count(MAX_ENTITY_LENGTH)} characters`);
+    }
+    if (held.attribList.length > limits.maxAttributes) tooManyAttributes();
+  };
+
   let decoder: TextDecoder | undefined;
   const feed = (chunk?: Uint8Array): void => {
     if (!decoder) {
@@ -280,7 +331,10 @@ export async function readReport(
       parser.replaced++;
       return '\ufffd';
     });
-    guard(() => parser.write(text));
+    for (let at = 0; at < text.length; at += SLICE) {
+      guard(() => parser.write(text.slice(at, at + SLICE)));
+      bound();
+    }
   };
 
   let size = 0;

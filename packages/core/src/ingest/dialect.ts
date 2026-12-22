@@ -33,7 +33,10 @@ export function chooseDialect(
 }
 
 export interface Identity {
-  id: TestId;
+  /** `suite` is null when it holds all enclosing suites. */
+  id: { suite: string | null; classname: string; name: string };
+  /** The suite comes from the suite element, so it is the same for every test in it. */
+  shared: boolean;
   paths: (keyof TestId)[];
   /** The source file, when the report gives one. It is not part of the id. */
   file: string | null;
@@ -42,14 +45,14 @@ export interface Identity {
 export function identify(dialect: Dialect, testcase: RawCase): Identity {
   const { classname, name, file, suites } = testcase;
   const suite = suites.at(-1)?.name ?? '';
+  const shared = true;
   switch (dialect) {
-    case 'generic': {
-      const all = suites.map((s) => s.name).join(SUITE_SEPARATOR);
-      return { id: { suite: all, classname, name }, paths: [], file };
-    }
+    case 'generic':
+      return { id: { suite: null, classname, name }, shared, paths: [], file };
     case 'vitest':
       return {
         id: { suite, classname, name },
+        shared,
         paths: ['suite', 'classname'],
         file: file ?? classname,
       };
@@ -62,6 +65,7 @@ export function identify(dialect: Dialect, testcase: RawCase): Identity {
           classname,
           name,
         },
+        shared,
         paths: ['suite', 'classname'],
         file: file ?? classname,
       };
@@ -69,10 +73,10 @@ export function identify(dialect: Dialect, testcase: RawCase): Identity {
     case 'jest':
       // Without addFileAttribute the suite name is the first describe title, which is not a path.
       return file === null
-        ? { id: { suite, classname, name }, paths: [], file }
-        : { id: { suite: file, classname, name }, paths: ['suite'], file };
+        ? { id: { suite, classname, name }, shared, paths: [], file }
+        : { id: { suite: file, classname, name }, shared: false, paths: ['suite'], file };
     default:
-      return { id: { suite, classname, name }, paths: [], file };
+      return { id: { suite, classname, name }, shared, paths: [], file };
   }
 }
 

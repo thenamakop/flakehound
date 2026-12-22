@@ -19,8 +19,15 @@ import type {
   TestResult,
   Warning,
 } from './model.js';
-import { normalizePath, normalizeTestId, SUITE_SEPARATOR, type TestId } from './normalize.js';
-import { type RawResult, type RawSuite, readReport, type Signs } from './xml.js';
+import {
+  cutLong,
+  type NormalizeOptions,
+  nestSuite,
+  normalizePart,
+  normalizePath,
+  type TestId,
+} from './normalize.js';
+import { type RawResult, type RawSuite, readReport, type Signs, type TextBudget } from './xml.js';
 
 export const DEFAULT_LIMITS: Limits = {
   maxFileBytes: 512 * 2 ** 20,
@@ -29,6 +36,8 @@ export const DEFAULT_LIMITS: Limits = {
   maxMessageLength: 2 ** 16,
   maxTests: 1_000_000,
   maxIdLength: 1000,
+  maxAttributes: 1000,
+  maxTotalTextLength: 32 * 2 ** 20,
 };
 
 interface FileResult {
@@ -38,7 +47,7 @@ interface FileResult {
   entries: Map<string, [Entry, ...Entry[]]>;
   problems: RunProblem[];
   warnings: Warning[];
-  /** Test cases in the report, against `maxTests`. */
+  /** Test cases and entries outside them, against `maxTests`. */
   tests: number;
 }
 
@@ -50,13 +59,12 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const compareIds = (a: TestId, b: TestId): number =>
   compare(a.suite, b.suite) || compare(a.classname, b.classname) || compare(a.name, b.name);
 
-const suiteName = (suites: RawSuite[]): string => suites.map((s) => s.name).join(SUITE_SEPARATOR);
-
 async function readFile(
   source: ReportSource,
   options: ParseOptions,
   limits: Limits,
   testsBefore: number,
+  budget: TextBudget,
 ): Promise<FileResult> {
   let tests = 0;
   const entries: FileResult['entries'] = new Map();
@@ -66,6 +74,45 @@ async function readFile(
   const choose = (signs: Signs) => {
     choice ??= chooseDialect(signs, options.dialect);
     return choice;
+  };
+
+  const nameOptions: NormalizeOptions = {
+    maxLength: limits.maxIdLength,
+    ...(options.checkoutDir === undefined ? {} : { checkoutDir: options.checkoutDir }),
+    ...(options.rules === undefined ? {} : { rules: options.rules }),
+  };
+  // A suite name can be long and have many tests below it, so each one is normalized once.
+  const own = new WeakMap<RawSuite, string>();
+  const chains = new WeakMap<RawSuite, string>();
+  const shared = new WeakMap<RawSuite, string>();
+  const once = (cache: WeakMap<RawSuite, string>, suite: RawSuite, make: () => string): string => {
+    let text = cache.get(suite);
+    if (text === undefined) {
+      text = make();
+      cache.set(suite, text);
+    }
+    return text;
+  };
+  const ownName = (suite: RawSuite): string =>
+    once(own, suite, () => normalizePart(suite.name, false, nameOptions));
+  /** All enclosing suites, outermost first. */
+  const chain = (suites: RawSuite[]): string => {
+    let text: string | undefined;
+    for (const suite of suites) {
+      const parent = text;
+      text = once(chains, suite, () =>
+        parent === undefined ? ownName(suite) : nestSuite(parent, ownName(suite), nameOptions),
+      );
+    }
+    return text ?? '';
+  };
+  const count = (): void => {
+    if (testsBefore + ++tests > limits.maxTests) {
+      throw new ReportError(
+        source.name,
+        `has more than ${limits.maxTests.toLocaleString('en-US')} tests, so it was rejected; split the job or raise max-tests`,
+      );
+    }
   };
 
   const problem = (result: RawResult, suite: string, name: string): void => {
@@ -80,34 +127,44 @@ async function readFile(
     });
   };
 
-  const { signs, notes } = await readReport(source, limits, {
+  const { signs, notes } = await readReport(source, limits, budget, {
     stray(result, suites) {
-      if (result.tag !== 'skipped') problem(result, suiteName(suites), suites.at(-1)?.name ?? '');
+      count();
+      const inner = suites.at(-1);
+      if (result.tag !== 'skipped') problem(result, chain(suites), inner ? ownName(inner) : '');
     },
     testcase(testcase, signs) {
-      if (testsBefore + ++tests > limits.maxTests) {
-        throw new ReportError(
-          source.name,
-          `has more than ${limits.maxTests.toLocaleString('en-US')} tests, so it was rejected; split the job or raise max-tests`,
-        );
-      }
+      count();
       const { dialect } = choose(signs);
+      const inner = testcase.suites.at(-1);
       if (isRunProblem(dialect, testcase)) {
         const result = testcase.results.find((r) => r.tag === 'failure' || r.tag === 'error');
-        if (result) problem(result, testcase.suites.at(-1)?.name ?? '', testcase.name);
+        if (result) {
+          const name = normalizePart(testcase.name, false, nameOptions);
+          problem(result, chain(testcase.suites), name);
+        }
         return;
       }
       const identity = identify(dialect, testcase);
-      const id = normalizeTestId(identity.id, {
-        paths: identity.paths,
-        maxLength: limits.maxIdLength,
-        ...(options.checkoutDir === undefined ? {} : { checkoutDir: options.checkoutDir }),
-        ...(options.rules === undefined ? {} : { rules: options.rules }),
-      });
+      const part = (key: keyof TestId, raw: string) =>
+        normalizePart(raw, identity.paths.includes(key), nameOptions);
+      const raw = identity.id.suite;
+      const suiteText = (): string => {
+        if (raw === null) return chain(testcase.suites);
+        if (!identity.shared || !inner) return part('suite', raw);
+        return once(shared, inner, () => part('suite', raw));
+      };
+      const id = {
+        suite: suiteText(),
+        classname: part('classname', identity.id.classname),
+        name: part('name', identity.id.name),
+      };
       const { attempts, reported, warning } = readAttempts(testcase);
       if (warning) warnings.push({ report: source.name, message: `${id.name}: ${warning}` });
       const file =
-        identity.file === null ? null : normalizePath(identity.file, options.checkoutDir);
+        identity.file === null
+          ? null
+          : cutLong(normalizePath(identity.file, options.checkoutDir), limits.maxIdLength);
       const suite = testcase.suites.at(-1)?.seq ?? -1;
       const entry: Entry = { id, file, attempts, reported, suite };
       const key = keyOf(id);
@@ -176,11 +233,12 @@ export async function parseJUnit(
   const job: ParsedJob = { tests: [], problems: [], reports: [], warnings: [], rejected: [] };
 
   let testsRead = 0;
+  const budget: TextBudget = { left: limits.maxTotalTextLength };
 
   for (const source of sources) {
     let file: FileResult;
     try {
-      file = await readFile(source, options, limits, testsRead);
+      file = await readFile(source, options, limits, testsRead, budget);
     } catch (error) {
       if (!(error instanceof ReportError)) throw error;
       job.rejected.push(error);
@@ -188,8 +246,9 @@ export async function parseJUnit(
     }
     testsRead += file.tests;
     job.reports.push({ report: source.name, dialect: file.dialect, reason: file.reason });
-    job.problems.push(...file.problems);
-    job.warnings.push(...file.warnings);
+    // One by one: spreading a long array into `push` overflows the stack.
+    for (const problem of file.problems) job.problems.push(problem);
+    for (const warning of file.warnings) job.warnings.push(warning);
     for (const [key, entries] of file.entries) {
       const result = combine(file.dialect, entries);
       const before = tests.get(key);

@@ -45,6 +45,8 @@ Each part goes through these steps, in this order:
 4. **Built-in rules.** Replace memory addresses and temporary paths. Names use a much shorter list than failure fingerprints, as the table below shows.
 5. **Length.** Cut a part longer than 1,000 characters (*tunable*) and add a hash of the full text, so two long names that differ only at the end stay different.
 
+Where a part holds nested suites, the steps apply to each suite's name, and the joined text is cut again. A name with more than 30 combining marks in a row is not converted to NFC in step 2, because that would take quadratic time. No real text has such a run.
+
 | Built-in rule | Matches | Becomes | Names | Failure fingerprints |
 | --- | --- | --- | --- | --- |
 | Memory address | `0x` and 9 to 16 hexadecimal digits (any number of digits in fingerprints) | `<addr>` | yes | yes |
@@ -1317,13 +1319,18 @@ flakehound never guesses, because a wrong guess would silently change test names
 | --- | --- |
 | Size of one report file | 512 MB |
 | Depth of XML elements | 100 |
-| Length of one attribute | 1 MB |
+| Length of one attribute or element name | 1 MB |
+| Attributes of one element | 1,000 |
+| Length of one entity reference | 1,000 characters |
 | Text kept from one failure | 64 KB |
-| Tests in one job | 1,000,000. Beyond it, the error says: "report.xml has more than 1,000,000 tests, so it was rejected; split the job or raise max-tests" |
+| Failure text kept in full in one job | 32 MB; after that, 4 KB from each further failure |
+| Tests in one job | 1,000,000. Beyond it, the error says: "report.xml has more than 1,000,000 tests, so it was rejected; split the job or raise max-tests". Failures outside any test case count too |
 | Length of an id part (section 1.3) | 1,000 characters |
 | History file after unzipping | 4 × `history-max-size`, so 60 MB |
 
 Lengths of attributes, failure text and id parts are counted in characters (UTF-16 code units). The limit on the file size also keeps any one piece of text that the parser holds below the longest string that Node can make.
+
+A comment, CDATA section or processing instruction of any length is read. Only its start is held, so it costs no memory. A fingerprint (section 7.2) is made from at most the first 4,096 characters of a failure's text, so it does not change when a job's text is cut to that.
 
 Long failure text is cut. **A report that breaks any other limit is rejected as a whole.** Reading only the first part could hide the failures in the rest. The run record then says `unreadable-report`, and the job summary names the file and the limit. A rejected report is a tool error: flakehound warns, and the test runner's own result stands. It never turns a red build green (section 11).
 
@@ -1522,7 +1529,7 @@ The measurements above used the `saxes` 6.0.0 parser. `sax` 2.0.0 needed 0.17 s 
 
 Among the parsers that pass, speed decides, then bundle size. The age of the last release does not rule a parser out. If neither `sax` nor `saxes` passes, the choice goes back to the maintainer. flakehound does not write its own parser.
 
-The prototype chose `saxes` ([ADR 0014](../adr/0014-saxes-xml-parser.md)). One limit on the budget: `saxes` collects each CDATA section whole, so memory also grows with the largest one.
+The prototype chose `saxes` ([ADR 0014](../adr/0014-saxes-xml-parser.md)). `saxes` collects each CDATA section and comment whole, so the reader shortens what it holds while it reads (section 9.2).
 
 ### 10.4 Time and requests in the Action
 
