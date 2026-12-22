@@ -1,25 +1,35 @@
-# ADR 0005: Use definitive same-commit evidence first, statistics second
+# ADR 0005: Use same-commit evidence first, statistics second
 
-- Status: Proposed (resolve in Phase 1)
-- Date: 2026-12-21
+- Status: Accepted
+- Date: 2026-12-21 (proposed), 2026-12-23 (accepted)
 - Deciders: Maulik Gupta
 
 ## Context
 
-False positives destroy trust in a flaky-test tool faster than false negatives. A test that passed and failed on the same commit is flaky by definition (assuming the same environment). Statistical signals across commits are weaker, because real regressions and fixes also flip results.
+Calling a real regression flaky can ship the regression. Missing a flaky test costs little. When the evidence is unclear, the tool must therefore not say `flaky`.
+
+If a test passed and failed on the same commit, the change under test can't explain the difference. That does not prove that the test is at fault: a runner outage followed by a passing re-run looks the same. Results from different commits are weaker still, because regressions and fixes also change outcomes.
 
 ## Options considered
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| Definitive rule only | No false positives | Misses flakes that never got rerun on one commit |
-| Statistics only (fail rate, flip rate) | Finds more | False positives from regressions and fixes |
-| Definitive first, statistical "suspect" second, rerun to confirm | Honest labels; rerun turns suspects into facts | More states to explain |
+| Same-commit evidence only | Strongest evidence | Misses tests that were never run twice on one commit |
+| Statistics only | Finds more | Regressions and fixes look like flakiness |
+| Same-commit evidence first, statistics as a hint | Honest labels; a re-run can settle a hint | More states to explain |
 
-## Decision (proposed)
+## Decision
 
-Four labels: **flaky** (definitive, same commit and job), **suspect** (statistical: minimum samples, flip rate, Wilson interval excluding 0 and 1), **broken**, **stable**, plus **environment-dependent** when results disagree only across jobs. Only **flaky** can fail a build by default. Suspects are surfaced with the rerun budget needed to decide them.
+1. **Only same-commit evidence makes a test `flaky`.** It comes from runner retries, re-runs of the same commit and `flakehound rerun`. The wording is always "the outcome changed on the same code; the cause may be the test or the environment".
+2. **Statistics only make a test `suspect`,** which asks for more runs and never counts as a pass.
+3. **Too little evidence is a result of its own:** `insufficient data`, shown with the number of runs still needed. A test is `stable` only after enough passes in a row.
+4. **Evidence from a pull request stays in that pull request.** It decides the verdict there and never enters the shared history.
+
+One table defines which two results may be compared. Details: [section 2.5](../designs/detection-model.md#25-when-two-results-may-be-compared), [section 4.2](../designs/detection-model.md#42-definitive-evidence) and [section 4.4](../designs/detection-model.md#44-status).
 
 ## Consequences
 
-The evaluation reports precision and recall separately for flaky and suspect. Thresholds (`n_min`, `f_min`) are tuned on the benchmark and documented in the design.
+- The evaluation reports precision and recall separately for `flaky` and `suspect`.
+- The shared history learns about flaky tests more slowly, because evidence from pull requests is left out.
+- A nightly run on the default branch is the cheapest source of same-commit evidence, so the docs recommend one.
+- ADR 0009 sets the statistical rule and its numbers. ADR 0011 decides what may fail a build.

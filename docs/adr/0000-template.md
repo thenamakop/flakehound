@@ -1,6 +1,6 @@
 # ADR NNNN: Title in the imperative ("Use X for Y")
 
-- Status: Proposed | Accepted | Rejected | Superseded by ADR NNNN
+- Status: (Proposed, Accepted, Rejected or Superseded by ADR NNNN)
 - Date: YYYY-MM-DD
 - Deciders: Maulik Gupta
 
