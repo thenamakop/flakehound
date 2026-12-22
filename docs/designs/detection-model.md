@@ -1301,12 +1301,15 @@ flakehound never guesses, because a wrong guess would silently change test names
 
 | Limit | Default |
 | --- | --- |
+| Size of one report file | 512 MB |
 | Depth of XML elements | 100 |
 | Length of one attribute | 1 MB |
 | Text kept from one failure | 64 KB |
 | Tests in one job | 1,000,000. Beyond it, the error says: "report.xml has more than 1,000,000 tests, so it was rejected; split the job or raise max-tests" |
 | Length of an id part (section 1.3) | 1,000 characters |
 | History file after unzipping | 4 × `history-max-size`, so 60 MB |
+
+Lengths of attributes, failure text and id parts are counted in characters (UTF-16 code units). The limit on the file size also keeps any one piece of text that the parser holds below the longest string that Node can make.
 
 Long failure text is cut. **A report that breaks any other limit is rejected as a whole.** Reading only the first part could hide the failures in the rest. The run record then says `unreadable-report`, and the job summary names the file and the limit. A rejected report is a tool error: flakehound warns, and the test runner's own result stands. It never turns a red build green (section 11).
 

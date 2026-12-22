@@ -18,7 +18,7 @@ import { normalizePath, normalizeTestId, SUITE_SEPARATOR, type TestId } from './
 import { type RawResult, type RawSuite, readReport, type Signs } from './xml.js';
 
 export const DEFAULT_LIMITS: Limits = {
-  maxFileBytes: 2 ** 30,
+  maxFileBytes: 512 * 2 ** 20,
   maxDepth: 100,
   maxAttributeLength: 2 ** 20,
   maxMessageLength: 2 ** 16,
@@ -40,6 +40,8 @@ interface FileResult {
   entries: Map<string, [Entry, ...Entry[]]>;
   problems: RunProblem[];
   warnings: Warning[];
+  /** Test cases in the report, against `maxTests`. */
+  tests: number;
 }
 
 const keyOf = (id: TestId): string => JSON.stringify([id.suite, id.classname, id.name]);
@@ -56,7 +58,9 @@ async function readFile(
   source: ReportSource,
   options: ParseOptions,
   limits: Limits,
+  testsBefore: number,
 ): Promise<FileResult> {
+  let tests = 0;
   const entries: FileResult['entries'] = new Map();
   const problems: RunProblem[] = [];
   const warnings: Warning[] = [];
@@ -78,11 +82,17 @@ async function readFile(
     });
   };
 
-  const signs = await readReport(source, limits, {
+  const { signs, notes } = await readReport(source, limits, {
     stray(result, suites) {
       if (result.tag !== 'skipped') problem(result, suiteName(suites), suites.at(-1)?.name ?? '');
     },
     testcase(testcase, signs) {
+      if (testsBefore + ++tests > limits.maxTests) {
+        throw new ReportError(
+          source.name,
+          `has more than ${limits.maxTests.toLocaleString('en-US')} tests, so it was rejected; split the job or raise max-tests`,
+        );
+      }
       const { dialect } = choose(signs);
       const identity = identify(dialect, testcase);
       const id = normalizeTestId(identity.id, {
@@ -102,7 +112,8 @@ async function readFile(
       else entries.set(key, [entry]);
     },
   });
-  return { ...choose(signs), entries, problems, warnings };
+  for (const message of notes) warnings.push({ report: source.name, message });
+  return { ...choose(signs), entries, problems, warnings, tests };
 }
 
 const filesOf = (entries: Entry[]): string[] => entries.flatMap((e) => (e.file ? [e.file] : []));
@@ -139,15 +150,18 @@ export async function parseJUnit(
   const tests = new Map<string, TestResult>();
   const job: ParsedJob = { tests: [], problems: [], reports: [], warnings: [], rejected: [] };
 
+  let testsRead = 0;
+
   for (const source of sources) {
     let file: FileResult;
     try {
-      file = await readFile(source, options, limits);
+      file = await readFile(source, options, limits, testsRead);
     } catch (error) {
       if (!(error instanceof ReportError)) throw error;
       job.rejected.push(error);
       continue;
     }
+    testsRead += file.tests;
     job.reports.push({ report: source.name, dialect: file.dialect, reason: file.reason });
     job.problems.push(...file.problems);
     job.warnings.push(...file.warnings);

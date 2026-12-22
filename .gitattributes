@@ -8,3 +8,5 @@
 *.mp4 binary
 *.zip binary
 action/dist/** -diff linguist-generated=true
+# Written by Windows PowerShell; its bytes are the point of the test.
+packages/core/test/fixtures/encoding/powershell-5.1.xml binary

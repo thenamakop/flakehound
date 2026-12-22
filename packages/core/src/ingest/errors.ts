@@ -1,4 +1,7 @@
-/** A report that is rejected as a whole, with the place of the problem when one is known. */
+/**
+ * A report that is rejected as a whole, with the place of the problem when one is known. Without a
+ * place, the reason completes the sentence that starts with the report's name.
+ */
 export class ReportError extends Error {
   override name = 'ReportError';
 
@@ -9,6 +12,9 @@ export class ReportError extends Error {
     readonly column: number | null = null,
     options?: ErrorOptions,
   ) {
-    super(`${report}${line === null ? '' : `:${line}:${column}`}: ${reason}`, options);
+    super(
+      line === null ? `${report} ${reason}` : `${report}:${line}:${column}: ${reason}`,
+      options,
+    );
   }
 }

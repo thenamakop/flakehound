@@ -50,8 +50,8 @@ function cutLong(part: string, max: number): string {
 function normalizePart(part: string, isPath: boolean, options: NormalizeOptions): string {
   let text = part
     .split(SUITE_SEPARATOR)
-    .map((segment) => {
-      const s = isPath ? normalizePath(segment, options.checkoutDir) : segment;
+    .map((piece) => {
+      const s = isPath ? normalizePath(piece, options.checkoutDir) : piece;
       return s.normalize('NFC').replace(/\s+/g, ' ').trim();
     })
     .join(SUITE_SEPARATOR);
