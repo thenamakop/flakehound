@@ -27,10 +27,11 @@ A **mass failure** is a run record in which at least max(5, 20% of the tests tha
 | Transient | The test then passed on the same commit | Not evidence of flakiness |
 | Confirmed | The test failed again, without a pass in between | Counts as a normal failure |
 
-If the same group fails together in 3 or more workflow runs, it is a flaky group with a shared cause and not a series of outages. Details: [section 4.3](../designs/detection-model.md#43-mass-failures) and [section 7.5](../designs/detection-model.md#75-recurring-mass-failures).
+If the same group fails together in 3 or more workflow runs, it is a group that may share a cause and not a series of outages. Details: [section 4.3](../designs/detection-model.md#43-mass-failures) and [section 7.5](../designs/detection-model.md#75-recurring-mass-failures).
 
 ## Consequences
 
+- **Corrected on 2026-12-23, the day this was accepted and before it was published.** The first text said that a recurring group has a shared cause. Failing together suggests one but does not prove it. The rules did not change.
 - "Transient" describes a pattern, not a proven cause. A change that adds a race to several tests looks the same, and the message says that the change is not ruled out.
 - During an outage that spans several commits, tests show `broken` until they pass again.
 - The benchmark in Phase 7 needs an outage category to adjust the numbers 5, 20% and 3.
