@@ -58,6 +58,10 @@ GitHub Action:
     junit-paths: "reports/**/*.xml"
 ```
 
+## Runner notes
+
+**pytest-rerunfailures:** its reports don't say why a test was rerun, so flakehound treats rerun tests as ambiguous and can't classify them. Turn reruns off for the runs flakehound reads, and get evidence from CI job re-runs or `flakehound rerun` instead.
+
 ## Roadmap
 
 | Phase | Deliverable |

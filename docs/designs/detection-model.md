@@ -390,13 +390,15 @@ Three details matter:
 | Go (gotestsum) | Separate entries with the same name, one per execution | See section 3.5 |
 | Vitest | Only the final result | **No** |
 | Jest | Only the final result | **No** |
-| pytest with pytest-rerunfailures | One extra entry per rerun, with the same name and no failure element. The last entry has the result | **No.** The earlier failures are not written, and the repeated id is ambiguous (section 1.5) |
+| pytest with pytest-rerunfailures | One extra entry per rerun, with the same name and no failure element. The last entry has the result | **No.** The earlier failures are not written. The repeated id is ambiguous (section 1.5) and is never read as attempts |
 
 **What the setup guide recommends.** Turn on runner retries only where the report shows the earlier attempts: cargo-nextest, Maven Surefire, gotestsum, and Playwright with `includeRetries: true`. For Vitest, Jest and pytest, use job re-runs, the nightly run and `flakehound rerun` instead.
 
 The guide also carries a warning: **retries that are already turned on in Vitest, Jest or pytest hide flaky tests from flakehound.** The test fails, passes on retry, and the report shows a pass. `doctor` can't detect this from a Vitest or Jest report.
 
 Real reports showed that Vitest's retry option and `jest.retryTimes` leave no trace. pytest-rerunfailures does: a rerun test appears more than once, and the suite's `tests` attribute is smaller than the number of entries. The entries look like passes, so a test that fails on every rerun is ambiguous too, not broken.
+
+**The repeats stay ambiguous.** An empty entry normally means a pass, so reading the repeats as attempts would label tests `flaky` falsely. When a pytest report shows this pattern, `doctor` says that pytest-rerunfailures hides the earlier failures, and to get evidence from job re-runs or `flakehound rerun` instead.
 
 ### 3.4 Reading attempts
 
@@ -449,12 +451,21 @@ Some runners report a problem outside any test as if it were a test case:
 | Vitest | Suite `vitest unhandled errors` | An error outside any test |
 | Vitest | An entry named after a file or a describe block | The file failed to load, or a hook failed |
 | Jest | `classname` is `Test suite failed to run` | The file failed to load. Written only with `reportTestSuiteErrors: "true"` |
-| Jest | Name starts with `Test execution failure`, after a leading space | An `afterAll` hook failed. A failed `beforeAll` is written as a failure of each test in its block |
+| Jest | Name starts with `Test execution failure`, after a leading space | An `afterAll` hook failed. A failed `beforeAll` is not written this way (see below) |
 | pytest | Error message `collection failure`, or `classname` `pytest` with name `internal` | A file could not be collected, or pytest itself failed |
 | Go | `TestMain` | The package failed outside its tests |
 | cargo-nextest | Suite starts with `@setup-script:` | A setup script |
 
-Playwright and Surefire write no such entries for a failed setup hook. They write a failed test: each test of the block for Playwright, and one called `initializationError` for Surefire. These are read as tests.
+Some failed setup hooks are not in that table, because the runner writes them as a failed test. flakehound reads them as tests:
+
+| Runner | A failed setup hook or fixture appears as |
+| --- | --- |
+| Jest | `beforeAll`: a `failure` on the test in the block |
+| Playwright | `beforeAll` or `afterAll`: an `error` on the test in the block |
+| Maven Surefire | `@BeforeAll`: an `error` on a test called `initializationError` |
+| pytest | A fixture: an `error` on the test that used it |
+
+The reports behind this table have one test in each block, so what a longer block shows is not checked.
 
 The entries in the table are **run problems**. They are shown, and they count as failures for `gate`. They have no id, no status and no verdict, and are never called flaky. They are left out of the number of tests that ran, which section 4 uses for mass failures.
 
