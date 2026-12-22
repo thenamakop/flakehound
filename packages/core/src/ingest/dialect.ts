@@ -84,6 +84,9 @@ export function isRunProblem(dialect: Dialect, testcase: RawCase): boolean {
         (classname === 'pytest' && name === 'internal') ||
         testcase.results.some((r) => r.message === 'collection failure')
       );
+    case 'gotestsum':
+      // The package failed outside its tests. A test's classname is its package.
+      return name === 'TestMain' && classname === '';
     default:
       return false;
   }
@@ -115,6 +118,9 @@ export interface Entry {
   file: string | null;
   attempts: [Attempt, ...Attempt[]];
   reported: Outcome;
+  /** The `testsuite` element it came from. */
+  suite: number;
+  repeated?: true;
 }
 
 const only = (entry: Entry, outcome: Outcome): boolean =>
@@ -129,6 +135,17 @@ export function mergeRepeated(dialect: Dialect, entries: Entry[]): Entry | null 
   if (dialect === 'pytest' && entries.length === 2) {
     const failure = entries.find((e) => only(e, 'failed'));
     if (failure && entries.some((e) => only(e, 'error'))) return failure;
+  }
+  // gotestsum writes one entry per execution. Names are unique within a Go package.
+  const [first] = entries;
+  if (dialect === 'gotestsum' && first && entries.every((e) => e.suite === first.suite)) {
+    const [head, ...rest] = entries.flatMap((e) => e.attempts);
+    const count = (outcome: Outcome) => entries.filter((e) => e.reported === outcome).length;
+    const failed = count('failed');
+    const reported = failed > 0 ? 'failed' : count('passed') > 0 ? 'passed' : 'skipped';
+    const merged: Entry = { ...first, attempts: [head as Attempt, ...rest], reported };
+    // gotestsum stops re-running a test after its first pass, so two passes mean `-count`.
+    return failed > 0 && count('passed') >= 2 ? { ...merged, repeated: true } : merged;
   }
   return null;
 }

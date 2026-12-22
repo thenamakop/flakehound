@@ -227,3 +227,71 @@ describe('pytest', () => {
     expect(job.tests).toEqual([]);
   });
 });
+
+describe('gotestsum', () => {
+  signs(
+    'gotestsum',
+    [
+      'go/main.xml',
+      'go/passed.xml',
+      'go/panic.xml',
+      'go/testmain.xml',
+      'go/rerun.xml',
+      'go/count.xml',
+      'go/build-error.xml',
+      'go/coverage.xml',
+    ],
+    /<property name="go\.version"[^>]*><\/property>/,
+  );
+
+  test('repeated names in one package are attempts, in document order', async () => {
+    const job = await parseFixture('go/rerun.xml');
+    const once = find(job, 'TestPassesOnRerun');
+    expect(once).toMatchObject({ kind: 'single', reported: 'failed' });
+    expect(outcomes(once)).toEqual(['failed', 'passed']);
+    expect(once).not.toHaveProperty('repeated');
+    expect(once).toMatchObject({
+      attempts: [{ durationMs: expect.any(Number) }, { durationMs: 10 }],
+    });
+  });
+
+  test('a failure and two passes mean repeated on purpose', async () => {
+    const parent = find(await parseFixture('go/rerun.xml'), 'TestParent');
+    expect(outcomes(parent)).toEqual(['failed', 'passed', 'passed']);
+    expect(parent).toMatchObject({ repeated: true });
+    const counted = find(await parseFixture('go/count.xml'), 'TestSometimesFails');
+    expect(outcomes(counted)).toHaveLength(10);
+    expect(counted).toMatchObject({ kind: 'single', reported: 'failed', repeated: true });
+  });
+
+  test('across reports or across package entries a repeated name is ambiguous', async () => {
+    const one = '<testsuite name="p"><testcase classname="p" name="T"/></testsuite>';
+    const options = { dialect: 'gotestsum' as const };
+    const reports = await parseJUnit([report('a.xml', one), report('b.xml', one)], options);
+    expect(reports.tests.map((t) => t.kind)).toEqual(['ambiguous']);
+    const packages = await parse(`<testsuites>${one}${one}</testsuites>`, options);
+    expect(packages.tests.map((t) => t.kind)).toEqual(['ambiguous']);
+  });
+
+  test('without the dialect a repeated name is ambiguous', async () => {
+    const job = await parseFixture('go/rerun.xml', { dialect: 'generic' });
+    expect(job.tests.every((t) => t.kind === 'ambiguous')).toBe(true);
+  });
+
+  test.each(['go/testmain.xml', 'go/build-error.xml'])(
+    'TestMain in %s is a run problem',
+    async (file) => {
+      const job = await parseFixture(file);
+      expect(problems(job)).toEqual([['TestMain', 'failed']]);
+      expect(names(job)).not.toContain('TestMain');
+    },
+  );
+
+  test('a test called TestMain inside a package stays a test', async () => {
+    const job = await parse(
+      '<testsuite name="p"><testcase classname="p" name="TestMain"/></testsuite>',
+      { dialect: 'gotestsum' },
+    );
+    expect(names(job)).toEqual(['TestMain']);
+  });
+});

@@ -108,7 +108,8 @@ async function readFile(
       if (warning) warnings.push({ report: source.name, message: `${id.name}: ${warning}` });
       const file =
         identity.file === null ? null : normalizePath(identity.file, options.checkoutDir);
-      const entry: Entry = { id, file, attempts, reported };
+      const suite = testcase.suites.at(-1)?.seq ?? -1;
+      const entry: Entry = { id, file, attempts, reported, suite };
       const key = keyOf(id);
       const same = entries.get(key);
       if (same) same.push(entry);
@@ -142,7 +143,10 @@ const filesOf = (entries: Entry[]): string[] => entries.flatMap((e) => (e.file ?
 function combine(dialect: Dialect, entries: [Entry, ...Entry[]]): TestResult {
   const [first] = entries;
   const merged = entries.length === 1 ? first : mergeRepeated(dialect, entries);
-  if (merged) return { kind: 'single', ...merged };
+  if (merged) {
+    const { suite: _, ...test } = merged;
+    return { kind: 'single', ...test };
+  }
   return {
     kind: 'ambiguous',
     id: first.id,
