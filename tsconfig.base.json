@@ -8,6 +8,7 @@
     "moduleResolution": "NodeNext",
     "target": "ES2023",
     "types": ["node"],
-    "composite": true
+    "composite": true,
+    "skipLibCheck": true
   }
 }

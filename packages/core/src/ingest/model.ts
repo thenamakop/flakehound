@@ -1,0 +1,87 @@
+// The result model of design 2.2. Failure fingerprints are added by the analysis (ticket 12).
+import type { ReportError } from './errors.js';
+import type { NormalizeRule, TestId } from './normalize.js';
+
+export type Outcome = 'passed' | 'failed' | 'error' | 'skipped';
+
+export interface Failure {
+  type: string;
+  /** The message attribute. At most `maxMessageLength`; in memory only. */
+  message: string;
+  /** The element text. `message` and `body` together are at most `maxMessageLength`. */
+  body: string;
+}
+
+export type Attempt =
+  | { outcome: 'passed'; durationMs: number | null }
+  | { outcome: 'failed' | 'error'; durationMs: number | null; failure: Failure }
+  | { outcome: 'skipped' };
+
+export type TestResult =
+  | {
+      kind: 'single';
+      id: TestId;
+      file: string | null;
+      attempts: [Attempt, ...Attempt[]];
+      reported: Outcome;
+      /** Run several times on purpose (design 3.5): evidence, but no sample result. */
+      repeated?: true;
+    }
+  | { kind: 'ambiguous'; id: TestId; files: string[]; results: Attempt[] };
+
+export type Dialect =
+  'generic' | 'vitest' | 'jest' | 'pytest' | 'nextest' | 'go' | 'surefire' | 'playwright';
+
+/** An entry that is not a test (design 3.6). It counts as a failure for `gate`. */
+export interface RunProblem {
+  report: string;
+  suite: string;
+  name: string;
+  outcome: 'failed' | 'error';
+  failure: Failure;
+}
+
+export interface ReportInfo {
+  report: string;
+  dialect: Dialect;
+  /** Why this dialect was chosen. */
+  reason: string;
+}
+
+export interface Warning {
+  report: string;
+  message: string;
+}
+
+export interface ParsedJob {
+  /** Sorted by id. */
+  tests: TestResult[];
+  problems: RunProblem[];
+  /** One entry for each report that was read. */
+  reports: ReportInfo[];
+  warnings: Warning[];
+  /** Reports that were rejected as a whole. */
+  rejected: ReportError[];
+}
+
+export interface Limits {
+  maxFileBytes: number;
+  maxDepth: number;
+  maxAttributeLength: number;
+  maxMessageLength: number;
+  maxTests: number;
+  maxIdLength: number;
+}
+
+export interface ReportSource {
+  /** Used in messages only. The reader never opens it. */
+  name: string;
+  data: AsyncIterable<Uint8Array> | Iterable<Uint8Array>;
+}
+
+export interface ParseOptions {
+  dialect?: Dialect;
+  checkoutDir?: string;
+  rules?: readonly NormalizeRule[];
+  limits?: Partial<Limits>;
+}

@@ -1,0 +1,173 @@
+import { describe, expect, test } from 'vitest';
+import { parseJUnit } from './parse.js';
+import { find, outcomes, parse, report, suite } from './testing.js';
+
+const testcase = (children: string) =>
+  suite(`<testcase classname="c" name="t" time="0.5">${children}</testcase>`);
+const F = '<failure message="boom" type="E">at x</failure>';
+const E = '<error message="bang" type="E2"/>';
+const flaky = '<flakyFailure message="first" time="0.1"/>';
+const flakyE = '<flakyError message="first"/>';
+const rerun = '<rerunFailure message="again" time="0.2"/>';
+const rerunE = '<rerunError message="again"/>';
+
+describe('attempts: every row of design 3.4', () => {
+  test.each([
+    ['no child element', '', ['passed'], 'passed'],
+    ['output only', '<system-out>log</system-out>', ['passed'], 'passed'],
+    ['skipped', '<skipped/>', ['skipped'], 'skipped'],
+    ['one failure', F, ['failed'], 'failed'],
+    ['one error', E, ['error'], 'failed'],
+    ['several failures are one attempt', F + F + E, ['failed'], 'failed'],
+    ['flaky elements only', flaky + flakyE, ['failed', 'error', 'passed'], 'passed'],
+    ['failure and reruns', F + rerun + rerun, ['failed', 'failed', 'failed'], 'failed'],
+    ['reruns written before the failure', rerunE + E, ['error', 'error'], 'failed'],
+    ['failure and flaky: the runner failed a pass', F + flaky, ['failed', 'passed'], 'failed'],
+  ])('%s', async (_row, children, expected, reported) => {
+    const job = await parse(testcase(children));
+    const t = find(job, 't');
+    expect(outcomes(t)).toEqual(expected);
+    expect(t).toMatchObject({ kind: 'single', reported });
+    expect(job.warnings).toEqual([]);
+  });
+
+  test.each([
+    ['skipped and failure', `<skipped/>${F}`],
+    ['rerun without a main failure', rerun],
+    ['flaky and rerun', flaky + rerun],
+    ['error and flaky', E + flaky],
+  ])('any other mix is one failed attempt with a warning: %s', async (_row, children) => {
+    const job = await parse(testcase(children));
+    const t = find(job, 't');
+    expect(outcomes(t)).toHaveLength(1);
+    expect(t).toMatchObject({ reported: 'failed' });
+    expect(job.warnings).toHaveLength(1);
+  });
+
+  test('the main failure is the first attempt, with the time of the test case', async () => {
+    const t = find(await parse(testcase(rerun + F)), 't');
+    expect(t).toMatchObject({
+      attempts: [
+        { durationMs: 500, failure: { message: 'boom', type: 'E', body: 'at x' } },
+        { durationMs: 200, failure: { message: 'again' } },
+      ],
+    });
+  });
+
+  test('the passing attempt after flaky failures has the time of the test case', async () => {
+    const t = find(await parse(testcase(flaky + flakyE)), 't');
+    expect(t).toMatchObject({
+      attempts: [{ durationMs: 100 }, { durationMs: null }, { durationMs: 500 }],
+    });
+  });
+
+  test('the body includes a stack trace element and not the output', async () => {
+    const t = find(
+      await parse(
+        testcase(
+          '<rerunFailure message="m"><stackTrace><![CDATA[at A]]></stackTrace><system-out>noise</system-out></rerunFailure><failure message="m">at B</failure>',
+        ),
+      ),
+      't',
+    );
+    expect(t).toMatchObject({
+      attempts: [{ failure: { body: 'at B' } }, { failure: { body: 'at A' } }],
+    });
+  });
+});
+
+describe('ids', () => {
+  test('are three parts, so joined names that are equal keep different ids', async () => {
+    const job = await parse(
+      suite('<testcase classname="a::b" name="c"/><testcase classname="a" name="b::c"/>'),
+    );
+    expect(job.tests.map((t) => t.kind)).toEqual(['single', 'single']);
+  });
+
+  test('the generic suite holds every enclosing suite, and nesting cannot be imitated', async () => {
+    const job = await parse(
+      `<testsuites name="x"><testsuite name="a"><testsuite name="b"><testcase name="t"/></testsuite></testsuite><testsuite name="a b"><testcase name="t"/></testsuite></testsuites>`,
+    );
+    expect(job.tests.map((t) => t.id.suite)).toEqual(['a\u001fb', 'a b']);
+    expect(job.tests.every((t) => t.kind === 'single')).toBe(true);
+  });
+
+  test('the file attribute is kept next to the id, not in it', async () => {
+    const job = await parse(suite('<testcase name="t" file="src\\a.ts"/>'));
+    expect(job.tests[0]).toMatchObject({
+      id: { suite: 's', classname: '', name: 't' },
+      file: 'src/a.ts',
+    });
+  });
+
+  test('tests come out sorted, whatever order the report has', async () => {
+    const job = await parse(suite('<testcase name="b"/><testcase name="a"/>'));
+    expect(job.tests.map((t) => t.id.name)).toEqual(['a', 'b']);
+  });
+
+  test('a test called __proto__ is an ordinary test', async () => {
+    const job = await parse(suite('<testcase classname="__proto__" name="__proto__"/>'));
+    expect(job.tests).toMatchObject([{ kind: 'single', id: { name: '__proto__' } }]);
+  });
+});
+
+describe('ambiguous ids (design 1.5)', () => {
+  test('a repeated id is ambiguous and never read as a retry', async () => {
+    const job = await parse(
+      suite(`<testcase name="t" file="a.ts">${F}</testcase><testcase name="t" file="a.ts"/>`),
+    );
+    expect(job.tests).toEqual([
+      {
+        kind: 'ambiguous',
+        id: { suite: 's', classname: '', name: 't' },
+        files: ['a.ts'],
+        results: [
+          expect.objectContaining({ outcome: 'failed' }),
+          expect.objectContaining({ outcome: 'passed' }),
+        ],
+      },
+    ]);
+  });
+
+  test('all report files of the job count together', async () => {
+    const one = suite('<testcase name="t" file="a.ts"/>');
+    const two = suite(`<testcase name="t" file="b.ts">${F}</testcase>`);
+    const job = await parseJUnit([report('one.xml', one), report('two.xml', two)]);
+    expect(job.tests).toMatchObject([{ kind: 'ambiguous', files: ['a.ts', 'b.ts'] }]);
+  });
+});
+
+describe('entries outside a test case', () => {
+  test('a failure directly in a suite is a run problem, so it is not lost', async () => {
+    const job = await parse(suite('<testcase name="t"/><error message="class failed"/>'));
+    expect(job.problems).toMatchObject([{ suite: 's', failure: { message: 'class failed' } }]);
+    expect(job.tests).toHaveLength(1);
+  });
+
+  test('a test case inside a test case rejects the report', async () => {
+    const job = await parse(suite('<testcase name="a"><testcase name="b"/></testcase>'));
+    expect(job.tests).toEqual([]);
+    expect(job.rejected).toHaveLength(1);
+  });
+});
+
+describe('dialect choice (design 3.7)', () => {
+  test('without a sign the generic dialect is used and says why', async () => {
+    const job = await parse(suite('<testcase name="t"/>'));
+    expect(job.reports).toEqual([
+      { report: 'report.xml', dialect: 'generic', reason: 'no sign of a known runner' },
+    ]);
+  });
+
+  test('two matching signs give the generic dialect', async () => {
+    const job = await parse(
+      '<testsuites name="jest tests"><testsuite name="s"><properties><property name="go.version" value="go1"/></properties><testcase name="t"/></testsuite></testsuites>',
+    );
+    expect(job.reports[0]).toMatchObject({ dialect: 'generic', reason: 'signs of jest and go' });
+  });
+
+  test('a dialect set by hand wins', async () => {
+    const job = await parse('<testsuites name="jest tests"/>', { dialect: 'pytest' });
+    expect(job.reports[0]).toMatchObject({ dialect: 'pytest', reason: 'set by hand' });
+  });
+});
