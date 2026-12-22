@@ -8,6 +8,11 @@ const project = (name: string) => ({
 export default defineConfig({
   test: {
     projects: [project('core'), project('cli')],
-    coverage: { provider: 'v8', include: ['packages/*/src/**/*.ts'] },
+    coverage: {
+      provider: 'v8',
+      include: ['packages/*/src/**/*.ts'],
+      // Compiled copies are imported across packages and would be counted twice.
+      exclude: ['**/dist/**'],
+    },
   },
 });
