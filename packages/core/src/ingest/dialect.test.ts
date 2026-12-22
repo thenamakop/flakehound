@@ -295,3 +295,42 @@ describe('gotestsum', () => {
     expect(names(job)).toEqual(['TestMain']);
   });
 });
+
+describe('nextest', () => {
+  signs(
+    'nextest',
+    [
+      'nextest/main.xml',
+      'nextest/passed.xml',
+      'nextest/exec-error.xml',
+      'nextest/setup-failure.xml',
+    ],
+    / uuid="[^"]*"/,
+  );
+
+  test.each([
+    ['tests::flaky_pass', ['failed', 'passed'], 'passed'],
+    ['tests::flaky_fail', ['failed', 'passed'], 'failed'],
+    ['tests::wrong_total', ['failed', 'failed', 'failed'], 'failed'],
+  ])('%s gives the attempts and the decision of the runner', async (name, attempts, reported) => {
+    const job = await parseFixture('nextest/main.xml');
+    const t = find(job, name);
+    expect(outcomes(t)).toEqual(attempts);
+    expect(t).toMatchObject({ reported });
+    expect(job.warnings).toEqual([]);
+  });
+
+  test('a test that could not be started has an error in every attempt', async () => {
+    const t = find(await parseFixture('nextest/exec-error.xml'), 'b_cannot_start');
+    expect(outcomes(t)).toEqual(['error', 'error', 'error']);
+  });
+
+  test('a setup script is not a test, and a failed one is a run problem', async () => {
+    const passed = await parseFixture('nextest/passed.xml');
+    expect(names(passed)).not.toContain('prepare');
+    expect(passed.problems).toEqual([]);
+    const failed = await parseFixture('nextest/setup-failure.xml');
+    expect(problems(failed)).toEqual([['broken', 'failed']]);
+    expect(failed.tests).toEqual([]);
+  });
+});

@@ -87,6 +87,8 @@ export function isRunProblem(dialect: Dialect, testcase: RawCase): boolean {
     case 'gotestsum':
       // The package failed outside its tests. A test's classname is its package.
       return name === 'TestMain' && classname === '';
+    case 'nextest':
+      return suite.startsWith('@setup-script:');
     default:
       return false;
   }
