@@ -18,7 +18,7 @@ The words flakehound uses, with one meaning each. The [detection model](designs/
 | Term | Meaning | Avoid |
 | --- | --- | --- |
 | **Status** | What a test is like, judged from its history: broken, stable, flaky, suspect or insufficient data. | label |
-| **Flaky** | A test whose outcome changed on the same code. The cause may be the test or the environment. | unstable |
+| **Flaky** | A test whose outcome changed on the same code. The cause may be the test, the code it tests or the environment. | unstable |
 | **Suspect** | A test that keeps failing now and then, without proof on one commit. It needs more runs and never counts as a pass. | probably flaky |
 | **Broken** | A test that fails consistently and needs a fix. | failing |
 | **Stable** | A test with enough passes in a row to support a claim. It does not mean "not flaky". | passing, healthy |
