@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+dist/
+!action/dist/
+coverage/
+*.tsbuildinfo
+*.tgz
+
+# Runtime and local data
+.env
+.env.*
+*.log
+.flakehound/history*.ndjson
+bench/results/
+tmp/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
