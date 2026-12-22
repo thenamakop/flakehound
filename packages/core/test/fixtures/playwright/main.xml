@@ -1,0 +1,228 @@
+<testsuites id="" name="" tests="16" failures="2" skipped="2" errors="2" time="2.8838109999999997">
+<testsuite name="checkout.spec.js" timestamp="2026-12-22T20:01:48.784Z" hostname="chromium" tests="8" failures="1" skipped="1" time="0.033" errors="1">
+<testcase name="checkout › adds items" classname="checkout.spec.js" time="0.001">
+</testcase>
+<testcase name="checkout › rejects a wrong total" classname="checkout.spec.js" time="0.01">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-rejects-a-wrong-total-chromium/error-context.md]]
+
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-rejects-a-wrong-total-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [chromium] › checkout.spec.js:4:3 › checkout › rejects a wrong total ─────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 3
+    Received: 2
+
+      2 | test.describe("checkout", () => {
+      3 |   test("adds items", () => {});
+    > 4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+        |                                                   ^
+      5 |   test("throws an unexpected error", () => { null.total; });
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+        at /tmp/p/tests/checkout.spec.js:4:51
+
+    Error Context: ../test-results/checkout-checkout-rejects-a-wrong-total-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 3
+    Received: 2
+
+      2 | test.describe("checkout", () => {
+      3 |   test("adds items", () => {});
+    > 4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+        |                                                   ^
+      5 |   test("throws an unexpected error", () => { null.total; });
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+        at /tmp/p/tests/checkout.spec.js:4:51
+
+    Error Context: ../test-results/checkout-checkout-rejects-a-wrong-total-chromium-retry1/error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="checkout › throws an unexpected error" classname="checkout.spec.js" time="0.006">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-throws-an-unexpected-error-chromium/error-context.md]]
+
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-throws-an-unexpected-error-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+<error message="Cannot read properties of null (reading &apos;total&apos;)" type="TypeError">
+<![CDATA[  [chromium] › checkout.spec.js:5:3 › checkout › throws an unexpected error ────────────────────────
+
+    TypeError: Cannot read properties of null (reading 'total')
+
+      3 |   test("adds items", () => {});
+      4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+    > 5 |   test("throws an unexpected error", () => { null.total; });
+        |                                                   ^
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+      8 |   test("passes on retry", ({}, info) => { expect(info.retry).toBe(1); });
+        at /tmp/p/tests/checkout.spec.js:5:51
+
+    Error Context: ../test-results/checkout-checkout-throws-an-unexpected-error-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    TypeError: Cannot read properties of null (reading 'total')
+
+      3 |   test("adds items", () => {});
+      4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+    > 5 |   test("throws an unexpected error", () => { null.total; });
+        |                                                   ^
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+      8 |   test("passes on retry", ({}, info) => { expect(info.retry).toBe(1); });
+        at /tmp/p/tests/checkout.spec.js:5:51
+
+    Error Context: ../test-results/checkout-checkout-throws-an-unexpected-error-chromium-retry1/error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="checkout › is skipped" classname="checkout.spec.js">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="checkout › formats é ü 🙂" classname="checkout.spec.js" time="0.003">
+</testcase>
+<testcase name="checkout › formats a &quot;quoted&quot; value" classname="checkout.spec.js" time="0">
+</testcase>
+<testcase name="checkout › formats a &lt;tag&gt; &amp; more" classname="checkout.spec.js" time="0">
+</testcase>
+<testcase name="checkout › passes on retry" classname="checkout.spec.js" time="0.013">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-passes-on-retry-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="checkout.spec.js" timestamp="2026-12-22T20:01:48.784Z" hostname="firefox" tests="8" failures="1" skipped="1" time="0.031" errors="1">
+<testcase name="checkout › adds items" classname="checkout.spec.js" time="0.001">
+</testcase>
+<testcase name="checkout › rejects a wrong total" classname="checkout.spec.js" time="0.011">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-rejects-a-wrong-total-firefox/error-context.md]]
+
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-rejects-a-wrong-total-firefox-retry1/error-context.md]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  [firefox] › checkout.spec.js:4:3 › checkout › rejects a wrong total ──────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 3
+    Received: 2
+
+      2 | test.describe("checkout", () => {
+      3 |   test("adds items", () => {});
+    > 4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+        |                                                   ^
+      5 |   test("throws an unexpected error", () => { null.total; });
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+        at /tmp/p/tests/checkout.spec.js:4:51
+
+    Error Context: ../test-results/checkout-checkout-rejects-a-wrong-total-firefox/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 3
+    Received: 2
+
+      2 | test.describe("checkout", () => {
+      3 |   test("adds items", () => {});
+    > 4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+        |                                                   ^
+      5 |   test("throws an unexpected error", () => { null.total; });
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+        at /tmp/p/tests/checkout.spec.js:4:51
+
+    Error Context: ../test-results/checkout-checkout-rejects-a-wrong-total-firefox-retry1/error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="checkout › throws an unexpected error" classname="checkout.spec.js" time="0.005">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-throws-an-unexpected-error-firefox/error-context.md]]
+
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-throws-an-unexpected-error-firefox-retry1/error-context.md]]
+]]>
+</system-out>
+<error message="Cannot read properties of null (reading &apos;total&apos;)" type="TypeError">
+<![CDATA[  [firefox] › checkout.spec.js:5:3 › checkout › throws an unexpected error ─────────────────────────
+
+    TypeError: Cannot read properties of null (reading 'total')
+
+      3 |   test("adds items", () => {});
+      4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+    > 5 |   test("throws an unexpected error", () => { null.total; });
+        |                                                   ^
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+      8 |   test("passes on retry", ({}, info) => { expect(info.retry).toBe(1); });
+        at /tmp/p/tests/checkout.spec.js:5:51
+
+    Error Context: ../test-results/checkout-checkout-throws-an-unexpected-error-firefox/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    TypeError: Cannot read properties of null (reading 'total')
+
+      3 |   test("adds items", () => {});
+      4 |   test("rejects a wrong total", () => { expect(2).toBe(3); });
+    > 5 |   test("throws an unexpected error", () => { null.total; });
+        |                                                   ^
+      6 |   test.skip("is skipped", () => {});
+      7 |   for (const v of ["é ü 🙂", 'a "quoted" value', "a <tag> & more"]) test(`formats ${v}`, () => {});
+      8 |   test("passes on retry", ({}, info) => { expect(info.retry).toBe(1); });
+        at /tmp/p/tests/checkout.spec.js:5:51
+
+    Error Context: ../test-results/checkout-checkout-throws-an-unexpected-error-firefox-retry1/error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="checkout › is skipped" classname="checkout.spec.js">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="checkout › formats é ü 🙂" classname="checkout.spec.js" time="0.002">
+</testcase>
+<testcase name="checkout › formats a &quot;quoted&quot; value" classname="checkout.spec.js" time="0">
+</testcase>
+<testcase name="checkout › formats a &lt;tag&gt; &amp; more" classname="checkout.spec.js" time="0">
+</testcase>
+<testcase name="checkout › passes on retry" classname="checkout.spec.js" time="0.012">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/checkout-checkout-passes-on-retry-firefox/error-context.md]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>

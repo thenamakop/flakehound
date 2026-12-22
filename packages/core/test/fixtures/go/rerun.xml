@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="9" failures="4" errors="0" time="0.506019">
+	<testsuite tests="9" failures="4" time="0.013000" name="example.test/shop/flaky" timestamp="2026-12-22T20:02:54Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.test/shop/flaky" name="TestPassesOnRerun" time="0.010000">
+			<failure message="Failed" type="">=== RUN   TestPassesOnRerun&#xA;    flaky_test.go:23: first try&#xA;--- FAIL: TestPassesOnRerun (0.01s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/flaky" name="TestParent/a" time="0.010000">
+			<failure message="Failed" type="">=== RUN   TestParent/a&#xA;    flaky_test.go:23: first try&#xA;--- FAIL: TestParent/a (0.01s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/flaky" name="TestParent/b" time="0.010000">
+			<failure message="Failed" type="">=== RUN   TestParent/b&#xA;    flaky_test.go:23: first try&#xA;--- FAIL: TestParent/b (0.01s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/flaky" name="TestParent" time="0.020000">
+			<failure message="Failed" type="">=== RUN   TestParent&#xA;--- FAIL: TestParent (0.02s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/flaky" name="TestPassesOnRerun" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/flaky" name="TestParent/a" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/flaky" name="TestParent" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/flaky" name="TestParent/b" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/flaky" name="TestParent" time="0.010000"></testcase>
+	</testsuite>
+</testsuites>

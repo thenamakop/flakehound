@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="1" failures="0" errors="1" time="0.362">
+  <testsuite name="load/load.test.js" errors="1" failures="0" skipped="0" timestamp="1970-01-01T00:00:00" time="0" tests="0">
+    <testcase classname="Test suite failed to run" name="load/load.test.js" time="0">
+      <error>  ● Test suite failed to run
+
+    Cannot find module &apos;./missing&apos; from &apos;load/load.test.js&apos;
+
+    &gt; 1 | require(&quot;./missing&quot;);
+        | ^
+      2 |
+
+      at Resolver._throwModNotFoundError (node_modules/jest-resolve/build/index.js:1031:11)
+      at Object.require (load/load.test.js:1:1)
+</error>
+    </testcase>
+    <testcase classname="Test suite failed to run" name="load/load.test.js" time="0">
+      <failure>{&quot;code&quot;:&quot;MODULE_NOT_FOUND&quot;,&quot;hint&quot;:&quot;&quot;,&quot;requireStack&quot;:[&quot;/tmp/p/load/load.test.js&quot;],&quot;siblingWithSimilarExtensionFound&quot;:false,&quot;moduleName&quot;:&quot;./missing&quot;,&quot;_originalMessage&quot;:&quot;Cannot find module &apos;./missing&apos; from &apos;load/load.test.js&apos;&quot;}</failure>
+    </testcase>
+  </testsuite>
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-22T20:02:32" time="0.022" tests="1">
+    <testcase classname=" passes" name=" passes" time="0.001">
+    </testcase>
+  </testsuite>
+</testsuites>

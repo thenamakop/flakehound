@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="2" failures="0" errors="0" time="0.005595233">
+    <testsuite name="node-a projects/shared.test.js" timestamp="2026-12-22T20:01:10.605Z" hostname="fixture" tests="1" failures="0" errors="0" skipped="0" time="0.002773223">
+        <testcase classname="projects/shared.test.js" name="runs in both projects" time="0.001534493">
+        </testcase>
+    </testsuite>
+    <testsuite name="node-b projects/shared.test.js" timestamp="2026-12-22T20:01:10.610Z" hostname="fixture" tests="1" failures="0" errors="0" skipped="0" time="0.00282201">
+        <testcase classname="projects/shared.test.js" name="runs in both projects" time="0.001564373">
+        </testcase>
+    </testsuite>
+</testsuites>

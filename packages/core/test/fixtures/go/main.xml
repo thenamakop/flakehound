@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="8" failures="1" errors="0" time="0.002580">
+	<testsuite tests="7" failures="1" skipped="1" time="0.002000" name="example.test/shop/cart" timestamp="2026-12-22T20:02:53Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.test/shop/cart" name="TestWrongTotal" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestWrongTotal&#xA;    cart_test.go:7: total = 2, want 3&#xA;--- FAIL: TestWrongTotal (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/cart" name="TestSkipped" time="0.000000">
+			<skipped message="=== RUN   TestSkipped&#xA;    cart_test.go:9: not today&#xA;--- SKIP: TestSkipped (0.00s)&#xA;"></skipped>
+		</testcase>
+		<testcase classname="example.test/shop/cart" name="TestAddsItems" time="0.000000"></testcase>
+		<testcase classname="example.test/shop/cart" name="TestFormats/é_ü_🙂" time="0.000000"></testcase>
+		<testcase classname="example.test/shop/cart" name="TestFormats/a_&#34;quoted&#34;_value" time="0.000000"></testcase>
+		<testcase classname="example.test/shop/cart" name="TestFormats/a_&lt;tag&gt;_&amp;_more" time="0.000000"></testcase>
+		<testcase classname="example.test/shop/cart" name="TestFormats" time="0.000000"></testcase>
+	</testsuite>
+	<testsuite tests="1" failures="0" time="0.002000" name="example.test/shop/other" timestamp="2026-12-22T20:02:53Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.test/shop/other" name="TestAddsItems" time="0.000000"></testcase>
+	</testsuite>
+</testsuites>

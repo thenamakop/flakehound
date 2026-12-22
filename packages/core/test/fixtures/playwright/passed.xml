@@ -1,0 +1,10 @@
+<testsuites id="" name="" tests="2" failures="0" skipped="0" errors="0" time="0.6426750000000001">
+<testsuite name="pass.spec.js" timestamp="2026-12-22T20:01:56.323Z" hostname="chromium" tests="1" failures="0" skipped="0" time="0.001" errors="0">
+<testcase name="passes" classname="pass.spec.js" time="0.001">
+</testcase>
+</testsuite>
+<testsuite name="pass.spec.js" timestamp="2026-12-22T20:01:56.323Z" hostname="firefox" tests="1" failures="0" skipped="0" time="0.002" errors="0">
+<testcase name="passes" classname="pass.spec.js" time="0.002">
+</testcase>
+</testsuite>
+</testsuites>

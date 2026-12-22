@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="8" skipped="1" failures="3" errors="0" uuid="0a5c79b1-353b-458f-acc3-b5c82c3aabee" timestamp="2026-12-22T20:05:46.353+00:00" time="0.034">
+    <testsuite name="@setup-script:prepare" tests="1" skipped="0" errors="0" failures="0">
+        <properties>
+            <property name="command" value="sh"/>
+            <property name="args" value="-c &apos;echo preparing&apos;"/>
+        </properties>
+        <testcase name="prepare" classname="@setup-script:prepare" timestamp="2026-12-22T20:05:46.353+00:00" time="0.003">
+            <system-out>(stdout not captured)</system-out>
+            <system-err>(stderr not captured)</system-err>
+        </testcase>
+    </testsuite>
+    <testsuite name="shop" tests="7" skipped="1" errors="0" failures="3">
+        <testcase name="tests::skipped" classname="shop" time="0.000">
+            <skipped message="Skipped: test does not match the run-ignored option"/>
+        </testcase>
+        <testcase name="tests::adds_items" classname="shop" timestamp="2026-12-22T20:05:46.356+00:00" time="0.004"/>
+        <testcase name="tests::ünïcode_name" classname="shop" timestamp="2026-12-22T20:05:46.356+00:00" time="0.004"/>
+        <testcase name="tests::wrong_total" classname="shop" timestamp="2026-12-22T20:05:46.356+00:00" time="0.004">
+            <failure message="thread &apos;tests::wrong_total&apos; (753) panicked at src/lib.rs:14:9" type="test failure with exit code 101">thread &apos;tests::wrong_total&apos; (753) panicked at src/lib.rs:14:9:
+assertion `left == right` failed
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</failure>
+            <rerunFailure timestamp="2026-12-22T20:05:46.362+00:00" time="0.004" message="thread &apos;tests::wrong_total&apos; (758) panicked at src/lib.rs:14:9" type="test failure with exit code 101">thread &apos;tests::wrong_total&apos; (758) panicked at src/lib.rs:14:9:
+assertion `left == right` failed
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+                <system-out>
+running 1 test
+test tests::wrong_total ... FAILED
+
+failures:
+
+failures:
+    tests::wrong_total
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+</system-out>
+                <system-err>
+thread &apos;tests::wrong_total&apos; (758) panicked at src/lib.rs:14:9:
+assertion `left == right` failed
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+            </rerunFailure>
+            <rerunFailure timestamp="2026-12-22T20:05:46.367+00:00" time="0.004" message="thread &apos;tests::wrong_total&apos; (760) panicked at src/lib.rs:14:9" type="test failure with exit code 101">thread &apos;tests::wrong_total&apos; (760) panicked at src/lib.rs:14:9:
+assertion `left == right` failed
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+                <system-out>
+running 1 test
+test tests::wrong_total ... FAILED
+
+failures:
+
+failures:
+    tests::wrong_total
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+</system-out>
+                <system-err>
+thread &apos;tests::wrong_total&apos; (760) panicked at src/lib.rs:14:9:
+assertion `left == right` failed
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+            </rerunFailure>
+            <system-out>
+running 1 test
+test tests::wrong_total ... FAILED
+
+failures:
+
+failures:
+    tests::wrong_total
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+</system-out>
+            <system-err>
+thread &apos;tests::wrong_total&apos; (753) panicked at src/lib.rs:14:9:
+assertion `left == right` failed
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+        </testcase>
+        <testcase name="tests::panics_on_an_index" classname="shop" timestamp="2026-12-22T20:05:46.356+00:00" time="0.002">
+            <failure message="thread &apos;tests::panics_on_an_index&apos; (748) panicked at src/lib.rs:20:26" type="test failure with exit code 101">thread &apos;tests::panics_on_an_index&apos; (748) panicked at src/lib.rs:20:26:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</failure>
+            <rerunFailure timestamp="2026-12-22T20:05:46.360+00:00" time="0.004" message="thread &apos;tests::panics_on_an_index&apos; (756) panicked at src/lib.rs:20:26" type="test failure with exit code 101">thread &apos;tests::panics_on_an_index&apos; (756) panicked at src/lib.rs:20:26:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+                <system-out>
+running 1 test
+test tests::panics_on_an_index ... FAILED
+
+failures:
+
+failures:
+    tests::panics_on_an_index
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+</system-out>
+                <system-err>
+thread &apos;tests::panics_on_an_index&apos; (756) panicked at src/lib.rs:20:26:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+            </rerunFailure>
+            <rerunFailure timestamp="2026-12-22T20:05:46.364+00:00" time="0.007" message="thread &apos;tests::panics_on_an_index&apos; (761) panicked at src/lib.rs:20:26" type="test failure with exit code 101">thread &apos;tests::panics_on_an_index&apos; (761) panicked at src/lib.rs:20:26:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+                <system-out>
+running 1 test
+test tests::panics_on_an_index ... FAILED
+
+failures:
+
+failures:
+    tests::panics_on_an_index
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+</system-out>
+                <system-err>
+thread &apos;tests::panics_on_an_index&apos; (761) panicked at src/lib.rs:20:26:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+            </rerunFailure>
+            <system-out>
+running 1 test
+test tests::panics_on_an_index ... FAILED
+
+failures:
+
+failures:
+    tests::panics_on_an_index
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+</system-out>
+            <system-err>
+thread &apos;tests::panics_on_an_index&apos; (748) panicked at src/lib.rs:20:26:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+        </testcase>
+        <testcase name="tests::flaky_pass" classname="shop" timestamp="2026-12-22T20:05:46.371+00:00" time="0.014">
+            <flakyFailure timestamp="2026-12-22T20:05:46.356+00:00" time="0.014" message="thread &apos;tests::flaky_pass&apos; (752) panicked at src/lib.rs:30:9" type="test failure with exit code 101">thread &apos;tests::flaky_pass&apos; (752) panicked at src/lib.rs:30:9:
+assertion failed: attempt() &gt;= 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+                <system-out>
+running 1 test
+test tests::flaky_pass ... FAILED
+
+failures:
+
+failures:
+    tests::flaky_pass
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.01s
+
+</system-out>
+                <system-err>
+thread &apos;tests::flaky_pass&apos; (752) panicked at src/lib.rs:30:9:
+assertion failed: attempt() &gt;= 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+            </flakyFailure>
+        </testcase>
+        <testcase name="tests::flaky_fail" classname="shop" timestamp="2026-12-22T20:05:46.372+00:00" time="0.014">
+            <failure message="test passed on attempt 2/3 but is configured to fail when flaky" type="flaky failure"/>
+            <flakyFailure timestamp="2026-12-22T20:05:46.357+00:00" time="0.014" message="thread &apos;tests::flaky_fail&apos; (754) panicked at src/lib.rs:36:9" type="test failure with exit code 101">thread &apos;tests::flaky_fail&apos; (754) panicked at src/lib.rs:36:9:
+assertion failed: attempt() &gt;= 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+                <system-out>
+running 1 test
+test tests::flaky_fail ... FAILED
+
+failures:
+
+failures:
+    tests::flaky_fail
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.01s
+
+</system-out>
+                <system-err>
+thread &apos;tests::flaky_fail&apos; (754) panicked at src/lib.rs:36:9:
+assertion failed: attempt() &gt;= 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</system-err>
+            </flakyFailure>
+        </testcase>
+    </testsuite>
+</testsuites>

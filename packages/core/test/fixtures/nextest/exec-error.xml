@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="3" skipped="0" failures="0" errors="1" uuid="2b09de95-8a09-42ef-b18e-ec04daedead9" timestamp="2026-12-22T20:05:46.789+00:00" time="0.007">
+    <testsuite name="@setup-script:prepare" tests="1" skipped="0" errors="0" failures="0">
+        <properties>
+            <property name="command" value="sh"/>
+            <property name="args" value="-c &apos;echo preparing&apos;"/>
+        </properties>
+        <testcase name="prepare" classname="@setup-script:prepare" timestamp="2026-12-22T20:05:46.790+00:00" time="0.001">
+            <system-out>(stdout not captured)</system-out>
+            <system-err>(stderr not captured)</system-err>
+        </testcase>
+    </testsuite>
+    <testsuite name="shop::exec" tests="2" skipped="0" errors="1" failures="0">
+        <testcase name="a_removes_its_own_binary" classname="shop::exec" timestamp="2026-12-22T20:05:46.791+00:00" time="0.002"/>
+        <testcase name="b_cannot_start" classname="shop::exec" timestamp="2026-12-22T20:05:46.793+00:00" time="0.000">
+            <error message="error spawning child process" type="execution failure">error spawning child process
+  caused by:
+  - No such file or directory (os error 2)</error>
+            <rerunError timestamp="2026-12-22T20:05:46.795+00:00" time="0.000" message="error spawning child process" type="execution failure">error spawning child process
+  caused by:
+  - No such file or directory (os error 2)
+                <system-out>(process failed to start)</system-out>
+                <system-err>(process failed to start)</system-err>
+            </rerunError>
+            <rerunError timestamp="2026-12-22T20:05:46.796+00:00" time="0.000" message="error spawning child process" type="execution failure">error spawning child process
+  caused by:
+  - No such file or directory (os error 2)
+                <system-out>(process failed to start)</system-out>
+                <system-err>(process failed to start)</system-err>
+            </rerunError>
+            <system-out>(process failed to start)</system-out>
+            <system-err>(process failed to start)</system-err>
+        </testcase>
+    </testsuite>
+</testsuites>

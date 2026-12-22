@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="1" errors="0" time="0">
+    <testsuite name="load/load.test.js" timestamp="2026-12-22T20:01:08.367Z" hostname="fixture" tests="1" failures="1" errors="0" skipped="0" time="0">
+        <testcase classname="load/load.test.js" name="load/load.test.js" time="0">
+            <failure message="Cannot find module &apos;./missing.js&apos; imported from /tmp/p/load/load.test.js" type="Error">
+Error: Cannot find module &apos;./missing.js&apos; imported from /tmp/p/load/load.test.js
+ ❯ load/load.test.js:1:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: &apos;ERR_MODULE_NOT_FOUND&apos; }
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

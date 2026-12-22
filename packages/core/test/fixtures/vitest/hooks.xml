@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="4" failures="2" errors="0" time="0.010648564">
+    <testsuite name="hooks/hooks.test.js" timestamp="2026-12-22T20:01:07.617Z" hostname="fixture" tests="4" failures="2" errors="0" skipped="1" time="0.010648564">
+        <testcase classname="hooks/hooks.test.js" name="broken setup &gt; never runs" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="hooks/hooks.test.js" name="broken teardown &gt; runs first" time="0.002126239">
+        </testcase>
+        <testcase classname="hooks/hooks.test.js" name="broken setup" time="0.005333744">
+            <failure message="setup failed" type="Error">
+Error: setup failed
+ ❯ hooks/hooks.test.js:2:58
+            </failure>
+        </testcase>
+        <testcase classname="hooks/hooks.test.js" name="broken teardown" time="0.003692095">
+            <failure message="teardown failed" type="Error">
+Error: teardown failed
+ ❯ hooks/hooks.test.js:3:60
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

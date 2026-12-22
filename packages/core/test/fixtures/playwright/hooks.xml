@@ -1,0 +1,190 @@
+<testsuites id="" name="" tests="4" failures="0" skipped="0" errors="4" time="2.1599720000000002">
+<testsuite name="hooks.spec.js" timestamp="2026-12-22T20:01:57.814Z" hostname="chromium" tests="2" failures="0" skipped="0" time="0.005" errors="2">
+<testcase name="broken setup › never runs" classname="hooks.spec.js" time="0">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-setup-never-runs-chromium/error-context.md]]
+]]>
+</system-out>
+<rerunError message="setup failed" type="Error" time="0">
+<stackTrace>
+<![CDATA[Error: setup failed
+    at /tmp/p/hooks/hooks.spec.js:2:68]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-setup-never-runs-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="setup failed" type="Error">
+<![CDATA[  [chromium] › hooks.spec.js:2:99 › broken setup › never runs ──────────────────────────────────────
+
+    Error: setup failed
+
+      1 | const { test } = require("@playwright/test");
+    > 2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+        |                                                                    ^
+      3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:2:68
+
+    Error Context: ../test-results/hooks-broken-setup-never-runs-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: setup failed
+
+      1 | const { test } = require("@playwright/test");
+    > 2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+        |                                                                    ^
+      3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:2:68
+
+    Error Context: ../test-results/hooks-broken-setup-never-runs-chromium-retry1/error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="broken teardown › runs first" classname="hooks.spec.js" time="0.002">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-teardown-runs-first-chromium/error-context.md]]
+]]>
+</system-out>
+<rerunError message="teardown failed" type="Error" time="0.003">
+<stackTrace>
+<![CDATA[Error: teardown failed
+    at /tmp/p/hooks/hooks.spec.js:3:70]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-teardown-runs-first-chromium-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="teardown failed" type="Error">
+<![CDATA[  [chromium] › hooks.spec.js:3:104 › broken teardown › runs first ──────────────────────────────────
+
+    Error: teardown failed
+
+      1 | const { test } = require("@playwright/test");
+      2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+    > 3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+        |                                                                      ^
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:3:70
+
+    Error Context: ../test-results/hooks-broken-teardown-runs-first-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: teardown failed
+
+      1 | const { test } = require("@playwright/test");
+      2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+    > 3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+        |                                                                      ^
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:3:70
+
+    Error Context: ../test-results/hooks-broken-teardown-runs-first-chromium-retry1/error-context.md
+]]>
+</error>
+</testcase>
+</testsuite>
+<testsuite name="hooks.spec.js" timestamp="2026-12-22T20:01:57.814Z" hostname="firefox" tests="2" failures="0" skipped="0" time="0.005" errors="2">
+<testcase name="broken setup › never runs" classname="hooks.spec.js" time="0">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-setup-never-runs-firefox/error-context.md]]
+]]>
+</system-out>
+<rerunError message="setup failed" type="Error" time="0">
+<stackTrace>
+<![CDATA[Error: setup failed
+    at /tmp/p/hooks/hooks.spec.js:2:68]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-setup-never-runs-firefox-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="setup failed" type="Error">
+<![CDATA[  [firefox] › hooks.spec.js:2:99 › broken setup › never runs ───────────────────────────────────────
+
+    Error: setup failed
+
+      1 | const { test } = require("@playwright/test");
+    > 2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+        |                                                                    ^
+      3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:2:68
+
+    Error Context: ../test-results/hooks-broken-setup-never-runs-firefox/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: setup failed
+
+      1 | const { test } = require("@playwright/test");
+    > 2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+        |                                                                    ^
+      3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:2:68
+
+    Error Context: ../test-results/hooks-broken-setup-never-runs-firefox-retry1/error-context.md
+]]>
+</error>
+</testcase>
+<testcase name="broken teardown › runs first" classname="hooks.spec.js" time="0.002">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-teardown-runs-first-firefox/error-context.md]]
+]]>
+</system-out>
+<rerunError message="teardown failed" type="Error" time="0.003">
+<stackTrace>
+<![CDATA[Error: teardown failed
+    at /tmp/p/hooks/hooks.spec.js:3:70]]>
+</stackTrace>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|../tmp/p/test-results/hooks-broken-teardown-runs-first-firefox-retry1/error-context.md]]
+]]>
+</system-out>
+</rerunError>
+<error message="teardown failed" type="Error">
+<![CDATA[  [firefox] › hooks.spec.js:3:104 › broken teardown › runs first ───────────────────────────────────
+
+    Error: teardown failed
+
+      1 | const { test } = require("@playwright/test");
+      2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+    > 3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+        |                                                                      ^
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:3:70
+
+    Error Context: ../test-results/hooks-broken-teardown-runs-first-firefox/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: teardown failed
+
+      1 | const { test } = require("@playwright/test");
+      2 | test.describe("broken setup", () => { test.beforeAll(() => { throw new Error("setup failed"); }); test("never runs", () => {}); });
+    > 3 | test.describe("broken teardown", () => { test.afterAll(() => { throw new Error("teardown failed"); }); test("runs first", () => {}); });
+        |                                                                      ^
+      4 |
+        at /tmp/p/hooks/hooks.spec.js:3:70
+
+    Error Context: ../test-results/hooks-broken-teardown-runs-first-firefox-retry1/error-context.md
+]]>
+</error>
+</testcase>
+</testsuite>
+</testsuites>

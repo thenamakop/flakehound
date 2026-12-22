@@ -358,7 +358,7 @@ Runners agree on the JUnit element names and little else. A **dialect** turns on
 3. which elements are attempts of the same test;
 4. which entries are not tests at all.
 
-The facts below come from each project's documentation and reporter source on its development branch, read on 2026-12-22. The latest releases that day were Vitest 5.1.2, jest-junit 17.0.0, pytest 9.2.0, pytest-rerunfailures 16.7, cargo-nextest 0.9.154, gotestsum 1.13.0, Maven Surefire 3.7.0 and Playwright 1.66.1. Phase 2 confirms every row with a report produced by the real tool.
+The facts below come from each project's documentation and reporter source on its development branch, read on 2026-12-22. The latest releases that day were Vitest 5.1.2, jest-junit 17.0.0, pytest 9.2.0, pytest-rerunfailures 16.7, cargo-nextest 0.9.154, gotestsum 1.13.0, Maven Surefire 3.7.0 and Playwright 1.66.1. Phase 2 checked the rows in 3.2, 3.3 and 3.6 against reports written by the real tools, on 2026-12-23. The reports and their commands are in `packages/core/test/fixtures/`.
 
 ### 3.2 Identity by runner
 
@@ -377,6 +377,7 @@ Three details matter:
 
 * **`hostname` is used for Playwright only.** Playwright writes the project name there. Without it, the same test in Chromium and Firefox would share an id. Other runners write the machine name, which changes from run to run.
 * **Jest reports have no file path by default.** Two files that both contain `utils > works` produce the same id and become ambiguous. The setup guide recommends `addFileAttribute: "true"`.
+* **A Jest test outside every `describe` has the suite name `undefined`.** Its `classname` and `name` also start with a space. Such tests in two files collide without `addFileAttribute`.
 * **Vitest leaves out its project name by default.** One file run in two projects becomes ambiguous. The setup guide recommends a `suiteNameTemplate` that includes `{displayName}`.
 
 ### 3.3 Retries by runner
@@ -389,13 +390,13 @@ Three details matter:
 | Go (gotestsum) | Separate entries with the same name, one per execution | See section 3.5 |
 | Vitest | Only the final result | **No** |
 | Jest | Only the final result | **No** |
-| pytest with pytest-rerunfailures | Only the final result | **No** |
+| pytest with pytest-rerunfailures | One extra entry per rerun, with the same name and no failure element. The last entry has the result | **No.** The earlier failures are not written, and the repeated id is ambiguous (section 1.5) |
 
 **What the setup guide recommends.** Turn on runner retries only where the report shows the earlier attempts: cargo-nextest, Maven Surefire, gotestsum, and Playwright with `includeRetries: true`. For Vitest, Jest and pytest, use job re-runs, the nightly run and `flakehound rerun` instead.
 
-The guide also carries a warning: **retries that are already turned on in Vitest, Jest or pytest hide flaky tests from flakehound.** The test fails, passes on retry, and the report shows a pass. `doctor` can't detect this from a report.
+The guide also carries a warning: **retries that are already turned on in Vitest, Jest or pytest hide flaky tests from flakehound.** The test fails, passes on retry, and the report shows a pass. `doctor` can't detect this from a Vitest or Jest report.
 
-Phase 2 checks whether Vitest's retry option or pytest-rerunfailures leaves any trace in the report, and updates the table if one does.
+Real reports showed that Vitest's retry option and `jest.retryTimes` leave no trace. pytest-rerunfailures does: a rerun test appears more than once, and the suite's `tests` attribute is smaller than the number of entries. The entries look like passes, so a test that fails on every rerun is ambiguous too, not broken.
 
 ### 3.4 Reading attempts
 
@@ -448,12 +449,14 @@ Some runners report a problem outside any test as if it were a test case:
 | Vitest | Suite `vitest unhandled errors` | An error outside any test |
 | Vitest | An entry named after a file or a describe block | The file failed to load, or a hook failed |
 | Jest | `classname` is `Test suite failed to run` | The file failed to load. Written only with `reportTestSuiteErrors: "true"` |
-| Jest | Name starts with `Test execution failure` | A hook failed |
+| Jest | Name starts with `Test execution failure`, after a leading space | An `afterAll` hook failed. A failed `beforeAll` is written as a failure of each test in its block |
 | pytest | Error message `collection failure`, or `classname` `pytest` with name `internal` | A file could not be collected, or pytest itself failed |
 | Go | `TestMain` | The package failed outside its tests |
 | cargo-nextest | Suite starts with `@setup-script:` | A setup script |
 
-These entries are **run problems**. They are shown, and they count as failures for `gate`. They have no id, no status and no verdict, and are never called flaky. They are left out of the number of tests that ran, which section 4 uses for mass failures.
+Playwright and Surefire write no such entries for a failed setup hook. They write a failed test: each test of the block for Playwright, and one called `initializationError` for Surefire. These are read as tests.
+
+The entries in the table are **run problems**. They are shown, and they count as failures for `gate`. They have no id, no status and no verdict, and are never called flaky. They are left out of the number of tests that ran, which section 4 uses for mass failures.
 
 ### 3.7 Choosing the dialect
 
@@ -468,6 +471,7 @@ A runner can fail although its report has no failure:
 * cargo-nextest with `flaky-fail-status = "success"`;
 * Maven Surefire with `failOnFlakeCount`;
 * Jest, when a file fails to load and `reportTestSuiteErrors` is off;
+* Playwright, when a file fails to load or global setup fails: the report is empty;
 * any crash or coverage limit outside the tests.
 
 If `gate` looked only at the report, it would turn such a red build green, which must never happen. `gate` therefore takes the runner's own result as an input, with the rules in section 11.
@@ -902,7 +906,7 @@ If a report has no times at all, the score is shown as "cost unknown" with the n
 | Go (gotestsum) | On each repeated entry |
 | Maven Surefire | **Not written.** The report has only the time of the attempt that passed |
 
-Phase 2 confirms these with real reports.
+Real reports confirmed all four rows. Playwright writes the first failed attempt as `failure` or `error`, after the `rerunFailure` elements of the later ones.
 
 For Surefire, the time of the attempt that passed is used for each failed attempt, and the score is labelled **"retry time estimated"**. The job did not run again, so charging the whole job would overstate the cost. If no attempt has a time, the retry adds nothing to the score.
 
@@ -1686,7 +1690,17 @@ If a quarantined test fails and the runner also fails for a reason that is not i
 1. From one exit code, `gate` can't tell the two causes apart, and the documentation says so plainly.
 2. The quickstart and the docs put coverage, lint and other limits in separate steps from the test command. The `gate` docs explain why.
 3. Whenever `gate` changes a result to pass, it prints the message from the table and writes it to the job summary.
-4. Where a runner's exit codes separate the causes, `gate` turns a result green only for the "tests failed" code. In the Action this needs the `test-exit-code` input. Phase 2 checks which runners do this, starting with pytest.
+4. Where a runner's exit codes separate the causes, `gate` turns a result green only for the "tests failed" code. In the Action this needs the `test-exit-code` input. The codes seen in real runs:
+
+| Runner | Failed tests | Other problems | Can `gate` tell them apart? |
+| --- | --- | --- | --- |
+| cargo-nextest | 100 | 101 build, 105 setup script, 4 no tests, 2 usage | Yes |
+| pytest | 1 | 2 collection error, 3 internal error, 4 usage, 5 no tests, **1 pytest-cov threshold** | Only without a coverage threshold |
+| Vitest | 1 | 1 for load errors, unhandled errors, coverage threshold, configuration | No |
+| Jest | 1 | 1 for load errors, coverage threshold, configuration | No |
+| Go (gotestsum) | 1 | 1 for build errors and unknown packages | No |
+| Maven Surefire | 1 | 1 for compile errors and `failOnFlakeCount` | No |
+| Playwright | 1 | 1 for load errors, global setup, usage | No |
 
 ### 11.4 Reports and results
 

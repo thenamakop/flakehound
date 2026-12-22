@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="1" failures="1" errors="0" time="0.002842">
+	<testsuite tests="1" failures="0" time="0.003000" name="example.test/shop/teardown" timestamp="2026-12-22T20:02:53Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="" name="TestMain" time="0.000000">
+			<failure message="Failed" type="">PASS&#xA;teardown failed&#xA;FAIL&#x9;example.test/shop/teardown&#x9;0.002s&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/teardown" name="TestPasses" time="0.000000"></testcase>
+	</testsuite>
+</testsuites>

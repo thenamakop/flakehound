@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="2" failures="1" errors="0" time="0.392">
+  <testsuite name="broken setup" errors="0" failures="1" skipped="0" timestamp="2026-12-22T20:02:31" time="0.239" tests="2">
+    <testcase classname="broken setup never runs" name="broken setup never runs" time="0.001">
+      <failure>Error: setup failed
+    at Object.&lt;anonymous&gt; (/tmp/p/hooks/hooks.test.js:1:58)
+    at Promise.finally.completed (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+    at new Promise (&lt;anonymous&gt;)
+    at callAsyncCircusFn (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+    at _callCircusHook (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1136:40)
+    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:941:7)
+    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at run (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+    at runAndTransformResultsToJestFormat (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+    at jestAdapter (/tmp/p/node_modules/jest-circus/build/runner.js:111:19)
+    at runTestInternal (/tmp/p/node_modules/jest-runner/build/index.js:247:16)
+    at runTest (/tmp/p/node_modules/jest-runner/build/index.js:315:7)</failure>
+    </testcase>
+    <testcase classname="broken teardown runs first" name="broken teardown runs first" time="0.001">
+    </testcase>
+    <testcase classname=" Test execution failure: could be caused by test hooks like &apos;afterAll&apos;." name=" Test execution failure: could be caused by test hooks like &apos;afterAll&apos;." time="0">
+      <failure>{&quot;message&quot;:&quot;&quot;,&quot;stack&quot;:&quot;Error: teardown failed\n    at Object.&lt;anonymous&gt; (/tmp/p/hooks/hooks.test.js:2:60)\n    at Promise.finally.completed (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)\n    at new Promise (&lt;anonymous&gt;)\n    at callAsyncCircusFn (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)\n    at _callCircusHook (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1136:40)\n    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1039:7)\n    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)\n    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)\n    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)\n    at run (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:789:3)\n    at runAndTransformResultsToJestFormat (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)\n    at jestAdapter (/tmp/p/node_modules/jest-circus/build/runner.js:111:19)\n    at runTestInternal (/tmp/p/node_modules/jest-runner/build/index.js:247:16)\n    at runTest (/tmp/p/node_modules/jest-runner/build/index.js:315:7)&quot;}</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

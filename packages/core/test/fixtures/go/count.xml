@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="10" failures="2" errors="0" time="0.108458">
+	<testsuite tests="10" failures="2" time="0.108000" name="example.test/shop/repeat" timestamp="2026-12-22T20:02:54Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000">
+			<failure message="Failed" type="">=== RUN   TestSometimesFails&#xA;    repeat_test.go:14: every fifth run&#xA;--- FAIL: TestSometimesFails (0.01s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000">
+			<failure message="Failed" type="">=== RUN   TestSometimesFails&#xA;    repeat_test.go:14: every fifth run&#xA;--- FAIL: TestSometimesFails (0.01s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+		<testcase classname="example.test/shop/repeat" name="TestSometimesFails" time="0.010000"></testcase>
+	</testsuite>
+</testsuites>

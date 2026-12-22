@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="1" skipped="0" failures="1" errors="0" uuid="00dcd094-7bd5-468d-95a0-8da4b7f673f5" timestamp="2026-12-22T20:05:46.898+00:00" time="0.003">
+    <testsuite name="@setup-script:broken" tests="1" skipped="0" errors="0" failures="1">
+        <properties>
+            <property name="command" value="sh"/>
+            <property name="args" value="-c &apos;exit 1&apos;"/>
+        </properties>
+        <testcase name="broken" classname="@setup-script:broken" timestamp="2026-12-22T20:05:46.898+00:00" time="0.002">
+            <failure type="script failure with exit code 1"/>
+            <system-out>(stdout not captured)</system-out>
+            <system-err>(stderr not captured)</system-err>
+        </testcase>
+    </testsuite>
+</testsuites>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="9" failures="3" errors="0" time="0.012400456">
+    <testsuite name="tests/checkout.test.js" timestamp="2026-12-22T20:01:05.274Z" hostname="fixture" tests="9" failures="3" errors="0" skipped="1" time="0.012400456">
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; adds items" time="0.001756542">
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; rejects a wrong total" time="0.005677692">
+            <failure message="expected 2 to be 3 // Object.is equality" type="AssertionError">
+AssertionError: expected 2 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 2
+
+ ❯ tests/checkout.test.js:4:49
+            </failure>
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; throws an unexpected error" time="0.000610568">
+            <failure message="Cannot read properties of null (reading &apos;total&apos;)" type="TypeError">
+TypeError: Cannot read properties of null (reading &apos;total&apos;)
+ ❯ tests/checkout.test.js:5:49
+            </failure>
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; is skipped" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; fails two soft assertions" time="0.001777489">
+            <failure message="expected 1 to be 2 // Object.is equality" type="AssertionError">
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/checkout.test.js:7:58
+            </failure>
+            <failure message="expected &apos;a&apos; to be &apos;b&apos; // Object.is equality" type="AssertionError">
+AssertionError: expected &apos;a&apos; to be &apos;b&apos; // Object.is equality
+
+Expected: &quot;b&quot;
+Received: &quot;a&quot;
+
+ ❯ tests/checkout.test.js:7:84
+            </failure>
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; formats é ü 🙂" time="0.000284231">
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; formats a &quot;quoted&quot; value" time="0.00019035">
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; formats a &lt;tag&gt; &amp; more" time="0.000203979">
+        </testcase>
+        <testcase classname="tests/checkout.test.js" name="checkout &gt; nested &gt; keeps &gt; in a title" time="0.000183389">
+        </testcase>
+    </testsuite>
+</testsuites>

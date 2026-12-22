@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="0" errors="0" time="0.014176747">
+    <testsuite name="retry/retry.test.js" timestamp="2026-12-22T20:01:06.693Z" hostname="fixture" tests="1" failures="0" errors="0" skipped="0" time="0.014176747">
+        <testcase classname="retry/retry.test.js" name="passes on the second try" time="0.008806891">
+        </testcase>
+    </testsuite>
+</testsuites>

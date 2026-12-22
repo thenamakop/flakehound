@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="3" failures="3" skipped="2" tests="13" time="0.068" timestamp="2026-12-22T20:04:29.513232+00:00" hostname="fixture"><testcase classname="tests.test_checkout.TestCart" name="test_adds_items" time="0.000" /><testcase classname="tests.test_checkout" name="test_wrong_total" time="0.001"><failure message="assert 2 == 3">def test_wrong_total():
+&gt;       assert 2 == 3
+E       assert 2 == 3
+
+tests/test_checkout.py:10: AssertionError</failure></testcase><testcase classname="tests.test_checkout" name="test_skipped" time="0.000"><skipped type="pytest.skip" message="not today">/tmp/p/tests/test_checkout.py:14: not today</skipped></testcase><testcase classname="tests.test_checkout" name="test_expected_failure" time="0.000"><skipped type="pytest.xfail" message="known bug" /></testcase><testcase classname="tests.test_checkout" name="test_errors_in_setup" time="0.000"><error message="failed on setup with &quot;RuntimeError: fixture failed&quot;">@pytest.fixture
+    def broken():
+&gt;       raise RuntimeError("fixture failed")
+E       RuntimeError: fixture failed
+
+tests/test_checkout.py:24: RuntimeError</error></testcase><testcase classname="tests.test_checkout" name="test_fails_and_cleanup_fails" time="0.000"><failure message="assert False">bad_teardown = None
+
+    def test_fails_and_cleanup_fails(bad_teardown):
+&gt;       assert False
+E       assert False
+
+tests/test_checkout.py:38: AssertionError</failure></testcase><testcase classname="tests.test_checkout" name="test_fails_and_cleanup_fails" time="0.000"><error message="failed on teardown with &quot;RuntimeError: cleanup failed&quot;">@pytest.fixture
+    def bad_teardown():
+        yield
+&gt;       raise RuntimeError("cleanup failed")
+E       RuntimeError: cleanup failed
+
+tests/test_checkout.py:34: RuntimeError</error></testcase><testcase classname="tests.test_checkout" name="test_passes_but_cleanup_fails" time="0.000"><error message="failed on teardown with &quot;RuntimeError: cleanup failed&quot;">@pytest.fixture
+    def bad_teardown():
+        yield
+&gt;       raise RuntimeError("cleanup failed")
+E       RuntimeError: cleanup failed
+
+tests/test_checkout.py:34: RuntimeError</error></testcase><testcase classname="tests.test_checkout" name="test_formats[\xe9 \xfc \U0001f642]" time="0.000" /><testcase classname="tests.test_checkout" name="test_formats[a &quot;quoted&quot; value]" time="0.000" /><testcase classname="tests.test_checkout" name="test_formats[a &lt;tag&gt; &amp; more]" time="0.000" /><testcase classname="tests.test_checkout" name="test_ünïcode_name" time="0.000" /><testcase classname="tests.test_checkout" name="test_colored_failure" time="0.000"><failure message="AssertionError: #x1B[31mred#x1B[0m text">def test_colored_failure():
+&gt;       raise AssertionError("\x1b[31mred\x1b[0m text")
+E       AssertionError: #x1B[31mred#x1B[0m text
+
+tests/test_checkout.py:55: AssertionError</failure></testcase></testsuite></testsuites>

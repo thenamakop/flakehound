@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="0" errors="0" time="0.003863285">
+    <testsuite name="cov/lib.test.js" timestamp="2026-12-22T20:01:11.411Z" hostname="fixture" tests="1" failures="0" errors="0" skipped="0" time="0.003863285">
+        <testcase classname="cov/lib.test.js" name="covers one branch" time="0.002307855">
+        </testcase>
+    </testsuite>
+</testsuites>

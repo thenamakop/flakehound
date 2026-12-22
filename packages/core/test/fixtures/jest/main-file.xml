@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="8" failures="2" errors="0" time="0.233">
+  <testsuite name="checkout" errors="0" failures="2" skipped="1" timestamp="2026-12-22T20:02:26" time="0.111" tests="8">
+    <testcase classname="checkout adds items" name="checkout adds items" time="0.002" file="main/checkout.test.js">
+    </testcase>
+    <testcase classname="checkout rejects a wrong total" name="checkout rejects a wrong total" time="0.002" file="main/checkout.test.js">
+      <failure>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 3
+Received: 2
+    at Object.toBe (/tmp/p/main/checkout.test.js:3:49)
+    at Promise.finally.completed (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+    at new Promise (&lt;anonymous&gt;)
+    at callAsyncCircusFn (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+    at _callCircusTest (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)
+    at _runTestInContext (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)
+    at runTestWithContext (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:996:5)
+    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1008:11)
+    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at run (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+    at runAndTransformResultsToJestFormat (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+    at jestAdapter (/tmp/p/node_modules/jest-circus/build/runner.js:111:19)
+    at runTestInternal (/tmp/p/node_modules/jest-runner/build/index.js:247:16)
+    at runTest (/tmp/p/node_modules/jest-runner/build/index.js:315:7)</failure>
+    </testcase>
+    <testcase classname="checkout throws an unexpected error" name="checkout throws an unexpected error" time="0" file="main/checkout.test.js">
+      <failure>TypeError: Cannot read properties of null (reading &apos;total&apos;)
+    at Object.total (/tmp/p/main/checkout.test.js:4:49)
+    at Promise.finally.completed (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+    at new Promise (&lt;anonymous&gt;)
+    at callAsyncCircusFn (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+    at _callCircusTest (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)
+    at _runTestInContext (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)
+    at runTestWithContext (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:996:5)
+    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1008:11)
+    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at _runTestsForDescribeBlockOnce (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+    at _runTestsForDescribeBlock (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+    at run (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+    at runAndTransformResultsToJestFormat (/tmp/p/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+    at jestAdapter (/tmp/p/node_modules/jest-circus/build/runner.js:111:19)
+    at runTestInternal (/tmp/p/node_modules/jest-runner/build/index.js:247:16)
+    at runTest (/tmp/p/node_modules/jest-runner/build/index.js:315:7)</failure>
+    </testcase>
+    <testcase classname="checkout is skipped" name="checkout is skipped" time="0" file="main/checkout.test.js">
+      <skipped/>
+    </testcase>
+    <testcase classname="checkout formats é ü 🙂" name="checkout formats é ü 🙂" time="0.001" file="main/checkout.test.js">
+    </testcase>
+    <testcase classname="checkout formats a &quot;quoted&quot; value" name="checkout formats a &quot;quoted&quot; value" time="0.001" file="main/checkout.test.js">
+    </testcase>
+    <testcase classname="checkout formats a &lt;tag&gt; &amp; more" name="checkout formats a &lt;tag&gt; &amp; more" time="0" file="main/checkout.test.js">
+    </testcase>
+    <testcase classname="checkout nested keeps &gt; in a title" name="checkout nested keeps &gt; in a title" time="0.001" file="main/checkout.test.js">
+    </testcase>
+  </testsuite>
+</testsuites>

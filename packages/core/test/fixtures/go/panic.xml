@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="2" failures="1" errors="0" time="0.005386">
+	<testsuite tests="2" failures="1" time="0.005000" name="example.test/shop/panics" timestamp="2026-12-22T20:02:53Z">
+		<properties>
+			<property name="go.version" value="go1.27.5 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.test/shop/panics" name="TestPanics" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPanics&#xA;--- FAIL: TestPanics (0.00s)&#xA;panic: assignment to entry in nil map [recovered, repanicked]&#xA;&#xA;goroutine 8 [running]:&#xA;testing.tRunner.func1.2({0x6b8340, 0x6eff10})&#xA;&#x9;/usr/local/go/src/testing/testing.go:2125 +0x232&#xA;testing.tRunner.func1()&#xA;&#x9;/usr/local/go/src/testing/testing.go:2128 +0x329&#xA;panic({0x6b8340?, 0x6eff10?})&#xA;&#x9;/usr/local/go/src/runtime/panic.go:859 +0x125&#xA;example.test/shop/panics.TestPanics(0xbca20370488?)&#xA;&#x9;/tmp/p/panics/panics_test.go:9 +0x28&#xA;testing.tRunner(0xbca20370488, 0x6d5df0)&#xA;&#x9;/usr/local/go/src/testing/testing.go:2195 +0xea&#xA;created by testing.(*T).Run in goroutine 1&#xA;&#x9;/usr/local/go/src/testing/testing.go:2260 +0x4d4&#xA;</failure>
+		</testcase>
+		<testcase classname="example.test/shop/panics" name="TestRunsFirst" time="0.000000"></testcase>
+	</testsuite>
+</testsuites>
