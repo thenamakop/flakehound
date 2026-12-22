@@ -1,0 +1,7 @@
+import { expect, test } from 'vitest';
+import pkg from '../package.json' with { type: 'json' };
+import { version } from './index.js';
+
+test('version matches package.json', () => {
+  expect(version).toBe(pkg.version);
+});

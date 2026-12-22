@@ -1,0 +1,5 @@
+name: flakehound
+description: Placeholder. Detects flaky tests from JUnit XML. Not usable yet.
+runs:
+  using: node24
+  main: action/dist/index.js
