@@ -53,6 +53,19 @@ export function identify(dialect: Dialect, testcase: RawCase): Identity {
         paths: ['suite', 'classname'],
         file: file ?? classname,
       };
+    case 'playwright': {
+      // The suite is a file and `hostname` is the browser project. Other runners write the machine.
+      const project = suites.at(-1)?.hostname;
+      return {
+        id: {
+          suite: project ? `${suite}${SUITE_SEPARATOR}${project}` : suite,
+          classname,
+          name,
+        },
+        paths: ['suite', 'classname'],
+        file: file ?? classname,
+      };
+    }
     case 'jest':
       // Without addFileAttribute the suite name is the first describe title, which is not a path.
       return file === null

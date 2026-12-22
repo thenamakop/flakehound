@@ -380,3 +380,62 @@ describe('surefire', () => {
     expect(job.problems).toEqual([]);
   });
 });
+
+describe('playwright', () => {
+  signs(
+    'playwright',
+    [
+      'playwright/main.xml',
+      'playwright/main-retries.xml',
+      'playwright/passed.xml',
+      'playwright/hooks.xml',
+      'playwright/load-error.xml',
+      'playwright/global-setup.xml',
+    ],
+    /(?<=<testsuites) id=""/,
+  );
+
+  const inProject = (job: ParsedJob, project: string, name: string) => {
+    const found = job.tests.find(
+      (t) => t.id.suite === `checkout.spec.js\u001f${project}` && t.id.name === name,
+    );
+    if (!found) throw new Error(`no test ${name} in ${project}`);
+    return found;
+  };
+
+  test('each browser project has its own id', async () => {
+    const job = await parseFixture('playwright/main.xml');
+    expect(job.tests).toHaveLength(16);
+    expect(job.tests.every((t) => t.kind === 'single')).toBe(true);
+    for (const project of ['chromium', 'firefox']) {
+      expect(inProject(job, project, 'checkout › adds items').id.classname).toBe(
+        'checkout.spec.js',
+      );
+    }
+  });
+
+  test('no other dialect uses hostname', async () => {
+    const job = await parseFixture('vitest/passed.xml');
+    expect(job.tests[0]?.id.suite).toBe('pass/pass.test.js');
+  });
+
+  test('with includeRetries the retries are attempts; without it a retry looks like a pass', async () => {
+    const retries = await parseFixture('playwright/main-retries.xml');
+    const flaky = inProject(retries, 'firefox', 'checkout › passes on retry');
+    expect(outcomes(flaky)).toEqual(['failed', 'passed']);
+    expect(flaky).toMatchObject({ reported: 'passed' });
+    const broken = inProject(retries, 'chromium', 'checkout › rejects a wrong total');
+    expect(outcomes(broken)).toEqual(['failed', 'failed']);
+    const without = await parseFixture('playwright/main.xml');
+    expect(outcomes(inProject(without, 'firefox', 'checkout › passes on retry'))).toEqual([
+      'passed',
+    ]);
+  });
+
+  test('a failed beforeAll or afterAll is an error on the test in the block', async () => {
+    const job = await parseFixture('playwright/hooks.xml');
+    expect(job.tests).toHaveLength(4);
+    for (const t of job.tests) expect(outcomes(t)[0]).toBe('error');
+    expect(job.problems).toEqual([]);
+  });
+});
