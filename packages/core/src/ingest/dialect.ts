@@ -1,5 +1,5 @@
 // What differs between runners, design 3.1, 3.2 and 3.7.
-import type { Dialect } from './model.js';
+import type { Attempt, Dialect, Outcome } from './model.js';
 import { SUITE_SEPARATOR, type TestId } from './normalize.js';
 import type { RawCase, Signs } from './xml.js';
 
@@ -79,6 +79,11 @@ export function isRunProblem(dialect: Dialect, testcase: RawCase): boolean {
         classname.trim() === 'Test suite failed to run' ||
         name.trimStart().startsWith('Test execution failure')
       );
+    case 'pytest':
+      return (
+        (classname === 'pytest' && name === 'internal') ||
+        testcase.results.some((r) => r.message === 'collection failure')
+      );
     default:
       return false;
   }
@@ -102,4 +107,28 @@ export function findBlockNames(ids: TestId[]): (id: TestId) => boolean {
     }
     return sorted[low]?.startsWith(prefix) ?? false;
   };
+}
+
+/** One test case of one report. */
+export interface Entry {
+  id: TestId;
+  file: string | null;
+  attempts: [Attempt, ...Attempt[]];
+  reported: Outcome;
+}
+
+const only = (entry: Entry, outcome: Outcome): boolean =>
+  entry.attempts.length === 1 && entry.attempts[0].outcome === outcome;
+
+/**
+ * Design 3.5: the entries of one report that share an id and are nevertheless one test. Null when the
+ * dialect has no such rule for them, which leaves the id ambiguous.
+ */
+export function mergeRepeated(dialect: Dialect, entries: Entry[]): Entry | null {
+  // pytest writes one test twice when it fails and its cleanup fails too.
+  if (dialect === 'pytest' && entries.length === 2) {
+    const failure = entries.find((e) => only(e, 'failed'));
+    if (failure && entries.some((e) => only(e, 'error'))) return failure;
+  }
+  return null;
 }

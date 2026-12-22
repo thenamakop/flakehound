@@ -1,12 +1,17 @@
 // All report files of one job give one result, design 2.1 and 1.5.
 import { readAttempts } from './attempts.js';
-import { chooseDialect, findBlockNames, identify, isRunProblem } from './dialect.js';
+import {
+  chooseDialect,
+  type Entry,
+  findBlockNames,
+  identify,
+  isRunProblem,
+  mergeRepeated,
+} from './dialect.js';
 import { ReportError } from './errors.js';
 import type {
-  Attempt,
   Dialect,
   Limits,
-  Outcome,
   ParsedJob,
   ParseOptions,
   ReportSource,
@@ -25,13 +30,6 @@ export const DEFAULT_LIMITS: Limits = {
   maxTests: 1_000_000,
   maxIdLength: 1000,
 };
-
-interface Entry {
-  id: TestId;
-  file: string | null;
-  attempts: [Attempt, ...Attempt[]];
-  reported: Outcome;
-}
 
 interface FileResult {
   dialect: Dialect;
@@ -141,9 +139,10 @@ function moveBlockHooks(
 const filesOf = (entries: Entry[]): string[] => entries.flatMap((e) => (e.file ? [e.file] : []));
 
 /** One report's entries for one id. */
-function combine(entries: [Entry, ...Entry[]]): TestResult {
+function combine(dialect: Dialect, entries: [Entry, ...Entry[]]): TestResult {
   const [first] = entries;
-  if (entries.length === 1) return { kind: 'single', ...first };
+  const merged = entries.length === 1 ? first : mergeRepeated(dialect, entries);
+  if (merged) return { kind: 'single', ...merged };
   return {
     kind: 'ambiguous',
     id: first.id,
@@ -188,7 +187,7 @@ export async function parseJUnit(
     job.problems.push(...file.problems);
     job.warnings.push(...file.warnings);
     for (const [key, entries] of file.entries) {
-      const result = combine(entries);
+      const result = combine(file.dialect, entries);
       const before = tests.get(key);
       tests.set(key, before ? addAmbiguous(before, result) : result);
     }

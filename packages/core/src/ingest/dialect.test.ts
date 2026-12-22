@@ -170,3 +170,60 @@ describe('jest', () => {
     expect(outcomes(find(job, 'passes on the second try'))).toEqual(['passed']);
   });
 });
+
+describe('pytest', () => {
+  signs(
+    'pytest',
+    [
+      'pytest/main.xml',
+      'pytest/passed.xml',
+      'pytest/retry.xml',
+      'pytest/collect-error.xml',
+      'pytest/internal-error.xml',
+      'pytest/coverage.xml',
+      'pytest/no-tests.xml',
+    ],
+    / name="pytest tests"/,
+  );
+
+  test('a failure and a cleanup error for one test are one failed attempt', async () => {
+    const t = find(await parseFixture('pytest/main.xml'), 'test_fails_and_cleanup_fails');
+    expect(t).toMatchObject({ kind: 'single', reported: 'failed' });
+    expect(outcomes(t)).toEqual(['failed']);
+    const generic = await parseFixture('pytest/main.xml', { dialect: 'generic' });
+    expect(find(generic, 'test_fails_and_cleanup_fails').kind).toBe('ambiguous');
+  });
+
+  test('only that exact pair in one report is merged', async () => {
+    const entry = (tag: string) => `<testcase name="t"><${tag}/></testcase>`;
+    const kind = async (...reports: string[]) =>
+      (
+        await parseJUnit(
+          reports.map((entries, i) => report(`${i}.xml`, `<testsuite>${entries}</testsuite>`)),
+          { dialect: 'pytest' },
+        )
+      ).tests[0]?.kind;
+    expect(await kind(entry('error') + entry('failure'))).toBe('single');
+    expect(await kind(entry('failure'), entry('error'))).toBe('ambiguous');
+    expect(await kind(entry('error') + entry('error'))).toBe('ambiguous');
+    expect(await kind(`${entry('failure')}<testcase name="t"/>`)).toBe('ambiguous');
+    expect(await kind(entry('failure') + entry('error') + entry('error'))).toBe('ambiguous');
+  });
+
+  test('the repeated entries of pytest-rerunfailures are ambiguous, never attempts', async () => {
+    const job = await parseFixture('pytest/retry.xml');
+    expect(job.tests.map((t) => [t.id.name, t.kind, outcomes(t)])).toEqual([
+      ['test_fails_every_time', 'ambiguous', ['passed', 'passed', 'failed']],
+      ['test_passes_on_the_second_try', 'ambiguous', ['passed', 'passed']],
+    ]);
+  });
+
+  test.each([
+    ['pytest/collect-error.xml', 'collect.test_collect'],
+    ['pytest/internal-error.xml', 'internal'],
+  ])('%s holds a run problem, not a test', async (file, name) => {
+    const job = await parseFixture(file);
+    expect(problems(job)).toEqual([[name, 'error']]);
+    expect(job.tests).toEqual([]);
+  });
+});
