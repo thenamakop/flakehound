@@ -334,3 +334,49 @@ describe('nextest', () => {
     expect(failed.tests).toEqual([]);
   });
 });
+
+describe('surefire', () => {
+  signs(
+    'surefire',
+    [
+      'surefire/main-TEST-example.CartTest.xml',
+      'surefire/main-TEST-example.BrokenSetupTest.xml',
+      'surefire/main-TEST-example.FlakeOnlyTest.xml',
+      'surefire/main-TEST-example.PassTest.xml',
+      'surefire/rerun-TEST-example.CartTest.xml',
+      'surefire/rerun-TEST-example.BrokenSetupTest.xml',
+      'surefire/flake-count-TEST-example.FlakeOnlyTest.xml',
+      'surefire/flake-pass-TEST-example.FlakeOnlyTest.xml',
+      'surefire/passed-TEST-example.PassTest.xml',
+    ],
+    /xsi:noNamespaceSchemaLocation="[^"]*"/,
+  );
+
+  test.each([
+    ['failsOnce', 'flakyFailure', ['failed', 'passed']],
+    ['errorsOnce', 'flakyError', ['error', 'passed']],
+    ['wrongTotal', 'rerunFailure', ['failed', 'failed', 'failed']],
+    ['throwsUnexpected', 'rerunError', ['error', 'error', 'error']],
+  ])('%s: %s is read as attempts', async (name, _element, attempts) => {
+    const job = await parseFixture('surefire/rerun-TEST-example.CartTest.xml');
+    expect(outcomes(find(job, name))).toEqual(attempts);
+  });
+
+  test('the report gives no time for the later failed attempts, so it stays unknown', async () => {
+    const job = await parseFixture('surefire/rerun-TEST-example.CartTest.xml');
+    const attempts = (name: string) => {
+      const t = find(job, name);
+      return t.kind === 'single' ? t.attempts : t.results;
+    };
+    const time = { durationMs: expect.any(Number) };
+    const unknown = { durationMs: null };
+    expect(attempts('failsOnce')).toMatchObject([unknown, time]);
+    expect(attempts('wrongTotal')).toMatchObject([time, unknown, unknown]);
+  });
+
+  test('a failed @BeforeAll is a test called initializationError', async () => {
+    const job = await parseFixture('surefire/main-TEST-example.BrokenSetupTest.xml');
+    expect(outcomes(find(job, 'initializationError'))).toEqual(['error']);
+    expect(job.problems).toEqual([]);
+  });
+});
