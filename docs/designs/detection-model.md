@@ -1490,6 +1490,8 @@ The measurements above used the `saxes` 6.0.0 parser. `sax` 2.0.0 needed 0.17 s 
 
 Among the parsers that pass, speed decides, then bundle size. The age of the last release does not rule a parser out. If neither `sax` nor `saxes` passes, the choice goes back to the maintainer. flakehound does not write its own parser.
 
+The prototype chose `saxes` ([ADR 0014](../adr/0014-saxes-xml-parser.md)). One limit on the budget: `saxes` collects each CDATA section whole, so memory also grows with the largest one.
+
 ### 10.4 Time and requests in the Action
 
 Local work for one job with 10,000 tests:
