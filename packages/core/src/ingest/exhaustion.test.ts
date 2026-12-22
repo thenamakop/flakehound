@@ -213,3 +213,25 @@ test('every failed Vitest hook under one name is kept, and so is a test that pas
   expect(job.problems.map((p) => p.failure.message)).toEqual(['one', 'two']);
   expect(find(job, 'setup').kind).toBe('single');
 });
+
+describe('just below and just above', () => {
+  // `#`, the zeros and `65` are the reference.
+  const entity = (length: number) => suite(failing(`&#${'0'.repeat(length - 3)}65;`));
+
+  test('an entity reference may have 1,000 characters, not more', async () => {
+    const job = await parse(entity(1000));
+    expect(bodyOf(job)).toBe('A');
+    expect(messages(await parse(entity(1001)))).toEqual([
+      expect.stringMatching(/an entity reference is longer than 1,000 characters/),
+    ]);
+  });
+
+  test.each([
+    ['an element name', (name: string) => `<${name}/>`],
+    ['an attribute name', (name: string) => `<a ${name}=""/>`],
+  ])('%s may be as long as an attribute, not longer', async (_case, element) => {
+    const limits = { limits: { maxAttributeLength: 100 } };
+    expect(messages(await parse(suite(element('n'.repeat(100))), limits))).toEqual([]);
+    expect(messages(await parse(suite(element('n'.repeat(101))), limits))).toHaveLength(1);
+  });
+});
