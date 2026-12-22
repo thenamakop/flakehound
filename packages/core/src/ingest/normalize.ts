@@ -26,16 +26,21 @@ export interface NormalizeOptions {
   maxLength?: number;
 }
 
-const TEMP_PATH = /(?<![\w./\\-])(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/[^\s"'<>|,;)\]:]*/g;
+// Neither path may start right after ">", so that replacing an address first creates no new match.
+const TEMP_PATH =
+  /(?<![\w./\\>-])(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/[^\s"'<>|,;)\]:]*/g;
 const WINDOWS_TEMP_PATH =
-  /(?<!\w)[a-z]:[\\/](?:[^\\/:*?"<>|\n]+[\\/])*?temp[\\/][^\s"'<>|,;)\]:]*/gi;
+  /(?<![\w>])[a-z]:[\\/](?:[^\\/:*?"<>|\n]+[\\/])*?temp[\\/][^\s"'<>|,;)\]:]*/gi;
 const ADDRESS = /\b0x[0-9a-f]{9,16}\b/gi;
 
+const clean = (text: string): string => text.normalize('NFC').replace(/\s+/g, ' ').trim();
+
 export function normalizePath(path: string, checkoutDir?: string): string {
-  const slashed = path.replaceAll('\\', '/');
+  let slashed = path.replaceAll('\\', '/');
   if (!checkoutDir) return slashed;
   const root = `${checkoutDir.replaceAll('\\', '/').replace(/\/+$/, '')}/`;
-  return slashed.startsWith(root) ? slashed.slice(root.length) : slashed;
+  while (slashed.startsWith(root)) slashed = slashed.slice(root.length).replace(/^\/+/, '');
+  return slashed;
 }
 
 function cutLong(part: string, max: number): string {
@@ -44,16 +49,19 @@ function cutLong(part: string, max: number): string {
   let end = max - hash.length - 1;
   const last = part.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end--;
-  return `${part.slice(0, end)}#${hash}`;
+  // The cut can leave the start of a long hex number, which now looks like an address.
+  return `${part.slice(0, end).replace(ADDRESS, '<addr>')}#${hash}`;
 }
 
 function normalizePart(part: string, isPath: boolean, options: NormalizeOptions): string {
   let text = part
     .split(SUITE_SEPARATOR)
-    .map((piece) => {
-      const s = isPath ? normalizePath(piece, options.checkoutDir) : piece;
-      return s.normalize('NFC').replace(/\s+/g, ' ').trim();
-    })
+    .map((piece) =>
+      // Cleaned before the path step, so that stray spaces cannot hide the checkout directory.
+      isPath
+        ? clean(normalizePath(clean(piece), options.checkoutDir && clean(options.checkoutDir)))
+        : clean(piece),
+    )
     .join(SUITE_SEPARATOR);
   for (const rule of options.rules ?? []) text = text.replace(rule.pattern, rule.replace);
   text = text

@@ -39,7 +39,7 @@ The source file is stored next to the id when it is known, but it is not part of
 
 Each part goes through these steps, in this order:
 
-1. **Paths.** Where the dialect says a part is a file path, `\` becomes `/` and the checkout directory is removed from the front. This gives a test the same id on Windows and Linux. Test names are never treated as paths.
+1. **Paths.** Where the dialect says a part is a file path, `\` becomes `/` and the checkout directory is removed from the front. This gives a test the same id on Windows and Linux. Stray whitespace is removed first, so that it can't hide the checkout directory. Test names are never treated as paths.
 2. **Text.** Convert to Unicode NFC, collapse each run of whitespace into one space, and trim.
 3. **Repository rules.** Apply the optional `identity.normalize` patterns from `.flakehound/config.json`, in the order written.
 4. **Built-in rules.** Replace memory addresses and temporary paths. Names use a much shorter list than failure fingerprints, as the table below shows.
@@ -52,6 +52,8 @@ Each part goes through these steps, in this order:
 | UUID | 8-4-4-4-12 hexadecimal digits | `<uuid>` | no | yes |
 | Timestamp | An ISO 8601 date with a time | `<time>` | no | yes |
 | Other paths, line numbers, numbers | See section 7 | See section 7 | no | yes |
+
+A temporary path is not looked for right after `>`, such as after a replaced address. This way, normalizing an id a second time changes nothing with the built-in rules.
 
 The two lists differ because the values mean different things in each place. In a test name, a timestamp or UUID is often a fixed parameter, as in date-parsing tests, and replacing it would merge different tests. In a failure message, the same value is almost always noise.
 
