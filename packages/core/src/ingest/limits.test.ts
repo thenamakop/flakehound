@@ -33,6 +33,7 @@ test('the defaults are the values of design 9.2', () => {
     maxIdLength: 1000,
     maxAttributes: 1000,
     maxTotalTextLength: 32 * 2 ** 20,
+    maxResults: 1000,
   });
 });
 

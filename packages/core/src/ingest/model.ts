@@ -71,6 +71,8 @@ export interface Limits {
   maxMessageLength: number;
   maxTests: number;
   maxIdLength: number;
+  /** Result elements (failures, errors, reruns, skips) of one test case. */
+  maxResults: number;
   /** Attributes of one element. */
   maxAttributes: number;
   /** Failure text of one job after which each further failure keeps only its start. */

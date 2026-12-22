@@ -139,3 +139,77 @@ test('after 32 MB of failure text in a job, each further failure keeps 4 KB', as
   );
   expect(['a', 'b', 'c'].map((name) => bodyOf(job, name).length)).toEqual([65_536, 65_536, 4096]);
 });
+
+describe('result elements', () => {
+  const errors = (n: number, name = 't') =>
+    `<testcase name="${name}">${'<error/>'.repeat(n)}</testcase>`;
+
+  test('a test case may have 1,000, not more', async () => {
+    expect(messages(await parse(suite(errors(1000))))).toEqual([]);
+    expect(messages(await parse(suite(errors(1001))))).toEqual([
+      expect.stringMatching(/a test case has more than 1,000 results$/),
+    ]);
+  });
+
+  test('each one after the first counts as a test', async () => {
+    const job = await parse(suite(errors(2, 'a') + errors(2, 'b')), { limits: { maxTests: 3 } });
+    expect(messages(job)).toEqual([expect.stringMatching(/has more than 3 tests/)]);
+  });
+});
+
+test('a rejected report takes nothing from the failure text of the job', async () => {
+  const long = 'x'.repeat(70_000);
+  const job = await parseJUnit(
+    [
+      report('broken.xml', `<testsuite>${failing(long, 'a')}${failing(long, 'b')}`),
+      report('good.xml', suite(failing(long, 'c'))),
+    ],
+    { limits: { maxTotalTextLength: 100_000 } },
+  );
+  expect(job.rejected).toHaveLength(1);
+  expect(bodyOf(job, 'c')).toHaveLength(65_536);
+});
+
+describe('a limit holds wherever the reader cuts the text into pieces', () => {
+  const limits = { limits: { maxAttributeLength: 100 } };
+
+  test.each([
+    ['an element name', `<${'n'.repeat(60_000)}/>`],
+    ['an attribute name', `<a ${'n'.repeat(200)}=""/>`],
+  ])('%s', async (_case, element) => {
+    const job = await parse(suite(element), limits);
+    expect(messages(job)).toEqual([expect.stringMatching(/a name is longer than 100 characters$/)]);
+  });
+
+  test('an entity reference', async () => {
+    const job = await parse(suite(failing(`&#${'0'.repeat(3000)}65;`)));
+    expect(messages(job)).toEqual([expect.stringMatching(/an entity reference is longer than/)]);
+  });
+
+  test('the name of a processing instruction', async () => {
+    const job = await parse(`<a><?${'t'.repeat(3 * MB)} ?></a>`);
+    expect(messages(job)).toEqual([expect.stringMatching(/a name is longer than/)]);
+  });
+
+  test('a version that stops being one far into the XML declaration', async () => {
+    const version = `1.${'0'.repeat(1.5 * MB)} <not a version>${'0'.repeat(MB)}`;
+    const job = await parse(`<?xml version="${version}"?><a/>`);
+    expect(job.rejected).toHaveLength(1);
+  });
+});
+
+test('every failed Vitest hook under one name is kept, and so is a test that passed', async () => {
+  const testcase = (name: string, inner = '') =>
+    `<testcase classname="f" name="${name}">${inner}</testcase>`;
+  const job = await parse(
+    suite(
+      testcase('setup &gt; never runs', '<skipped/>') +
+        testcase('setup', '<failure message="one"/>') +
+        testcase('setup', '<failure message="two"/>') +
+        testcase('setup'),
+    ),
+    { dialect: 'vitest' },
+  );
+  expect(job.problems.map((p) => p.failure.message)).toEqual(['one', 'two']);
+  expect(find(job, 'setup').kind).toBe('single');
+});

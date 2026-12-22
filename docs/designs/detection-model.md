@@ -1321,10 +1321,11 @@ flakehound never guesses, because a wrong guess would silently change test names
 | Depth of XML elements | 100 |
 | Length of one attribute or element name | 1 MB |
 | Attributes of one element | 1,000 |
+| Failures, errors, reruns and skips of one test case | 1,000 |
 | Length of one entity reference | 1,000 characters |
 | Text kept from one failure | 64 KB |
 | Failure text kept in full in one job | 32 MB; after that, 4 KB from each further failure |
-| Tests in one job | 1,000,000. Beyond it, the error says: "report.xml has more than 1,000,000 tests, so it was rejected; split the job or raise max-tests". Failures outside any test case count too |
+| Tests in one job | 1,000,000. Beyond it, the error says: "report.xml has more than 1,000,000 tests, so it was rejected; split the job or raise max-tests". Failures outside any test case count too, and so does each further failure, error, rerun or skip of one test case |
 | Length of an id part (section 1.3) | 1,000 characters |
 | History file after unzipping | 4 × `history-max-size`, so 60 MB |
 

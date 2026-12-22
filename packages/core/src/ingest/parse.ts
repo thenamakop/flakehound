@@ -36,6 +36,7 @@ export const DEFAULT_LIMITS: Limits = {
   maxMessageLength: 2 ** 16,
   maxTests: 1_000_000,
   maxIdLength: 1000,
+  maxResults: 1000,
   maxAttributes: 1000,
   maxTotalTextLength: 32 * 2 ** 20,
 };
@@ -47,7 +48,7 @@ interface FileResult {
   entries: Map<string, [Entry, ...Entry[]]>;
   problems: RunProblem[];
   warnings: Warning[];
-  /** Test cases and entries outside them, against `maxTests`. */
+  /** What counts against `maxTests`: test cases, further results of one, entries outside any. */
   tests: number;
 }
 
@@ -106,8 +107,9 @@ async function readFile(
     }
     return text ?? '';
   };
-  const count = (): void => {
-    if (testsBefore + ++tests > limits.maxTests) {
+  const count = (added: number): void => {
+    tests += added;
+    if (testsBefore + tests > limits.maxTests) {
       throw new ReportError(
         source.name,
         `has more than ${limits.maxTests.toLocaleString('en-US')} tests, so it was rejected; split the job or raise max-tests`,
@@ -129,12 +131,12 @@ async function readFile(
 
   const { signs, notes } = await readReport(source, limits, budget, {
     stray(result, suites) {
-      count();
+      count(1);
       const inner = suites.at(-1);
       if (result.tag !== 'skipped') problem(result, chain(suites), inner ? ownName(inner) : '');
     },
     testcase(testcase, signs) {
-      count();
+      count(testcase.results.length || 1);
       const { dialect } = choose(signs);
       const inner = testcase.suites.at(-1);
       if (isRunProblem(dialect, testcase)) {
@@ -185,12 +187,22 @@ function moveBlockHooks(
   problems: RunProblem[],
 ): void {
   const isBlock = findBlockNames(Array.from(entries.values(), ([e]) => e.id));
-  for (const [key, [{ id, attempts }]] of entries) {
-    const [first] = attempts;
-    if ((first.outcome !== 'failed' && first.outcome !== 'error') || !isBlock(id)) continue;
-    const { outcome, failure } = first;
-    problems.push({ report, suite: id.suite, name: id.name, outcome, failure });
-    entries.delete(key);
+  for (const [key, same] of entries) {
+    const { id } = same[0];
+    if (!isBlock(id)) continue;
+    // The same name can be a hook of several projects, or a test that ran.
+    const tests: Entry[] = [];
+    for (const entry of same) {
+      const [first] = entry.attempts;
+      if (first.outcome !== 'failed' && first.outcome !== 'error') tests.push(entry);
+      else {
+        const { outcome, failure } = first;
+        problems.push({ report, suite: id.suite, name: id.name, outcome, failure });
+      }
+    }
+    const [kept, ...rest] = tests;
+    if (kept) entries.set(key, [kept, ...rest]);
+    else entries.delete(key);
   }
 }
 
@@ -237,11 +249,13 @@ export async function parseJUnit(
 
   for (const source of sources) {
     let file: FileResult;
+    const textLeft = budget.left;
     try {
       file = await readFile(source, options, limits, testsRead, budget);
     } catch (error) {
       if (!(error instanceof ReportError)) throw error;
       job.rejected.push(error);
+      budget.left = textLeft; // nothing of it is kept
       continue;
     }
     testsRead += file.tests;

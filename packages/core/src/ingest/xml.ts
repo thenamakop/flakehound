@@ -94,6 +94,9 @@ class Parser extends SaxesParser {
 // ponytail: replaces a private method; use a public entity option when saxes has one.
 Object.defineProperty(Parser.prototype, 'parseEntity', {
   value(this: Parser, entity: string): string {
+    if (entity.length > MAX_ENTITY_LENGTH) {
+      this.fail(`an entity reference is longer than ${count(MAX_ENTITY_LENGTH)} characters.`);
+    }
     const named = NAMED_ENTITIES.get(entity);
     if (named !== undefined) return named;
     const [, hex, decimal] = /^#(?:x([0-9a-fA-F]+)|([0-9]+))$/.exec(entity) ?? [];
@@ -117,6 +120,7 @@ interface Held {
   name: string;
   entity: string;
   attribList: unknown[];
+  piTarget: string;
 }
 
 /** The parser gets the text in pieces of this size, and what it holds is checked between them. */
@@ -201,7 +205,11 @@ export async function readReport(
 
   parser.on('error', (error) => fail(error.message.replace(/^\d+:\d+: /, ''), error));
   parser.on('doctype', () => fail('a DOCTYPE is not allowed'));
-  parser.on('xmldecl', ({ encoding: declared }) => {
+  parser.on('xmldecl', ({ version, encoding: declared, standalone }) => {
+    // A value this long was shortened while it was read, so it was never checked as a whole.
+    if ([version, declared, standalone].some((v) => (v?.length ?? 0) > limits.maxAttributeLength)) {
+      fail('its XML declaration is longer than an attribute may be');
+    }
     if (declared === undefined) return;
     const name = declared.toLowerCase();
     if (name === encoding || (name === 'utf-16' && encoding !== 'utf-8')) return;
@@ -212,6 +220,9 @@ export async function readReport(
   });
   const tooManyAttributes = (): never =>
     fail(`an element has more than ${count(limits.maxAttributes)} attributes`);
+  const nameTooLong = (): never =>
+    fail(`a name is longer than ${count(limits.maxAttributeLength)} characters`);
+  const isLongName = (name: string): boolean => name.length > limits.maxAttributeLength;
   parser.on('opentag', (tag: SaxesTagPlain) => {
     const attributes = tag.attributes;
     if (open.length >= limits.maxDepth) {
@@ -219,6 +230,7 @@ export async function readReport(
     }
     const values = Object.values(attributes);
     if (values.length > limits.maxAttributes) tooManyAttributes();
+    if (isLongName(tag.name) || Object.keys(attributes).some(isLongName)) nameTooLong();
     for (const value of values) {
       if (value.length > limits.maxAttributeLength) {
         fail(`an attribute is longer than ${count(limits.maxAttributeLength)} characters`);
@@ -275,8 +287,10 @@ export async function readReport(
     if (result && open.length === resultDepth) {
       result.body = detach(result.body.trim());
       budget.left -= result.type.length + result.message.length + result.body.length;
-      if (testcase) testcase.results.push(result);
-      else handlers.stray(result, suites.slice());
+      if (!testcase) handlers.stray(result, suites.slice());
+      else if (testcase.results.push(result) > limits.maxResults) {
+        fail(`a test case has more than ${count(limits.maxResults)} results`);
+      }
       result = null;
     } else if (tag.name === 'testcase' && testcase) {
       handlers.testcase(testcase, signs);
@@ -303,9 +317,7 @@ export async function readReport(
   const held = parser as unknown as Held;
   const bound = (): void => {
     if (held.text.length > 2 * keep) held.text = held.text.slice(0, keep);
-    if (held.name.length > limits.maxAttributeLength) {
-      fail(`a name is longer than ${count(limits.maxAttributeLength)} characters`);
-    }
+    if (isLongName(held.name) || isLongName(held.piTarget)) nameTooLong();
     if (held.entity.length > MAX_ENTITY_LENGTH) {
       fail(`an entity reference is longer than ${count(MAX_ENTITY_LENGTH)} characters`);
     }
