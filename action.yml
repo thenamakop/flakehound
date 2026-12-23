@@ -1,5 +1,66 @@
 name: flakehound
-description: Placeholder. Detects flaky tests from JUnit XML. Not usable yet.
+description: Finds flaky tests in JUnit XML from any test runner, and keeps their history in workflow artifacts.
+inputs:
+  mode:
+    description: full (everything in one job), collect (a test job of a matrix), report (the one job after them) or gate
+    required: false
+    default: full
+  reports:
+    description: Report files or patterns, one per line. Needed in every mode but report.
+    required: false
+  environment:
+    description: Names the environment of a matrix job, as ${{ toJSON(matrix) }}
+    required: false
+  environment-fingerprint:
+    description: Any text that changes when the environment does, such as a hash of the installed dependencies
+    required: false
+  test-outcome:
+    description: The outcome of the test step, as ${{ steps.<id>.outcome }}
+    required: false
+  test-exit-code:
+    description: The exit code of the test command, for gate
+    required: false
+  dialect:
+    description: The runner that wrote the reports (generic, vitest, jest, pytest, nextest, gotestsum, surefire or playwright). Found from the reports when not given.
+    required: false
+  max-tests:
+    description: The most tests that one job may report. A larger report is rejected.
+    required: false
+  retention-days:
+    description: For how many days a history artifact is kept
+    required: false
+    default: "14"
+  history-max-size:
+    description: The largest history file, in MB (1,000,000 bytes) before zipping
+    required: false
+    default: "15"
+  comment:
+    description: Write a comment on the pull request (true or false)
+    required: false
+    default: "true"
+  fail-on-new-flaky:
+    description: Make gate fail on a new flaky test (true or false)
+    required: false
+    default: "false"
+  github-token:
+    description: The token for the GitHub API
+    required: false
+    default: ${{ github.token }}
+  job-context:
+    description: Filled by its default; do not set it. The id and the status of the job.
+    required: false
+    default: ${{ job.check_run_id }} ${{ job.status }}
+outputs:
+  failed-tests:
+    description: Tests that failed in the report files of this run. A test that passed on a retry is not counted, and neither is an entry that is not a test. Empty when a report file could not be read.
+  flaky-tests:
+    description: Tests with the status flaky in the history that was read, without the results of this run. Empty when no history was read.
+  suspect-tests:
+    description: Tests with the status suspect in the history that was read, without the results of this run. Empty when no history was read.
+  broken-tests:
+    description: Tests with the status broken in the history that was read, without the results of this run. Empty when no history was read.
+  history:
+    description: saved (a history was uploaded), record-only (only the results of this run were uploaded) or not-saved. Empty when the step stopped before that.
 runs:
   using: node24
   main: action/dist/index.js

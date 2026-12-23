@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.base.json",
+  // `dist` is the committed bundle, so the types go elsewhere.
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "../node_modules/.cache/action-types",
+    "emitDeclarationOnly": true
+  },
+  "include": ["src"],
+  "references": [{ "path": "../packages/core" }, { "path": "../packages/node" }]
+}

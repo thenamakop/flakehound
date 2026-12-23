@@ -1654,12 +1654,12 @@ The full text is still in the runner's own report.
 | --- | --- |
 | 0 | Success. For `gate`: the build may pass |
 | 1 | Policy failure. For `gate`: the build must stay or become red |
-| 2 | Wrong use of the command line, or a missing input of the Action's `gate` |
+| 2 | Wrong use of the command line, or a missing or wrong input of the Action |
 | 3 | An input file is missing, damaged or over a limit |
 | 4 | `rerun` stopped with at least one test undecided |
 | 5 | flakehound itself failed. For `gate`: only if the runner's result is not known |
 
-The Action's reporting step always ends with success and shows problems as warnings. An Action step with `gate` uses the codes in the next table.
+The Action's reporting step always ends with success and shows problems as warnings, with one exception: an input with a wrong value fails the step with 2 before any work. A mistyped `mode: gate` must not end with success. An Action step with `gate` uses the codes in the next table.
 
 **flakehound's own errors.** `analyze`, `rerun`, `report` and `doctor` end with 5, because Node's usual code after a crash is 1, which means "policy failure" here. `gate` is different: it prints the error and ends with the test runner's own exit code, never adjusted for quarantine. In the Action, where only the outcome is known, it ends with 1 for `failure` and 0 for `success`. It uses 5 only when the result is not known at all. An error in `gate` therefore changes nothing in either direction.
 
