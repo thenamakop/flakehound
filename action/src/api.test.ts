@@ -131,8 +131,9 @@ describe('the time limit counts network time only', () => {
 
   test('local work between requests does not use it up', async () => {
     const { api } = client(() => json({}), 200);
+    await api.get('/x');
     await wait(300);
-    await expect(api.get('/x')).resolves.toEqual({});
+    await expect(api.get('/y')).resolves.toEqual({});
   });
 
   test('the time of requests after one another adds up', async () => {

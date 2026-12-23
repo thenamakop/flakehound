@@ -758,6 +758,31 @@ describe('a job key that is new, with a report job', () => {
   });
 });
 
+test('records found while there is no full history are read before the time runs out', async () => {
+  const { runs } = await search(
+    { runs: await recordsOnly(1, 30, HEAD), fail: listingHangs(1) },
+    {},
+    [jobKey],
+    2000,
+  );
+  // Those of the three groups of runs that were listed in time.
+  expect(runs).toHaveLength(20);
+});
+
+test('a record that can not be read does not stand for a history', async () => {
+  const big = {
+    name: artifactName('run', key, 1, 'ab'),
+    files: { [fileName(jobKey)]: 'x'.repeat(500_000) },
+  };
+  const { result, found } = await search({ runs: [{ id: 1, artifacts: [big] }] });
+  expect([found.unreadable, mayReplace(result, found)]).toEqual([0, true]);
+});
+
+test('a history of a report job that can not be read may hold any key', async () => {
+  const { result, found } = await search({ runs: [{ id: 1, artifacts: [unreadableAll()] }] });
+  expect([found.unreadable, mayReplace(result, found)]).toEqual([1, false]);
+});
+
 // Histories of separate jobs, listed in the same group of runs.
 test('a history that was listed and not reached when the time ran out is not replaced', async () => {
   const other = full(await record(5, { of: added }));

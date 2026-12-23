@@ -81,10 +81,15 @@ async function step(options: Options = {}) {
     },
   );
   const upload = runner.deps.upload;
+  let open = 0;
+  let mostZips = 0;
   runner.deps.fetch = !delayMs
     ? github.fetch
     : ((async (input: string, init?: RequestInit) => {
+        const zipped = input.endsWith('/zip');
+        if (zipped) mostZips = Math.max(mostZips, ++open);
         await new Promise((resolve) => setTimeout(resolve, delayMs));
+        if (zipped) open--;
         return github.fetch(input, init);
       }) as typeof fetch);
   runner.deps.upload = async (name, files, root, days) => {
@@ -94,7 +99,7 @@ async function step(options: Options = {}) {
   };
   const code = await run(runner.env, runner.deps);
   const said = [...runner.warnings, ...runner.infos, ...runner.errors].join('\n');
-  return { ...runner, code, said, asked: github.requests, summary: runner.summary() };
+  return { ...runner, code, said, asked: github.requests, summary: runner.summary(), mostZips };
 }
 
 const names = (uploads: { name: string }[]) =>
@@ -343,7 +348,9 @@ describe('the results of a large matrix', () => {
     '$jobs test jobs with $delayMs ms a request are all read',
     async ({ jobs, delayMs }) => {
       await testJobs(jobs);
-      const { summary, outputs } = await report({ delayMs });
+      const { summary, outputs, mostZips } = await report({ delayMs });
+      // There is no earlier run: these are the records of this one, several at a time.
+      expect(mostZips).toBeGreaterThan(1);
       expect(summary).toContain(`results from ${jobs} test jobs`);
       expect(outputs).toMatchObject({ 'failed-tests': '1', history: 'saved' });
     },
@@ -374,7 +381,7 @@ describe('the results of a large matrix', () => {
     writeFileSync('report.xml', suite(PASS));
     await testJobs(24, inPull);
     const comments: NonNullable<Repo['comments']> = [];
-    const { summary, outputs, said } = await report({
+    const { summary, outputs, said, asked } = await report({
       ...inPull,
       // The first four downloads of this run.
       repo: { ...zipOf(/artifacts\/[0-3]\/zip$/, 500), comments },
@@ -385,6 +392,8 @@ describe('the results of a large matrix', () => {
     expect(outputs['failed-tests']).toBeUndefined();
     expect(outputs.history).toBe('record-only');
     expect(comments).toEqual([]);
+    // Nothing failed and not all was read: not even an old comment is looked for.
+    expect(asked).not.toContain('/graphql');
   });
 
   test.each([
