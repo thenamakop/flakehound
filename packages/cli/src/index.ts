@@ -1,8 +1,10 @@
 import { SettingsError } from '@flakehound/core';
 import { analyzeCommand } from './analyze.js';
-import { InputError, UsageError } from './errors.js';
+import { fallback, InputError, UsageError } from './errors.js';
+import { gateCommand } from './gate.js';
 import { HELP } from './help.js';
 import { note, print } from './output.js';
+import { quarantineCommand } from './quarantine.js';
 import { rerunCommand } from './rerun.js';
 
 const VERSION = '0.0.0';
@@ -15,6 +17,8 @@ function reportCommand(): number {
 const COMMANDS: Record<string, (args: string[]) => number | Promise<number>> = {
   analyze: analyzeCommand,
   rerun: rerunCommand,
+  gate: gateCommand,
+  quarantine: quarantineCommand,
   report: reportCommand,
 };
 
@@ -44,6 +48,10 @@ export async function main(args: readonly string[]): Promise<number> {
 /** The exit code of an error. Never Node's own 1, which means "a policy failed" here. */
 function failed(error: unknown): number {
   const { code, message } = error as NodeJS.ErrnoException;
+  if (fallback.code !== null) {
+    note(`flakehound failed: ${message}. Quarantine was not applied`);
+    return fallback.code;
+  }
   if (error instanceof UsageError || code?.startsWith('ERR_PARSE_ARGS_')) {
     note(`${message} (see flakehound --help)`);
     return 2;

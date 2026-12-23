@@ -6,6 +6,8 @@ Commands:
   analyze <files or patterns...>   Classify the tests in report files, a history file or both
   rerun --cmd <command> --junit <file>
                                    Run the tests again until each one is decided
+  gate <reports...> -- <command>   Run the tests, and let only quarantined failures pass
+  quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list)
   report                           The HTML report (available in a later version)
 
 analyze:
@@ -32,6 +34,29 @@ rerun:
   --dialect <runner>    As for analyze
   --out <file>          Write the result to a file
 
+gate:
+  -- <command>          Run this command and judge its reports. Quote the whole command
+                        if it needs a shell, and in PowerShell write '--'
+  --runner-exit <code>  Instead of a command: the exit code of tests that have already run
+  --started-at <time>   When those tests began, such as 2026-01-31T12:00:00Z. Without it,
+                        quarantine is advice only
+  --base <commit>       Read quarantine and config from this commit (a full commit id).
+                        On GitHub the event names it. Without one, nothing is quarantined
+  --fail-on-new-flaky   Fail when this run shows a flaky test that is not quarantined
+  --history <file>      Read it, to say whether a failure is new
+  --dialect, --max-tests, --out  As for analyze
+  gate exits with the codes below. 0: the build may pass. 1: it must stay or become red.
+  If flakehound itself fails, gate exits with the exit code of the test command.
+
+quarantine:
+  add <id> <reports...>  <id> is the short id that a report shows, and the reports hold the test
+    --reason <text>      Why
+    --owner <name>       Who looks after it
+    --expires <date>     The first day on which the entry no longer counts, as YYYY-MM-DD
+  remove <id>
+  list
+  gate reads .flakehound/quarantine.json from the base commit, so an entry counts once merged.
+
 report:
   --html <file>         Not available yet: exits with 2
 
@@ -44,7 +69,7 @@ Every command:
 
 Exit codes:
   0  success
-  1  a policy failed (gate)
+  1  a policy failed (gate: the build must be red)
   2  wrong use of the command line
   3  an input file is missing, damaged or over a limit
   4  rerun stopped with at least one test undecided

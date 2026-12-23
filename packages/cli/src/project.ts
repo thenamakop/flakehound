@@ -20,11 +20,16 @@ import {
 } from '@flakehound/core';
 import { InputError, UsageError } from './errors.js';
 
-export function git(args: readonly string[], cwd = process.cwd()): string | null {
+export function git(
+  args: readonly string[],
+  cwd = process.cwd(),
+  env: NodeJS.ProcessEnv = {},
+): string | null {
   try {
     // `core.fsmonitor` names a program, and a copied `.git` folder can set it.
     return execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], {
       cwd,
+      env: { ...process.env, ...env },
       stdio: ['ignore', 'pipe', 'ignore'],
       maxBuffer: 256 * 2 ** 20,
     })

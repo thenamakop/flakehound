@@ -41,7 +41,7 @@ import {
   projectRoot,
 } from './project.js';
 import { findReports, readReports } from './reports.js';
-import { couldNotStart, type Finished, type Running, run } from './run.js';
+import { couldNotStart, type Finished, onStop, type Running, run } from './run.js';
 
 export const HISTORY_PATH = '.flakehound/rerun-history.jsonl';
 const MAX_TIME = '30m';
@@ -285,15 +285,7 @@ export async function rerunCommand(args: string[]): Promise<number> {
   let started = 0;
   let stopped: Summary['stopped'] = 'decided';
   let running: Running | null = null;
-  let interrupted = false;
-  const stop = () => {
-    // A second signal does not wait for anything.
-    if (interrupted) process.exit(130);
-    interrupted = true;
-    running?.kill();
-  };
-  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const;
-  for (const signal of signals) process.on(signal, stop);
+  const stopping = onStop(() => running?.kill());
 
   try {
     for (let index = 1; ; index++) {
@@ -345,7 +337,7 @@ export async function rerunCommand(args: string[]): Promise<number> {
       // Ctrl+C on Windows reaches the command too, and it can end before the signal gets here.
       await new Promise((resolve) => setTimeout(resolve, 50));
       const took = Math.round(performance.now() - startedOn);
-      if (interrupted) {
+      if (stopping.stopped()) {
         stopped = 'interrupted';
         break;
       }
@@ -454,7 +446,7 @@ export async function rerunCommand(args: string[]): Promise<number> {
     }
   } finally {
     running?.kill();
-    for (const signal of signals) process.off(signal, stop);
+    stopping.off();
     try {
       rmSync(runDirs, { recursive: true, force: true, maxRetries: 3 });
     } catch (error) {

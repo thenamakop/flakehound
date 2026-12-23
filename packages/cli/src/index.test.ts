@@ -9,7 +9,8 @@ test('built bundle prints the package version', () => {
 test('--help lists every command and exit code', () => {
   const { code, stdout } = cli(['--help']);
   expect(code).toBe(0);
-  for (const command of ['analyze', 'rerun', 'report']) expect(stdout).toContain(`  ${command}`);
+  for (const command of ['analyze', 'rerun', 'gate', 'quarantine', 'report'])
+    expect(stdout).toContain(`  ${command}`);
   for (const exit of ['0', '1', '2', '3', '4', '5', '130'])
     expect(stdout).toContain(`\n  ${exit}  `);
 });

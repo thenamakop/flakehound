@@ -1,6 +1,7 @@
 // Running the user's own command, and ending it with everything it started.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { UsageError } from './errors.js';
 
 const windows = process.platform === 'win32';
 
@@ -9,6 +10,45 @@ const userEnvironment = { ...process.env };
 // Windows looks in the working folder before PATH, so a `git.exe` that a repository holds would
 // run in place of git. This turns that off for the programs that flakehound itself starts.
 process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
+/** A word as the shell reads it back. */
+function quoted(word: string): string {
+  if (windows) {
+    if (/^[\w\-./\\=:,@+]+$/.test(word)) return word;
+    // cmd has no way to write these inside quotes that every program reads back.
+    if (/["\r\n]|%.*%/.test(word)) {
+      throw new UsageError('give the command as one quoted text, as your shell would take it');
+    }
+    // A backslash before the closing quote would take the quote with it.
+    return `"${word.replace(/\\+$/, '$&$&')}"`;
+  }
+  return /^[\w\-./=:,@%+]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+}
+
+/** The words after `--` as one shell command. A single word is taken as it is written. */
+export const commandLine = (words: readonly string[]): string =>
+  words.length === 1 ? (words[0] as string) : words.map(quoted).join(' ');
+
+/**
+ * Ends the tree when the user stops flakehound, until `off` is called. A second signal does not
+ * wait for anything.
+ */
+export function onStop(kill: () => void): { stopped: () => boolean; off: () => void } {
+  let stopped = false;
+  const stop = () => {
+    if (stopped) process.exit(130);
+    stopped = true;
+    kill();
+  };
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const;
+  for (const signal of signals) process.on(signal, stop);
+  return {
+    stopped: () => stopped,
+    off: () => {
+      for (const signal of signals) process.off(signal, stop);
+    },
+  };
+}
 
 export interface Running {
   /** Ends the whole process tree. Safe to call more than once. */
