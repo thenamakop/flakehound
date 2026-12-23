@@ -6,6 +6,7 @@ import { compare } from '../ingest/normalize.js';
 import { compareRecords } from './compare.js';
 import { runsNeeded } from './confidence.js';
 import type { StoredFingerprint } from './fingerprint.js';
+import { type MassFailure, massFailures } from './mass.js';
 import { type Observed, observe, type Seen } from './observe.js';
 import type { Settings } from './settings.js';
 
@@ -45,6 +46,7 @@ export interface Statuses {
   tests: TestStatus[];
   ambiguous: string[];
   collisions: string[];
+  massFailures: MassFailure[];
 }
 
 const passed = (a: StoredAttempt) => a.outcome === 'passed';
@@ -69,19 +71,17 @@ function brokenSince(
   seen: readonly Seen[],
   failedAt: readonly number[],
   observed: Observed,
-  firstOf: ReadonlyMap<string, number>,
 ): boolean {
   const [start] = failedAt;
   if (start === undefined) return false;
   const shaAt = (at: number) => observed.records[at]?.commit?.sha;
   const own = new Set(failedAt.map(shaAt));
-  const order = (sha: string) => firstOf.get(sha) as number;
+  const order = (sha: string) => observed.firstOf.get(sha) as number;
   const startSha = shaAt(start);
   const startOrder = startSha === undefined ? start : order(startSha);
   return !seen.some(({ at, attempts }) => {
     const sha = shaAt(at);
     if (at < start || sha === undefined || !attempts.some(passed)) return false;
-    // Commits are ordered by their first record, so a re-run of an older one does not count.
     return own.has(sha) || order(sha) > startOrder;
   });
 }
@@ -90,9 +90,9 @@ function statusOf(
   id: string,
   seen: readonly Seen[],
   observed: Observed,
-  firstOf: ReadonlyMap<string, number>,
   settings: Settings,
   old: readonly OldEvidence[],
+  leftOut: (at: number) => boolean,
 ): TestStatus {
   const enough = runsNeeded(settings.failureRate, settings.confidence);
   const counted = observed.collisions.length === 0;
@@ -131,7 +131,9 @@ function statusOf(
 
   for (const one of counted ? seen : []) {
     const record = observed.records[one.at] as RunRecord;
-    const result = sampleOf(record, one.attempts);
+    // An outage, or a failure that no later result has decided, adds nothing. Its passes stay.
+    const out = leftOut(one.at);
+    const result = out ? null : sampleOf(record, one.attempts);
     if (result === 'passed') {
       passes++;
       passesInARow++;
@@ -146,7 +148,7 @@ function statusOf(
     }
 
     if (!everFailed) continue;
-    const mine = failuresOf(one);
+    const mine = out ? [] : failuresOf(one);
     const hasPass = one.attempts.some(passed);
     if (mine.length > 0 && evidence) evidence.passesSince = 0;
 
@@ -185,7 +187,7 @@ function statusOf(
 
   const last = failedAt.slice(-settings.brokenAfter);
   const status = ((): Status => {
-    if (failuresInARow >= settings.brokenAfter && brokenSince(seen, last, observed, firstOf)) {
+    if (failuresInARow >= settings.brokenAfter && brokenSince(seen, last, observed)) {
       return 'broken';
     }
     if (passesInARow >= enough && !evidence) return 'stable';
@@ -212,11 +214,7 @@ export function statuses(
   options: { settings: Settings; aliases?: readonly Alias[] },
 ): Statuses {
   const observed = observe(history, options.aliases);
-  const firstOf = new Map<string, number>();
-  observed.records.forEach((record, at) => {
-    const sha = record.commit?.sha;
-    if (sha !== undefined && !firstOf.has(sha)) firstOf.set(sha, at);
-  });
+  const mass = massFailures(observed, options.settings);
   // Old counts keep the ids they were written with (design 1.7).
   const old = new Map<string, OldEvidence[]>();
   for (const [stored, { evidence }] of history.old) {
@@ -228,11 +226,14 @@ export function statuses(
     .filter(([id]) => !observed.ambiguous.has(id))
     .sort(([a], [b]) => compare(a, b))
     .map(([id, seen]) =>
-      statusOf(id, seen, observed, firstOf, options.settings, old.get(id) ?? []),
+      statusOf(id, seen, observed, options.settings, old.get(id) ?? [], (at) =>
+        mass.leftOut(at, id),
+      ),
     );
   return {
     tests,
     ambiguous: [...observed.ambiguous].sort(compare),
     collisions: observed.collisions,
+    massFailures: mass.list,
   };
 }

@@ -21,6 +21,8 @@ export interface Observed {
   collisions: string[];
   /** The id that a stored id has today (design 1.7). */
   current: (id: string) => string;
+  /** Commits are ordered by their first record, so a re-run of an older one is not a later one. */
+  firstOf: ReadonlyMap<string, number>;
 }
 
 const PASSED: readonly StoredAttempt[] = [
@@ -66,5 +68,10 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
       if (row?.kind !== 'ambiguous') seen.push({ at, attempts: row?.attempts ?? PASSED });
     });
   });
-  return { records, tests, ambiguous, collisions: warnings, current };
+  const firstOf = new Map<string, number>();
+  records.forEach((record, at) => {
+    const sha = record.commit?.sha;
+    if (sha !== undefined && !firstOf.has(sha)) firstOf.set(sha, at);
+  });
+  return { records, tests, ambiguous, collisions: warnings, current, firstOf };
 }

@@ -11,6 +11,13 @@ export interface Settings {
   brokenAfter: number;
   /** `suspect` at this many failure streaks (design 4.5). */
   suspectStreaks: number;
+  /** A mass failure has at least this many failed tests, and this share of those that ran (4.3). */
+  massMinFailures: number;
+  massShare: number;
+  /** A group that fails together in this many workflow runs is recurring (design 7.5). */
+  recurringRuns: number;
+  /** A mass failure of this share or more never counts towards a recurring group. */
+  totalShare: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
@@ -19,14 +26,29 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   rerunPassRate: 0.2,
   brokenAfter: 3,
   suspectStreaks: 3,
+  massMinFailures: 5,
+  massShare: 0.2,
+  recurringRuns: 3,
+  totalShare: 0.8,
 };
 
 export class SettingsError extends Error {
   override name = 'SettingsError';
 }
 
-const SHARES: (keyof Settings)[] = ['failureRate', 'confidence', 'rerunPassRate'];
-const COUNTS: (keyof Settings)[] = ['brokenAfter', 'suspectStreaks'];
+const SHARES: (keyof Settings)[] = [
+  'failureRate',
+  'confidence',
+  'rerunPassRate',
+  'massShare',
+  'totalShare',
+];
+const COUNTS: (keyof Settings)[] = [
+  'brokenAfter',
+  'suspectStreaks',
+  'massMinFailures',
+  'recurringRuns',
+];
 
 /** The given settings on top of the defaults, or an error that names the one that is wrong. */
 export function readSettings(given: Partial<Settings> = {}): Settings {
