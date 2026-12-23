@@ -7,6 +7,15 @@ export interface TestId {
   name: string;
 }
 
+/** The lookup key of an id (design 1.2). A joined string would not be safe. */
+export const keyOf = (id: TestId): string => JSON.stringify([id.suite, id.classname, id.name]);
+
+/** Code unit order, so that no output depends on the locale. */
+export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The version of the built-in rules. Ids made with another version start a fresh history. */
+export const ID_RULES = 1;
+
 /**
  * Joins the names of nested suites. XML 1.0 cannot contain this character, so no suite name can
  * imitate the nesting. Show it as " > ".

@@ -303,7 +303,7 @@ If this job calls flakehound more than once, pass all report files to one call i
 
 ### 2.7 Example
 
-A 4-test job on its first attempt. One test failed and then passed on a runner retry, one was skipped, and two passed:
+A 4-test job on its first attempt. One test failed and then passed on a runner retry, one was skipped, and two passed. The suite is `cart`, the tests in `cart.test.ts` are `adds`, `checkout`, `empties` and `gifts`, and the failed attempt said `expected 500 to be 200` with the type `AssertionError`:
 
 ```json
 {
@@ -327,10 +327,10 @@ A 4-test job on its first attempt. One test failed and then passed on a runner r
   "fingerprintRules": 1,
   "tests": {
     "kind": "reported",
-    "testList": "3f9a1c0d52e87b46",
+    "testList": "eba1e3510b565597",
     "rows": [
       { "test": 1, "kind": "attempts", "attempts": [
-        { "outcome": "failed", "fingerprint": "fp-9c41", "durationMs": 5020 },
+        { "outcome": "failed", "fingerprint": "2e0d0188532dae50", "durationMs": 5020 },
         { "outcome": "passed", "fingerprint": null, "durationMs": 310 }
       ], "reported": "passed" },
       { "test": 3, "kind": "skipped" }

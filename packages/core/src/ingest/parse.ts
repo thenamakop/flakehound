@@ -20,7 +20,9 @@ import type {
   Warning,
 } from './model.js';
 import {
+  compare,
   cutLong,
+  keyOf,
   type NormalizeOptions,
   nestSuite,
   normalizePart,
@@ -51,11 +53,6 @@ interface FileResult {
   /** What counts against `maxTests`: test cases, further results of one, entries outside any. */
   tests: number;
 }
-
-const keyOf = (id: TestId): string => JSON.stringify([id.suite, id.classname, id.name]);
-
-// Code unit order, so the output never depends on the locale.
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const compareIds = (a: TestId, b: TestId): number =>
   compare(a.suite, b.suite) || compare(a.classname, b.classname) || compare(a.name, b.name);
