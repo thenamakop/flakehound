@@ -7,6 +7,8 @@ const project = (name: string, more: { globalSetup?: string[]; testTimeout?: num
 
 export default defineConfig({
   test: {
+    // Once for the whole run: projects do not inherit it.
+    globalSetup: ['test/temp-folder.ts'],
     projects: [
       project('core'),
       // These start processes, many of them for `rerun`.

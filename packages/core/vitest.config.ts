@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     name: 'core',
     include: ['src/**/*.test.ts'],
+    globalSetup: ['../../test/temp-folder.ts'],
     coverage: { provider: 'v8', include: ['src/**/*.ts'] },
   },
 });
