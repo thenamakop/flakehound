@@ -1,0 +1,217 @@
+// The status of each test in one history (design 4.2, 4.4 and 4.5).
+import type { History, OldEvidence } from '../history/format.js';
+import type { Alias } from '../history/merge.js';
+import type { RunRecord, StoredAttempt } from '../history/record.js';
+import { compare } from '../ingest/normalize.js';
+import { compareRecords } from './compare.js';
+import { runsNeeded } from './confidence.js';
+import { type Observed, observe, type Seen } from './observe.js';
+import type { Settings } from './settings.js';
+
+export type Status = 'broken' | 'stable' | 'flaky' | 'suspect' | 'insufficient data';
+
+/** Unexpired definitive evidence. */
+export interface Evidence {
+  commit: string | null;
+  date: string;
+  /** Of the failures that are part of it. */
+  fingerprints: (string | null)[];
+  /** Passes in a row since then. */
+  passesSince: number;
+}
+
+export interface TestStatus {
+  id: string;
+  status: Status;
+  /** Records of the window in which the test ran. */
+  results: number;
+  /** The sample: first attempts of first run attempts (design 4.1). */
+  passes: number;
+  failures: number;
+  /** Separate series of failures in the sample. */
+  streaks: number;
+  passesInARow: number;
+  failuresInARow: number;
+  /** Further passes in a row until the test could be called stable. */
+  runsNeeded: number;
+  evidence: Evidence | null;
+}
+
+export interface Statuses {
+  /** Sorted by id. */
+  tests: TestStatus[];
+  ambiguous: string[];
+  collisions: string[];
+}
+
+const failed = (a: StoredAttempt) => a.outcome === 'failed' || a.outcome === 'error';
+const passed = (a: StoredAttempt) => a.outcome === 'passed';
+const prints = (seen: Seen) => seen.attempts.filter(failed).map((a) => a.fingerprint);
+
+/** The result that one record adds to the sample, if any. */
+function sampleOf(record: RunRecord, attempts: readonly StoredAttempt[]) {
+  // Every iteration of `flakehound rerun` is a planned repeat, so every one counts.
+  if (record.source !== 'local' && record.key.runAttempt !== 1) return null;
+  if (!attempts.some(failed)) return 'passed';
+  // A failure and two passes: repeated on purpose, which only gotestsum does (design 3.5).
+  return attempts.filter(passed).length >= 2 ? null : 'failed';
+}
+
+/** Results can be compared only within one commit, or one `rerun` call. */
+const groupOf = (record: RunRecord): string | null => {
+  if (record.source === 'local') return `rerun ${record.key.runId}`;
+  return record.commit?.sha ?? null;
+};
+
+/** Where a test has not passed since it started to fail (design 4.4, rule 1). */
+function brokenSince(
+  seen: readonly Seen[],
+  failedAt: readonly number[],
+  observed: Observed,
+  firstOf: ReadonlyMap<string, number>,
+): boolean {
+  const [start] = failedAt;
+  if (start === undefined) return false;
+  const shaAt = (at: number) => observed.records[at]?.commit?.sha;
+  const own = new Set(failedAt.map(shaAt));
+  const order = (sha: string) => firstOf.get(sha) as number;
+  const startSha = shaAt(start);
+  const startOrder = startSha === undefined ? start : order(startSha);
+  return !seen.some(({ at, attempts }) => {
+    const sha = shaAt(at);
+    if (at < start || sha === undefined || !attempts.some(passed)) return false;
+    // Commits are ordered by their first record, so a re-run of an older one does not count.
+    return own.has(sha) || order(sha) > startOrder;
+  });
+}
+
+function statusOf(
+  id: string,
+  seen: readonly Seen[],
+  observed: Observed,
+  firstOf: ReadonlyMap<string, number>,
+  settings: Settings,
+  old: readonly OldEvidence[],
+): TestStatus {
+  const enough = runsNeeded(settings.failureRate, settings.confidence);
+  const counted = observed.collisions.length === 0;
+  const [kept] = [...old].sort((a, b) => compare(b.date, a.date) || a.passes - b.passes);
+  let evidence: Evidence | null =
+    counted && kept
+      ? {
+          commit: kept.commit,
+          date: kept.date,
+          fingerprints: [kept.fingerprint],
+          passesSince: kept.passes,
+        }
+      : null;
+  let passes = 0;
+  let failures = 0;
+  let streaks = 0;
+  let passesInARow = 0;
+  let failuresInARow = 0;
+  const failedAt: number[] = [];
+  const groups = new Map<string, { passes: number[]; fails: Seen[] }>();
+  // Most tests never fail, and they can't have evidence.
+  const everFailed = seen.some((s) => s.attempts.some(failed));
+
+  for (const one of counted ? seen : []) {
+    const record = observed.records[one.at] as RunRecord;
+    const result = sampleOf(record, one.attempts);
+    if (result === 'passed') {
+      passes++;
+      passesInARow++;
+      failuresInARow = 0;
+      if (evidence && ++evidence.passesSince >= enough) evidence = null;
+    } else if (result === 'failed') {
+      failures++;
+      if (failuresInARow === 0) streaks++;
+      failuresInARow++;
+      passesInARow = 0;
+      failedAt.push(one.at);
+    }
+
+    if (!everFailed) continue;
+    const mine = prints(one);
+    const hasPass = one.attempts.some(passed);
+    if (mine.length > 0 && evidence) evidence.passesSince = 0;
+
+    // A pass and a failure that may be compared: in this record, or with an earlier one.
+    const found = hasPass ? [...mine] : [];
+    const group = groupOf(record);
+    if (group !== null) {
+      const before = groups.get(group) ?? { passes: [], fails: [] };
+      groups.set(group, before);
+      const definitive = (at: number) =>
+        compareRecords(observed.records[at] as RunRecord, record).use === 'definitive';
+      if (mine.length > 0 && before.passes.some(definitive)) found.push(...mine);
+      if (hasPass) {
+        for (const earlier of before.fails) {
+          if (definitive(earlier.at)) found.push(...prints(earlier));
+        }
+      }
+      if (hasPass) before.passes.push(one.at);
+      if (mine.length > 0) before.fails.push(one);
+    }
+    if (found.length > 0) {
+      evidence = {
+        commit: record.commit?.sha ?? null,
+        date: record.startedAt,
+        fingerprints: [...new Set([...(evidence?.fingerprints ?? []), ...found])],
+        passesSince: 0,
+      };
+    }
+  }
+
+  const last = failedAt.slice(-settings.brokenAfter);
+  const status = ((): Status => {
+    if (failuresInARow >= settings.brokenAfter && brokenSince(seen, last, observed, firstOf)) {
+      return 'broken';
+    }
+    if (passesInARow >= enough && !evidence) return 'stable';
+    if (evidence) return 'flaky';
+    return streaks >= settings.suspectStreaks ? 'suspect' : 'insufficient data';
+  })();
+  return {
+    id,
+    status,
+    results: seen.length,
+    passes,
+    failures,
+    streaks,
+    passesInARow,
+    failuresInARow,
+    runsNeeded: Math.max(0, enough - passesInARow),
+    evidence,
+  };
+}
+
+export function statuses(
+  history: History,
+  options: { settings: Settings; aliases?: readonly Alias[] },
+): Statuses {
+  const observed = observe(history, options.aliases);
+  const firstOf = new Map<string, number>();
+  observed.records.forEach((record, at) => {
+    const sha = record.commit?.sha;
+    if (sha !== undefined && !firstOf.has(sha)) firstOf.set(sha, at);
+  });
+  // Old counts keep the ids they were written with (design 1.7).
+  const old = new Map<string, OldEvidence[]>();
+  for (const [stored, { evidence }] of history.old) {
+    if (!evidence) continue;
+    const id = observed.current(stored);
+    old.set(id, [...(old.get(id) ?? []), evidence]);
+  }
+  const tests = [...observed.tests]
+    .filter(([id]) => !observed.ambiguous.has(id))
+    .sort(([a], [b]) => compare(a, b))
+    .map(([id, seen]) =>
+      statusOf(id, seen, observed, firstOf, options.settings, old.get(id) ?? []),
+    );
+  return {
+    tests,
+    ambiguous: [...observed.ambiguous].sort(compare),
+    collisions: observed.collisions,
+  };
+}

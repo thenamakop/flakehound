@@ -7,12 +7,18 @@ export interface Settings {
   confidence: number;
   /** `rerun` calls a test failing when this pass rate would have shown a pass (design 5.5). */
   rerunPassRate: number;
+  /** `broken` after this many failures in a row (design 4.4). */
+  brokenAfter: number;
+  /** `suspect` at this many failure streaks (design 4.5). */
+  suspectStreaks: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   failureRate: 0.02,
   confidence: 0.95,
   rerunPassRate: 0.2,
+  brokenAfter: 3,
+  suspectStreaks: 3,
 };
 
 export class SettingsError extends Error {
@@ -20,6 +26,7 @@ export class SettingsError extends Error {
 }
 
 const SHARES: (keyof Settings)[] = ['failureRate', 'confidence', 'rerunPassRate'];
+const COUNTS: (keyof Settings)[] = ['brokenAfter', 'suspectStreaks'];
 
 /** The given settings on top of the defaults, or an error that names the one that is wrong. */
 export function readSettings(given: Partial<Settings> = {}): Settings {
@@ -28,6 +35,12 @@ export function readSettings(given: Partial<Settings> = {}): Settings {
     const value = settings[key];
     if (!(value > 0 && value < 1)) {
       throw new SettingsError(`${key} must be more than 0 and less than 1, not ${value}`);
+    }
+  }
+  for (const key of COUNTS) {
+    const value = settings[key];
+    if (!(Number.isInteger(value) && value >= 1)) {
+      throw new SettingsError(`${key} must be a whole number of 1 or more, not ${value}`);
     }
   }
   return settings;
