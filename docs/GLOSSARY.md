@@ -38,6 +38,7 @@ The words flakehound uses, with one meaning each. The [detection model](designs/
 | **Unsettled** | A failure in a mass failure that no later result has decided. It counts as neither pass nor fail. | pending |
 | **Transient** | A failure in a mass failure whose test then passed on the same commit. This describes a pattern, not a proven cause. | environment-dependent |
 | **Confirmed** | A failure in a mass failure whose test failed again without a pass in between. | broken |
+| **Recurring** | A failure that would be transient, of a test in a group that keeps failing together. It counts like any other failure. | |
 
 ## Across runs
 

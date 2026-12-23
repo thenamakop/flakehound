@@ -1,4 +1,5 @@
 // The numbers the analysis can be set to, all *tunable* in the design.
+import { runsNeeded } from './confidence.js';
 
 export interface Settings {
   /** p: the smallest failure rate worth finding (design 5.1). */
@@ -24,6 +25,11 @@ export interface Settings {
   clusterRuns: number;
   /** And when the runs in which both did are this share of those in which either did. */
   clusterSimilarity: number;
+  /**
+   * Clustering counts each pair of tests once for each run in which both started to fail. Past
+   * this many, only the tests with the highest impact are clustered (design 10.2).
+   */
+  clusterPairs: number;
   /** Runs that stay as records (design 8.5). */
   windowRuns: number;
   /** `history-max-size`, before zipping (design 8.6). */
@@ -45,6 +51,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   environmentCommits: 3,
   clusterRuns: 3,
   clusterSimilarity: 0.6,
+  clusterPairs: 10_000_000,
   windowRuns: 200,
   historyMaxBytes: 15_000_000,
   historyMinRuns: 10,
@@ -69,6 +76,7 @@ const COUNTS: (keyof Settings)[] = [
   'recurringRuns',
   'environmentCommits',
   'clusterRuns',
+  'clusterPairs',
   'windowRuns',
   'historyMaxBytes',
   'historyMinRuns',
@@ -89,5 +97,7 @@ export function readSettings(given: Partial<Settings> = {}): Settings {
       throw new SettingsError(`${key} must be a whole number of 1 or more, not ${value}`);
     }
   }
-  return settings;
+  // The window grows to the number of passes that a stable claim needs (design 5.2).
+  const enough = runsNeeded(settings.failureRate, settings.confidence);
+  return { ...settings, windowRuns: Math.max(settings.windowRuns, enough) };
 }

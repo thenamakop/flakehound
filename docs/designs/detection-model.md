@@ -895,6 +895,8 @@ A run that also had a real failure would have been red anyway, so no test is cha
 
 A record with a transient or unsettled mass failure costs nothing. An outage is not the test's fault.
 
+Shards of one run attempt are judged together: a real failure or a run problem in any of them means that none was lost to flakiness. In a lost run, the job of each shard that failed is charged.
+
 ### 6.3 Formula
 
 This is a deliberate change from section 6.5 of the project plan, which uses failure rate × runs per week × median job duration. This design adds up the runs that were really lost, shares each one between the tests that caused it, and adds the time spent on retries:

@@ -76,44 +76,66 @@ function costs(
   // The newest record stands for "now", so the score never reads the clock.
   const span = (started.at(-1) ?? 0) - (started[0] ?? 0);
 
-  records.forEach((record: RunRecord, at) => {
-    if (record.tests.kind === 'none' || outage.has(at)) return;
-    const list = history.lists.get(record.tests.testList) as string[];
-    const failed: string[] = [];
-    let unexplained = record.runProblems > 0;
-    for (const row of record.tests.rows) {
-      if (row.kind === 'ambiguous' && row.outcomes.some(isFailure)) unexplained = true;
-      if (row.kind !== 'attempts' || !isFailure({ outcome: row.reported })) continue;
-      const id = current(list[row.test] as string);
-      failed.push(id);
-      if (!totals.has(id)) unexplained = true;
-    }
-    const lost = failed.length > 0 && !unexplained;
-    if (lost) {
-      const job = record.jobDurationMs ?? usual;
-      const duration = job ?? record.testTimeMs;
-      for (const id of failed) {
-        const total = totals.get(id) as Total;
-        total.lostRuns++;
-        if (duration === null) total.unknown = true;
-        else total.ms += duration / failed.length;
-        if (job === null && duration !== null) total.notes.add('test time, not job time');
+  // The shards of one run attempt are red together (design 2.1): one real failure or run problem
+  // in any of them, and none of them was lost to flakiness.
+  const attempts = new Map<string, number[]>();
+  records.forEach(({ key }, at) => {
+    if (outage.has(at)) return;
+    const attempt = `${key.runId} ${key.runAttempt}`;
+    attempts.set(attempt, [...(attempts.get(attempt) ?? []), at]);
+  });
+  const listOf = (record: RunRecord) =>
+    record.tests.kind === 'none' ? [] : (history.lists.get(record.tests.testList) as string[]);
+  const rowsOf = (record: RunRecord) => (record.tests.kind === 'none' ? [] : record.tests.rows);
+
+  for (const positions of attempts.values()) {
+    let unexplained = false;
+    const shards = positions.map((at) => {
+      const record = records[at] as RunRecord;
+      const list = listOf(record);
+      if (record.runProblems > 0) unexplained = true;
+      const failed: string[] = [];
+      for (const row of rowsOf(record)) {
+        if (row.kind === 'ambiguous' && row.outcomes.some(isFailure)) unexplained = true;
+        if (row.kind !== 'attempts' || !isFailure({ outcome: row.reported })) continue;
+        const id = current(list[row.test] as string);
+        failed.push(id);
+        if (!totals.has(id)) unexplained = true;
       }
-    }
-    for (const row of record.tests.rows) {
-      // A retry inside a lost run is already part of the job time.
-      if (lost || row.kind !== 'attempts') continue;
-      if (!row.attempts.some(isFailure) || !row.attempts.some((a) => a.outcome === 'passed')) {
+      return { record, list, failed };
+    });
+    const lost = !unexplained && shards.some(({ failed }) => failed.length > 0);
+    const charged = new Set<string>();
+    for (const { record, list, failed } of shards) {
+      if (lost) {
+        // The job of this shard had to run again, if it failed.
+        const job = record.jobDurationMs ?? usual;
+        const duration = job ?? record.testTimeMs;
+        for (const id of failed) {
+          const total = totals.get(id) as Total;
+          if (!charged.has(id)) total.lostRuns++;
+          charged.add(id);
+          if (duration === null) total.unknown = true;
+          else total.ms += duration / failed.length;
+          if (job === null && duration !== null) total.notes.add('test time, not job time');
+        }
+        // A retry inside a lost run is already part of the job time.
         continue;
       }
-      const total = totals.get(current(list[row.test] as string));
-      if (!total) continue;
-      const { ms, estimated } = retryTime(row);
-      total.absorbed++;
-      total.ms += ms;
-      if (estimated) total.notes.add('retry time estimated');
+      for (const row of rowsOf(record)) {
+        if (row.kind !== 'attempts') continue;
+        if (!row.attempts.some(isFailure) || !row.attempts.some((a) => a.outcome === 'passed')) {
+          continue;
+        }
+        const total = totals.get(current(list[row.test] as string));
+        if (!total) continue;
+        const { ms, estimated } = retryTime(row);
+        total.absorbed++;
+        total.ms += ms;
+        if (estimated) total.notes.add('retry time estimated');
+      }
     }
-  });
+  }
   return { weeks: Math.max(1, span / WEEK), totals };
 }
 
@@ -159,6 +181,3 @@ export function compareImpact(
     compare(a, b)
   );
 }
-
-export const rankImpact = (scores: ReadonlyMap<string, Impact>): [string, Impact][] =>
-  [...scores].sort(compareImpact);

@@ -4,7 +4,7 @@ import type { History } from '../history/format.js';
 import type { Row, RunRecord, StoredAttempt } from '../history/record.js';
 import { listName } from '../history/record.js';
 import { madeRecord } from '../history/testing.js';
-import { impact, rankImpact, type Scored } from './impact.js';
+import { compareImpact, impact, type Scored } from './impact.js';
 import type { Status } from './status.js';
 
 const DAY = 86_400_000;
@@ -118,7 +118,7 @@ describe('the table of design 6.3', () => {
   });
 
   test('highest impact first, then most lost runs, then id', () => {
-    expect(rankImpact(result).map(([id]) => JSON.parse(id)[2])).toEqual([
+    expect([...result].sort(compareImpact).map(([id]) => JSON.parse(id)[2])).toEqual([
       'A',
       'B',
       'C',
@@ -192,7 +192,7 @@ describe('the inputs of design 6.4', () => {
       scored([{ rows: [red('A')], changes: none }], flaky('A')),
       scored([{ rows: [absorbed('B')] }], flaky('B')),
     ]);
-    expect(rankImpact(both).map(([id]) => id)).toEqual([ID('B'), ID('A')]);
+    expect([...both].sort(compareImpact).map(([id]) => id)).toEqual([ID('B'), ID('A')]);
   });
 
   test('retry times that the report does not write are estimated', () => {
@@ -256,4 +256,24 @@ test('the scores always add up to the minutes lost', async () => {
       expect(total).toBeCloseTo(lost - inside, 6);
     }),
   );
+});
+
+describe('the shards of one run are one run (design 2.1 and 6.2)', () => {
+  const shards = (second: Row[]): Scored => {
+    const one = scored([{ rows: [red('A')] }, { rows: second }], { ...flaky('A'), R: 'broken' });
+    const [first, other] = one.history.records as [RunRecord, RunRecord];
+    const records = [first, { ...other, key: { ...first.key, shard: '2' } }];
+    return { ...one, history: { ...one.history, records } };
+  };
+
+  test('a real failure in one shard means that no shard lost the run', () => {
+    expect(impact([shards([red('R')])]).get(ID('A'))).toMatchObject({
+      lostRuns: 0,
+      minutesPerWeek: 0,
+    });
+  });
+
+  test('without one, the job of the failed shard is charged', () => {
+    expect(impact([shards([])]).get(ID('A'))).toMatchObject({ lostRuns: 1, minutesPerWeek: 3 });
+  });
 });

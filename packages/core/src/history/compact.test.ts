@@ -13,8 +13,8 @@ const id = (name: string) => keyOf({ suite: 's', classname: 'c', name });
 const LIST = ['a', 'b', 'c', 'd', 'e', 'f'].map(id);
 const A = id('a');
 
-/** A window of 3 runs, and 5 passes end evidence. */
-const SMALL = readSettings({ windowRuns: 3, failureRate: 0.5, historyMinRuns: 1 });
+/** A window of 3 runs, and 5 passes end evidence. `readSettings` would widen such a window. */
+const SMALL: Settings = { ...DEFAULT_SETTINGS, windowRuns: 3, failureRate: 0.5, historyMinRuns: 1 };
 
 interface Run {
   /** The attempts of the first test: `P`, `F`, `FP`. */
@@ -114,7 +114,7 @@ describe('settle first, then compact', () => {
   test('a pair on both sides of the cutoff is found before the records move', () => {
     const fail: Run = { r: 'F', runId: 'x', commit: 'x' };
     const pass: Run = { r: 'P', runId: 'x', commit: 'x', attempt: 2 };
-    const two = readSettings({ windowRuns: 2 });
+    const two = { ...DEFAULT_SETTINGS, windowRuns: 2 };
     const { history: h } = compact(history([fail, 'P', 'P', pass]), two);
     expect(h.records).toHaveLength(2);
     expect(counts(h)?.evidence).toMatchObject({ commit: 'x', passes: 0 });
@@ -150,6 +150,11 @@ describe('settle first, then compact', () => {
   });
 });
 
+test('the window grows to the runs that a stable claim needs (design 5.2)', () => {
+  expect(readSettings({ failureRate: 0.01 }).windowRuns).toBe(299);
+  expect(readSettings({ windowRuns: 500 }).windowRuns).toBe(500);
+});
+
 describe('tests that are gone', () => {
   const Z = id('z');
   const renamed = [...LIST.filter((test) => test !== A), Z].sort();
@@ -161,14 +166,27 @@ describe('tests that are gone', () => {
     expect(h.old.has(id('b'))).toBe(true);
   });
 
-  test('an old id stays while the test its alias points to is on a list', () => {
+  test('an old id keeps its own counts while its alias target is on a list', () => {
     const aliases = [{ from: JSON.parse(A), to: JSON.parse(Z) }];
     const first = compact(history(['FP', ...passes(3)])).history;
     expect(first.old.has(A)).toBe(true);
     const next = mergeHistories([first, ...later(3).map((run, i) => record(4 + i, run))]);
     const { history: h } = compactHistory(next, { settings: SMALL, aliases });
-    expect(h.old.get(A)).toMatchObject({ failed: 1, evidence: null });
-    expect(h.old.get(Z)?.evidence).toMatchObject({ commit: 'c0', passes: 3 });
+    // Design 1.7: what was counted under a name stays under it, so a wrong alias can be taken out.
+    expect(h.old.get(A)).toMatchObject({ failed: 1, passed: 3, evidence: { commit: 'c0' } });
+    expect(h.old.get(Z)).toBeUndefined();
+  });
+
+  test('records of both names are counted each under its own', () => {
+    const aliases = [{ from: JSON.parse(A), to: JSON.parse(Z) }];
+    const runs: Run[] = [{ r: 'FP' }, {}, ...later(6)];
+    const { history: h } = compactHistory(history(runs), { settings: SMALL, aliases });
+    expect(h.old.get(A)).toMatchObject({ passed: 1, failed: 1, evidence: { commit: 'c0' } });
+    expect(h.old.get(Z)).toMatchObject({ passed: 3, failed: 0, evidence: null });
+    expect(statuses(h, { settings: SMALL, aliases }).tests.find((t) => t.id === Z)).toMatchObject({
+      id: Z,
+      evidence: null,
+    });
   });
 });
 

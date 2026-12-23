@@ -1,6 +1,7 @@
 // Tests that tend to start failing in the same runs (design 7.4). A cluster claims no cause.
 import { isFailure, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
+import { isNearTotal } from './mass.js';
 import type { Settings } from './settings.js';
 import { type Statuses, sampleOf } from './status.js';
 
@@ -36,7 +37,8 @@ export function clusterStarts(
 ): Links {
   const ids = [...starts.keys()].sort(compare);
   const count = ids.length;
-  const startsOf = (i: number) => starts.get(ids[i] as string) as ReadonlySet<string>;
+  const sets = ids.map((id) => starts.get(id) as ReadonlySet<string>);
+  const startsOf = (i: number) => sets[i] as ReadonlySet<string>;
   const byRun = new Map<string, number[]>();
   for (let i = 0; i < count; i++) {
     for (const run of startsOf(i)) {
@@ -58,58 +60,80 @@ export function clusterStarts(
     const both = shared.get(Math.min(a, b) * count + Math.max(a, b)) ?? 0;
     return both / (startsOf(a).size + startsOf(b).size - both);
   };
-  const links: [number, number, number][] = [];
+  // A link is its pair, as one number. There can be millions, so they are kept by similarity and
+  // sorted as plain numbers.
+  const bySimilarity = new Map<number, number[]>();
   for (const [pair, together] of shared) {
-    const a = Math.floor(pair / count);
-    const b = pair % count;
-    const alike = similarity(a, b);
-    if (together >= clusterRuns && alike >= clusterSimilarity) links.push([a, b, alike]);
+    if (together < clusterRuns) continue;
+    const alike = similarity(Math.floor(pair / count), pair % count);
+    if (alike < clusterSimilarity) continue;
+    const found = bySimilarity.get(alike);
+    if (found) found.push(pair);
+    else bySimilarity.set(alike, [pair]);
   }
   // Strongest first, ties by test id order.
-  links.sort((x, y) => y[2] - x[2] || x[0] - y[0] || x[1] - y[1]);
+  const links = [...bySimilarity]
+    .sort(([a], [b]) => b - a)
+    .flatMap(([, pairs]) => Array.from(Float64Array.from(pairs).sort()));
+  const ends = (pair: number): [number, number] => [Math.floor(pair / count), pair % count];
 
   const group = ids.map((_, i) => i);
   const members = ids.map((_, i) => [i]);
-  /** How many pairs between two groups are linked. */
-  const between = ids.map(() => new Map<number, number>());
-  const add = (a: number, b: number, n: number) => {
+  /** For two groups: how many pairs between them are linked, and their strongest link. */
+  const between = ids.map(() => new Map<number, { linked: number; first: number }>());
+  const add = (a: number, b: number, linked: number, first: number) => {
     for (const [x, y] of [
       [a, b],
       [b, a],
     ] as const) {
-      const of = between[x] as Map<number, number>;
-      of.set(y, (of.get(y) ?? 0) + n);
+      const of = between[x] as Map<number, { linked: number; first: number }>;
+      const old = of.get(y);
+      if (old) {
+        old.linked += linked;
+        old.first = Math.min(old.first, first);
+      } else of.set(y, { linked, first });
     }
   };
-  for (const [a, b] of links) add(a, b, 1);
-  // After each merge it starts again from the strongest link.
-  for (let again = true; again; ) {
-    again = false;
-    for (const [a, b] of links) {
-      const p = group[a] as number;
-      const q = group[b] as number;
-      if (p === q) continue;
-      const mine = members[p] as number[];
-      const theirs = members[q] as number[];
-      // A test joins only if it is linked to more than half of them.
-      if (2 * ((between[p] as Map<number, number>).get(q) ?? 0) <= mine.length * theirs.length) {
-        continue;
-      }
-      for (const i of theirs) {
-        group[i] = p;
-        mine.push(i);
-      }
-      members[q] = [];
-      (between[p] as Map<number, number>).delete(q);
-      for (const [other, n] of between[q] as Map<number, number>) {
-        (between[other] as Map<number, number>).delete(q);
-        if (other !== p) add(p, other, n);
-      }
-      between[q] = new Map();
-      again = true;
-      break;
+  links.forEach((pair, i) => {
+    add(...ends(pair), 1, i);
+  });
+  const size = (g: number) => (members[g] as number[]).length;
+  // A test joins only if it is linked to more than half of them.
+  const joins = (p: number, q: number) => 2 * (between[p]?.get(q)?.linked ?? 0) > size(p) * size(q);
+  const merge = (p: number, q: number) => {
+    for (const i of members[q] as number[]) {
+      group[i] = p;
+      (members[p] as number[]).push(i);
     }
-  }
+    members[q] = [];
+    between[p]?.delete(q);
+    for (const [other, { linked, first }] of between[q] ?? []) {
+      between[other]?.delete(q);
+      if (other !== p) add(p, other, linked, first);
+    }
+    between[q] = new Map();
+  };
+  // The design starts again from the strongest link after each merge. Only the pairs of the merged
+  // group have changed, so the next link is one of theirs, or the next one in the list.
+  links.forEach((pair, i) => {
+    const [a, b] = ends(pair);
+    const p = group[a] as number;
+    const q = group[b] as number;
+    if (p === q || !joins(p, q)) return;
+    merge(p, q);
+    for (;;) {
+      let next = -1;
+      let earliest = i;
+      for (const [other, { first }] of between[p] ?? []) {
+        if (first < earliest && joins(p, other)) {
+          next = other;
+          earliest = first;
+        }
+      }
+      if (next < 0) break;
+      merge(p, next);
+    }
+  });
 
   const clusters = members
     .filter((m) => m.length > 1)
@@ -131,7 +155,8 @@ export function clusterStarts(
     .sort((a, b) => compare(a.id, b.id));
 
   const also = new Map<string, Partner[]>();
-  for (const [a, b] of links) {
+  for (const pair of links) {
+    const [a, b] = ends(pair);
     if (group[a] === group[b]) continue;
     for (const [one, other] of [
       [a, b],
@@ -151,16 +176,45 @@ export function clusterStarts(
   return { clusters, also };
 }
 
-/** The clusters of the flaky and suspect tests of one history. Statuses are not touched. */
+export interface Clusters {
+  clusters: Cluster[];
+  also: Map<string, Partner[]>;
+  /** The flaky and suspect tests, and how many of them were clustered. */
+  candidates: number;
+  clustered: number;
+}
+
+/** The first of these tests, in the given order, whose pairs stay within the limit. */
+function within(
+  starts: ReadonlyMap<string, ReadonlySet<string>>,
+  order: (a: string, b: string) => number,
+  limit: number,
+): Map<string, ReadonlySet<string>> {
+  const kept = new Map<string, ReadonlySet<string>>();
+  const inRun = new Map<string, number>();
+  let pairs = 0;
+  for (const id of [...starts.keys()].sort(order)) {
+    const runs = starts.get(id) as ReadonlySet<string>;
+    for (const run of runs) pairs += inRun.get(run) ?? 0;
+    if (pairs > limit) break;
+    for (const run of runs) inRun.set(run, (inRun.get(run) ?? 0) + 1);
+    kept.set(id, runs);
+  }
+  return kept;
+}
+
+/**
+ * The clusters of the flaky and suspect tests of one history. Statuses are not touched.
+ * `order` puts the tests that must not be left out first.
+ */
 export function clusters(
   result: Pick<Statuses, 'tests' | 'massFailures' | 'observed' | 'leftOut'>,
   settings: Settings,
-): { clusters: Cluster[]; also: Map<string, Partner[]> } {
+  order: (a: string, b: string) => number = compare,
+): Clusters {
   const { observed, leftOut } = result;
   const nearTotal = new Set(
-    result.massFailures
-      .filter((m) => m.states.size / m.ran >= settings.totalShare)
-      .map((m) => m.at),
+    result.massFailures.filter((m) => isNearTotal(m, settings)).map((m) => m.at),
   );
   const starts = new Map<string, Set<string>>();
   const prints = new Map<string, Set<string>>();
@@ -188,8 +242,11 @@ export function clusters(
     prints.set(id, failures);
   }
 
-  const linked = clusterStarts(starts, settings);
+  const kept = within(starts, order, settings.clusterPairs);
+  const linked = clusterStarts(kept, settings);
   return {
+    candidates: starts.size,
+    clustered: kept.size,
     also: linked.also,
     clusters: linked.clusters.map((cluster) => {
       const parts = cluster.tests.map((id) => JSON.parse(id) as [string, string, string]);

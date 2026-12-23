@@ -196,3 +196,46 @@ describe('the order of design 4.7 and its conditions', () => {
     expect(result.verdicts.map((v) => v.id)).toEqual([LIST[1], LIST[3]]);
   });
 });
+
+test('a run that finishes after the history has passed it by is still judged', () => {
+  const later = past([{}, {}, {}]);
+  const history = {
+    ...later,
+    kind: 'full',
+    cutoff: {
+      ...later.records[0]!,
+      startedAt: '2027-01-01T00:00:00Z',
+      runId: '9',
+      runAttempt: 1,
+      shard: null,
+    },
+  } as History;
+  const result = verdicts(history, current({ t: { 0: 'a' } }), OPTIONS);
+  expect(result.verdicts.map((v) => v.id)).toEqual([ID]);
+});
+
+test('an ambiguous id is listed only when it failed, with the results that share it', () => {
+  const rows = (outcomes: string): Row[] => [
+    { test: 0, kind: 'ambiguous', outcomes: [...outcomes].map(stored) },
+  ];
+  const key = (current({})[0] as NewRecord).record.key;
+  const failing = madeRecord(500, { key }, rows('Pa'), LIST);
+  expect(verdicts(past([{}]), [failing], OPTIONS).unjudged).toEqual([
+    { id: ID, reason: 'ambiguous', results: 2 },
+  ]);
+  const clean = madeRecord(500, { key }, rows('PP'), LIST);
+  expect(verdicts(past([{}]), [clean], OPTIONS).unjudged).toEqual([]);
+});
+
+test('fingerprints that cannot be compared are not called different, and the reason is shown', () => {
+  const broken = [{}, ...Array.from({ length: 3 }, () => ({ t: { 0: 'a' } }))];
+  const facts = (run: Run) =>
+    verdicts(past(broken), current(run), OPTIONS).verdicts[0]?.facts.join('; ');
+  expect(facts({ t: { 0: '?' } })).toContain(
+    'already failing on master; unknown whether with the same failure: a failure has no text',
+  );
+  expect(facts({ t: { 0: 'a' }, changes: { fingerprintRules: 2 } })).toContain(
+    'unknown whether with the same failure: the fingerprints were made by different rules',
+  );
+  expect(facts({ t: { 0: 'b' } })).toContain('already failing on master with a different failure');
+});

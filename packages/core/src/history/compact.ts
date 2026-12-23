@@ -67,6 +67,29 @@ export function compactHistory(
     evidenceOf.set(id, [...(evidenceOf.get(id) ?? []), evidence]);
   }
 
+  // Old counts stay under the id that was stored (design 1.7). One record of a renamed test says
+  // which of its ids it has.
+  const members = new Map<string, string[]>(); // by the id a renamed test has today
+  if (aliases.length > 0) {
+    for (const stored of new Set([...history.lists.values(), [...history.old.keys()]].flat())) {
+      const id = observed.current(stored);
+      if (stored !== id) members.set(id, [...(members.get(id) ?? [id]), stored]);
+    }
+  }
+  const onList = new Map<string, ReadonlySet<string>>();
+  const listOf = (record: RunRecord) =>
+    record.tests.kind === 'none' ? [] : (history.lists.get(record.tests.testList) as string[]);
+  const storedAs = (at: number, id: string): string => {
+    const names = members.get(id);
+    const record = records[at] as RunRecord;
+    if (!names || record.tests.kind === 'none') return id;
+    const name = record.tests.testList;
+    const listed = onList.get(name) ?? new Set(listOf(record));
+    onList.set(name, listed);
+    return names.find((stored) => listed.has(stored)) ?? id;
+  };
+  const completedAt = new Map(records.map((r, at) => [r.startedAt, at]));
+
   /** The history with a raw window of the newest `window` runs. */
   function moved(window: number): History {
     const start = windowStart(records, window);
@@ -74,53 +97,66 @@ export function compactHistory(
     const staying = records.slice(start);
     const last = leaving.at(-1);
     const old = new Map(history.old);
-    const listOf = (record: RunRecord) =>
-      record.tests.kind === 'none' ? [] : (history.lists.get(record.tests.testList) as string[]);
 
-    const listed = new Map<string, string>(); // each leaving test and its first day there
+    const listed = new Map<string, string>(); // each stored id on a leaving list, and its first day
     for (const record of leaving) {
       for (const stored of listOf(record)) {
-        const id = observed.current(stored);
-        if (!listed.has(id)) listed.set(id, record.startedAt.slice(0, 10));
+        if (!listed.has(stored)) listed.set(stored, record.startedAt.slice(0, 10));
       }
     }
-    const recounted = new Set<string>();
-    for (const [id, day] of listed) {
-      const before = old.get(id);
-      const zero: OldCounts = { passed: 0, failed: 0, firstSeen: day, evidence: null };
+    for (const id of new Set([...listed.keys()].map(observed.current))) {
+      const names = members.get(id) ?? [id];
+      const zero = (stored: string, day: string): OldCounts =>
+        old.get(stored) ?? { passed: 0, failed: 0, firstSeen: day, evidence: null };
       // Ambiguous ids and colliding records add to nothing, and take nothing away.
       if (observed.ambiguous.has(id) || observed.collisions.length > 0) {
-        old.set(id, before ?? zero);
+        for (const stored of names) {
+          const day = listed.get(stored);
+          if (day !== undefined) old.set(stored, zero(stored, day));
+        }
         continue;
       }
-      recounted.add(id);
       const seen = observed.tests.get(id) ?? [];
       const known = evidenceOf.get(id) ?? [];
       const leftOut = (at: number) => mass.leftOut(at, id);
       const of = (part: typeof seen) => statusOf(id, part, observed, settings, known, leftOut);
-      const counted = of(seen.filter((s) => s.at < start));
+      const part = seen.filter((s) => s.at < start);
+      const counted = of(part);
       // A pair with one result on each side would be lost, so it is stored as it is now.
       const failedOnce = known.length > 0 || seen.some((s) => s.attempts.some(isFailure));
       const whole = failedOnce ? of(seen).evidence : null;
       const later = whole && last && Date.parse(whole.date) >= Date.parse(last.startedAt);
-      old.set(id, {
-        passed: (before?.passed ?? 0) + counted.passes,
-        failed: (before?.failed ?? 0) + counted.failures,
-        firstSeen: before?.firstSeen ?? day,
-        evidence: toOld(later ? { ...whole, passesSince: 0 } : counted.evidence),
-      });
+      const evidence = toOld(later ? { ...whole, passesSince: 0 } : counted.evidence);
+      // The evidence goes under the name of the record that completed it, or stays where it was.
+      let holder: string | undefined;
+      if (evidence) {
+        const at = completedAt.get(evidence.date);
+        holder =
+          at === undefined
+            ? names.find((stored) => history.old.get(stored)?.evidence?.date === evidence.date)
+            : storedAs(at, id);
+      }
+      for (const stored of names) {
+        const day = listed.get(stored) ?? (stored === holder ? evidence?.date.slice(0, 10) : null);
+        const before = old.get(stored);
+        if (!before && (day === undefined || day === null)) continue;
+        const own =
+          names.length === 1 ? counted : of(part.filter((s) => storedAs(s.at, id) === stored));
+        const counts = zero(stored, day ?? '');
+        old.set(stored, {
+          passed: counts.passed + own.passes,
+          failed: counts.failed + own.failures,
+          firstSeen: counts.firstSeen,
+          evidence: stored === (holder ?? id) ? evidence : null,
+        });
+      }
     }
 
     const current = new Set(staying.flatMap(listOf).map(observed.current));
-    for (const [stored, counts] of old) {
-      const id = observed.current(stored);
-      // A test on no list in the raw window goes, and so do its old counts. A window in which
-      // no run listed any test says nothing about which ones are gone.
-      if (current.size > 0 && !current.has(id)) old.delete(stored);
-      // The evidence of an old id now lives under the id the test has today.
-      else if (stored !== id && recounted.has(id)) {
-        old.set(stored, { ...counts, evidence: null });
-      }
+    // A test on no list in the raw window goes, and so do its old counts. A window in which no
+    // run listed any test says nothing about which ones are gone.
+    for (const stored of current.size > 0 ? old.keys() : []) {
+      if (!current.has(observed.current(stored))) old.delete(stored);
     }
     const kept = runsOf(staying);
     const gone = [...runsOf(leaving)].filter((run) => !kept.has(run));

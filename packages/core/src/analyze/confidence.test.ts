@@ -150,7 +150,12 @@ describe('properties of the range', () => {
 
 describe('settings', () => {
   test('start from the defaults', () => {
-    expect(readSettings({ confidence: 0.99 })).toEqual({ ...DEFAULT_SETTINGS, confidence: 0.99 });
+    // At this confidence a stable claim needs 228 passes, so the window grows to that.
+    expect(readSettings({ confidence: 0.99 })).toEqual({
+      ...DEFAULT_SETTINGS,
+      confidence: 0.99,
+      windowRuns: 228,
+    });
   });
 
   test.each([

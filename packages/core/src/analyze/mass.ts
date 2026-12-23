@@ -32,8 +32,11 @@ const passed = (s: Seen) => s.attempts.some((a) => a.outcome === 'passed');
 const firstFailed = (s: Seen) => s.attempts[0] !== undefined && isFailure(s.attempts[0]);
 
 /** What a pass can clear: the same operating system, architecture and local changes. */
-const environment = ({ platform, localChanges }: RunRecord): string =>
+const platformKey = ({ platform, localChanges }: RunRecord): string =>
   JSON.stringify([platform.os, platform.arch, localChanges?.diffHash ?? null]);
+
+export const isNearTotal = (mass: MassFailure, settings: Settings): boolean =>
+  mass.states.size / mass.ran >= settings.totalShare;
 
 /** Settles each mass failure of one test by all its results. */
 function settle(
@@ -48,7 +51,7 @@ function settle(
   };
   const keyOf = (at: number) => {
     const sha = record(at).commit?.sha;
-    return sha === undefined ? null : `${environment(record(at))} ${sha}`;
+    return sha === undefined ? null : `${platformKey(record(at))} ${sha}`;
   };
   // By environment and commit: the last pass, and how many records have a failure.
   const lastPass = new Map<string, number>();
@@ -72,7 +75,7 @@ function settle(
     let confirmed = key !== null && (failing.get(key) ?? 0) > 1;
     for (let j = i + 1; !confirmed && j < seen.length; j++) {
       const next = seen[j] as Seen;
-      if (environment(record(next.at)) !== environment(record(one.at))) continue;
+      if (platformKey(record(next.at)) !== platformKey(record(one.at))) continue;
       if (order(next.at) < order(one.at)) continue; // a re-run of an older commit
       if (passed(next)) break;
       confirmed = next.attempts.some(isFailure);
@@ -144,13 +147,15 @@ export function massFailures(observed: Observed, settings: Settings): MassFailur
     }
     return same;
   };
+  // ponytail: every pair of mass failures is compared. Index them by test if a history ever holds
+  // hundreds of them.
   list.forEach((mass, a) => {
     const runs = new Set(list.flatMap((_, b) => (a === b || similar(a, b) ? [runOf(b)] : [])));
     mass.togetherRuns = runs.size;
   });
 
   // Near-total failures, such as a lost runner, never form a recurring group.
-  const nearTotal = list.map((m) => m.states.size / m.ran >= settings.totalShare);
+  const nearTotal = list.map((mass) => isNearTotal(mass, settings));
   /** Whether these mass failures hold enough that are all the same group, each of another run. */
   const recurs = (from: readonly number[], chosen: number[] = []): boolean =>
     chosen.length >= settings.recurringRuns ||
@@ -160,12 +165,18 @@ export function massFailures(observed: Observed, settings: Settings): MassFailur
         chosen.every((c) => runOf(c) !== runOf(m) && similar(c, m)) &&
         recurs(from.slice(i + 1), [...chosen, m]),
     );
+  // Many tests of one outage share their mass failures, so the answer is kept for each set.
+  const inGroup = new Map<string, number[]>();
   for (const [id, masses] of massesOf) {
     if (masses.every((m) => (list[m] as MassFailure).states.get(id) !== 'transient')) continue;
-    if (!recurs(masses)) continue;
-    for (const m of masses) {
+    const key = masses.join();
+    // Another outage of the same test is not part of a group that keeps failing.
+    const recurring =
+      inGroup.get(key) ?? masses.filter((m) => !nearTotal[m] && recurs(masses, [m]));
+    inGroup.set(key, recurring);
+    for (const m of recurring) {
       const mass = list[m] as MassFailure;
-      if (!nearTotal[m] && mass.states.get(id) === 'transient') mass.states.set(id, 'recurring');
+      if (mass.states.get(id) === 'transient') mass.states.set(id, 'recurring');
     }
   }
 

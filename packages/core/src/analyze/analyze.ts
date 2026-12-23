@@ -69,7 +69,7 @@ function listed({ tests, observed, leftOut }: Statuses) {
   return { rows, counts };
 }
 
-/** The tests of this run that ended in a failure, with the fingerprint of the first one. */
+/** The tests of this run that ended in a failure. The latest record says what it looks like. */
 function currentFailures(current: readonly NewRecord[], id: (stored: string) => string) {
   const found = new Map<string, string | null>();
   for (const { record, list } of current) {
@@ -77,7 +77,7 @@ function currentFailures(current: readonly NewRecord[], id: (stored: string) => 
     for (const row of record.tests.rows) {
       if (row.kind !== 'attempts' || !isFailure({ outcome: row.reported })) continue;
       const test = id(list[row.test] as string);
-      if (!found.has(test)) found.set(test, row.attempts.find(isFailure)?.fingerprint ?? null);
+      found.set(test, row.attempts.find(isFailure)?.fingerprint ?? null);
     }
   }
   return [...found]
@@ -85,11 +85,16 @@ function currentFailures(current: readonly NewRecord[], id: (stored: string) => 
     .map(([test, fingerprint]) => ({ test, fingerprint }));
 }
 
-const byRunKey = (a: RunRecord['key'], b: RunRecord['key']): number =>
-  compare(a.runId, b.runId) || a.runAttempt - b.runAttempt || compare(a.shard ?? '', b.shard ?? '');
+/** The order of the run, whatever order the records were given in. */
+const inRunOrder = ({ record: a }: NewRecord, { record: b }: NewRecord): number =>
+  compare(a.key.runId, b.key.runId) ||
+  a.key.runAttempt - b.key.runAttempt ||
+  compare(a.key.shard ?? '', b.key.shard ?? '') ||
+  compare(a.recordId, b.recordId);
 
 export function analyze(history: History, options: AnalyzeOptions = {}): Report {
-  const { current = [], aliases = [], branch, pullRequest } = options;
+  const { aliases = [], branch, pullRequest } = options;
+  const current = [...(options.current ?? [])].sort(inRunOrder);
   const settings = readSettings(options.settings);
   const own = statuses(history, { settings, aliases });
   const judged =
@@ -113,10 +118,11 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     })),
     aliases,
   );
-  const grouped = clusters(own, settings);
+  const rank = (id: string): [string, Impact | undefined] => [id, scores.get(id)];
+  const byImpact = (a: string, b: string) => compareImpact(rank(a), rank(b));
+  const grouped = clusters(own, settings, byImpact);
   const { rows, counts } = listed(own);
   const older = olderCounts(history, own.observed.current);
-  const rank = (id: string): [string, Impact | undefined] => [id, scores.get(id)];
   const tests: ReportTest[] = rows
     .map((test) => ({
       ...test,
@@ -124,7 +130,7 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
       impact: scores.get(test.id) ?? null,
       alsoFailsWith: grouped.also.get(test.id) ?? [],
     }))
-    .sort((a, b) => compareImpact(rank(a.id), rank(b.id)));
+    .sort((a, b) => byImpact(a.id, b.id));
 
   // Mass failures of the current run are settled together with the history.
   const { records } = judged?.observed ?? own.observed;
@@ -144,9 +150,11 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     };
   });
 
-  const ambiguous = new Set(own.ambiguous);
-  for (const { id, reason } of judged?.unjudged ?? []) {
-    if (reason === 'ambiguous') ambiguous.add(id);
+  const ambiguous = new Set([...own.ambiguous, ...(judged?.observed.ambiguous ?? [])]);
+  const warnings = new Set([...own.collisions, ...(judged?.observed.collisions ?? [])]);
+  const { clustered, candidates } = grouped;
+  if (clustered < candidates) {
+    warnings.add(`clustered ${clustered} of ${candidates} flaky tests`);
   }
   const window = own.observed.records;
 
@@ -181,7 +189,6 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     ambiguous: [...ambiguous].sort(compare),
     runProblems: current
       .filter(({ record }) => record.runProblems > 0 || record.tests.kind === 'none')
-      .sort((a, b) => byRunKey(a.record.key, b.record.key))
       .map(({ record }) => ({
         runId: record.key.runId,
         runAttempt: record.key.runAttempt,
@@ -189,6 +196,6 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
         count: record.runProblems,
         noResults: record.tests.kind === 'none' ? record.tests.reason : null,
       })),
-    warnings: [...new Set([...own.collisions, ...(judged?.observed.collisions ?? [])])],
+    warnings: [...warnings],
   };
 }

@@ -6,7 +6,7 @@ import type { Row, RunRecord, StoredAttempt } from '../history/record.js';
 import { madeRecord } from '../history/testing.js';
 import { keyOf } from '../ingest/normalize.js';
 import { clusterStarts, clusters } from './clusters.js';
-import { DEFAULT_SETTINGS, readSettings } from './settings.js';
+import { DEFAULT_SETTINGS, readSettings, type Settings } from './settings.js';
 import { statuses } from './status.js';
 
 const starts = (runs: Record<string, number[]>) =>
@@ -147,4 +147,62 @@ describe('where a failure streak starts, from a history', () => {
     ]);
     expect(found(runs)[0]).toMatchObject({ tests: [LIST[0], LIST[1]], runs: 3 });
   });
+});
+
+/** Design 7.4 as it reads: after each merge, start again from the strongest link. */
+function byRestarting(
+  starts: Map<string, Set<string>>,
+  { clusterRuns, clusterSimilarity }: Settings,
+): string[][] {
+  const ids = [...starts.keys()].sort();
+  const both = (a: string, b: string) =>
+    [...(starts.get(a) as Set<string>)].filter((r) => starts.get(b)?.has(r)).length;
+  const alike = (a: string, b: string) =>
+    both(a, b) / ((starts.get(a)?.size ?? 0) + (starts.get(b)?.size ?? 0) - both(a, b));
+  const links = ids
+    .flatMap((a, i) => ids.slice(i + 1).map((b) => [a, b] as const))
+    .filter(([a, b]) => both(a, b) >= clusterRuns && alike(a, b) >= clusterSimilarity)
+    .sort(
+      ([a, b], [c, d]) => alike(c, d) - alike(a, b) || a.localeCompare(c) || b.localeCompare(d),
+    );
+  const linked = new Set(links.map(([a, b]) => `${a} ${b}`));
+  let groups = ids.map((id) => [id]);
+  for (let again = true; again; ) {
+    again = false;
+    for (const [a, b] of links) {
+      const p = groups.find((g) => g.includes(a)) as string[];
+      const q = groups.find((g) => g.includes(b)) as string[];
+      if (p === q) continue;
+      const pairs = p.flatMap((x) => q.map((y) => (x < y ? `${x} ${y}` : `${y} ${x}`)));
+      if (2 * pairs.filter((pair) => linked.has(pair)).length <= pairs.length) continue;
+      groups = [...groups.filter((g) => g !== p && g !== q), [...p, ...q]];
+      again = true;
+      break;
+    }
+  }
+  return groups
+    .filter((g) => g.length > 1)
+    .map((g) => [...g].sort())
+    .sort(([a], [b]) => (a as string).localeCompare(b as string));
+}
+
+test('the merging gives the clusters that starting again each time gives', async () => {
+  // Loose thresholds give many links, and so many orders in which groups can grow.
+  const settings = readSettings({ clusterRuns: 1, clusterSimilarity: 0.3 });
+  const names = Array.from({ length: 14 }, (_, i) => `t${String(i).padStart(2, '0')}`);
+  const run = fc.subarray([1, 2, 3, 4, 5, 6], { minLength: 1 });
+  await fc.assert(
+    fc.property(fc.array(run, { minLength: 8, maxLength: names.length }), (runs) => {
+      const all = starts(Object.fromEntries(runs.map((list, i) => [names[i] as string, list])));
+      expect(clusterStarts(all, settings).clusters.map((c) => c.tests)).toEqual(
+        byRestarting(all, settings),
+      );
+    }),
+    { numRuns: 3000, seed: 1 },
+  );
+});
+
+// Each pair of tests costs at least 1 of the limit, so the pairs always fit in one Map (2^24).
+test('the default limit cannot overflow the pair counts', () => {
+  expect(DEFAULT_SETTINGS.clusterPairs).toBeLessThan(2 ** 24);
 });

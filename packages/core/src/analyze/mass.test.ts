@@ -309,3 +309,17 @@ describe('recurring groups', () => {
     expect(of(result, 0).states).toEqual(['recurring', 'recurring', 'recurring', 'unsettled']);
   });
 });
+
+test('an outage of another group stays transient, though the test is also in a recurring one', () => {
+  const group = all(range(0, 8), 'FP');
+  const other = all([0, ...range(20, 30)], 'FP');
+  const result = analyzed([
+    { failing: group },
+    { failing: group },
+    { failing: group },
+    {
+      failing: other,
+    },
+  ]);
+  expect(of(result, 0).states).toEqual(['recurring', 'recurring', 'recurring', 'transient']);
+});

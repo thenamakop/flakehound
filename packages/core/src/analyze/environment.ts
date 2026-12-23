@@ -14,9 +14,9 @@ export interface EnvironmentMessage {
 }
 
 /** What one record says: the test failed every time, passed every time, or neither. */
-type Run = 'failed' | 'passed' | 'mixed';
+type Result = 'failed' | 'passed' | 'mixed';
 
-const runOf = (attempts: readonly StoredAttempt[]): Run => {
+const resultOf = (attempts: readonly StoredAttempt[]): Result => {
   if (attempts.every(isFailure)) return 'failed';
   return attempts.every((a) => a.outcome === 'passed') ? 'passed' : 'mixed';
 };
@@ -36,7 +36,7 @@ export function environmentDependent(
   if (!own) return found;
   const started = new Map<string, number>(); // by commit: the first record of it anywhere
   // By test id, then environment, then commit.
-  const tests = new Map<string, Map<string, Map<string, Run[]>>>();
+  const tests = new Map<string, Map<string, Map<string, Result[]>>>();
 
   for (const history of histories.filter((h) => jobOf(h) === jobOf(own))) {
     const observed = observe(history, options.aliases);
@@ -51,13 +51,13 @@ export function environmentDependent(
         if (sha === undefined || record.source === 'local' || mass.leftOut(one.at, id)) continue;
         const at = Date.parse(record.startedAt);
         started.set(sha, Math.min(at, started.get(sha) ?? at));
-        const environments = tests.get(id) ?? new Map<string, Map<string, Run[]>>();
+        const environments = tests.get(id) ?? new Map<string, Map<string, Result[]>>();
         tests.set(id, environments);
-        const commits = environments.get(environment) ?? new Map<string, Run[]>();
+        const commits = environments.get(environment) ?? new Map<string, Result[]>();
         environments.set(environment, commits);
-        const runs = commits.get(sha);
-        if (runs) runs.push(runOf(one.attempts));
-        else commits.set(sha, [runOf(one.attempts)]);
+        const results = commits.get(sha);
+        if (results) results.push(resultOf(one.attempts));
+        else commits.set(sha, [resultOf(one.attempts)]);
       }
     }
   }
@@ -71,7 +71,7 @@ export function environmentDependent(
         .sort((a, b) => (started.get(a) as number) - (started.get(b) as number) || compare(a, b))
         .slice(-count);
       if (shared.length < count) continue;
-      const mine = shared.flatMap((sha) => commits.get(sha) as Run[]);
+      const mine = shared.flatMap((sha) => commits.get(sha) as Result[]);
       const elsewhere = others.flatMap(([, theirs]) =>
         shared.flatMap((sha) => theirs.get(sha) ?? []),
       );

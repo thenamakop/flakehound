@@ -181,7 +181,7 @@ test('run problems and ambiguous tests get no verdict (design 4.7)', () => {
   ];
   const result = report(busy(), { current });
   expect(result.failures).toEqual([]);
-  expect(result.unjudged).toEqual([{ id: T(8), reason: 'ambiguous' }]);
+  expect(result.unjudged).toEqual([{ id: T(8), reason: 'ambiguous', results: 2 }]);
   expect(result.ambiguous).toEqual([T(8)]);
   expect(result.runProblems).toEqual([
     expect.objectContaining({ runId: '1020', count: 2, noResults: null }),
@@ -254,4 +254,30 @@ test('the schema rejects what the report may not hold', () => {
   expect(valid({ ...good, message: 'x' })).toBe(false);
   expect(valid({ ...good, schemaVersion: 2 })).toBe(false);
   expect(valid({ ...good, tests: [{ ...good.tests[0], message: 'x' }] })).toBe(false);
+});
+
+test('the order of the current records changes nothing', () => {
+  const failing = (attempt: number, print: string): NewRecord => {
+    const one = made(20, { rows: { 6: 'F', 7: 'F' }, attempt });
+    const { tests } = one.record;
+    if (tests.kind === 'none') throw new Error('no rows');
+    const rows = tests.rows.map((r) =>
+      r.kind === 'attempts'
+        ? { ...r, attempts: [{ ...stored('F'), fingerprint: r.test === 6 ? 'g' : print }] }
+        : r,
+    );
+    const recordId = `${one.record.recordId}-${attempt}`;
+    return { ...one, record: { ...one.record, recordId, tests: { ...tests, rows } } };
+  };
+  const current = [failing(1, 'h'), failing(2, 'g')];
+  const one = analyze(busy(), { current });
+  expect(analyze(busy(), { current: [...current].reverse() })).toEqual(one);
+  // The latest attempt says what the failure looks like now.
+  expect(one.failureGroups).toEqual([{ fingerprint: 'g', tests: [T(6), T(7)] }]);
+});
+
+test('clustering only the most costly tests is said in the report', () => {
+  const result = report(busy(), { settings: { clusterPairs: 1 } });
+  expect(result.clusters).toEqual([]);
+  expect(result.warnings).toEqual(['clustered 1 of 3 flaky tests']);
 });

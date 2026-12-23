@@ -29,6 +29,8 @@ export interface Verdict {
 export interface Unjudged {
   id: string;
   reason: 'ambiguous' | 'colliding';
+  /** The results of this run that share the id (design 1.5). */
+  results: number;
 }
 
 export interface VerdictOptions {
@@ -75,7 +77,11 @@ export function verdicts(
   const { settings, aliases = [], branch = 'the default branch', pullRequest = false } = options;
   const runIds = new Set(current.map(({ record }) => record.key.runId));
   const own = (record: RunRecord) => runIds.has(record.key.runId);
-  const all = mergeHistories([history, ...current.map((r) => recordOnly(r, history.generation))]);
+  // A run that the history has already passed by (design 8.5) is still judged, so no cutoff.
+  const all = mergeHistories([
+    { ...history, cutoff: null },
+    ...current.map((r) => recordOnly(r, history.generation)),
+  ]);
   const observed = observe(all, aliases);
   const mass = massFailures(observed, settings);
   // The run being judged is not part of what it is judged against.
@@ -87,16 +93,32 @@ export function verdicts(
   const together = new Map<number, MassFailure>(mass.list.map((m) => [m.at, m]));
 
   const result: Judged = { verdicts: [], unjudged: [], massFailures: mass.list, observed };
+  // An ambiguous row is in nobody's results, so its failures are counted from the records.
+  const rows = new Map<string, { results: number; failed: boolean }>();
+  for (const { record, list } of current) {
+    if (record.tests.kind === 'none') continue;
+    for (const row of record.tests.rows) {
+      if (row.kind !== 'ambiguous') continue;
+      const id = observed.current(list[row.test] as string);
+      const before = rows.get(id) ?? { results: 0, failed: false };
+      rows.set(id, {
+        results: before.results + row.outcomes.length,
+        failed: before.failed || row.outcomes.some(isFailure),
+      });
+    }
+  }
+
   for (const [id, seen] of [...observed.tests].sort(([a], [b]) => compare(a, b))) {
     const mine = seen.filter((s) => own(observed.records[s.at] as RunRecord));
     const failed = mine.filter((s) => s.attempts.some(isFailure));
+    if (failed.length === 0 && !rows.get(id)?.failed) continue;
+    const results = mine.length + (rows.get(id)?.results ?? 0);
     if (observed.ambiguous.has(id)) {
-      result.unjudged.push({ id, reason: 'ambiguous' });
+      result.unjudged.push({ id, reason: 'ambiguous', results });
       continue;
     }
-    if (failed.length === 0) continue;
     if (observed.collisions.length > 0) {
-      result.unjudged.push({ id, reason: 'colliding' });
+      result.unjudged.push({ id, reason: 'colliding', results });
       continue;
     }
 
@@ -112,6 +134,14 @@ export function verdicts(
       failures.length > 0 && failures.every((f) => candidates.some((c) => sameFailure(f, c)));
     const lastMatches = allMatch(known?.lastFailure ? [known.lastFailure] : []);
     const flakyMatches = allMatch(known?.evidence?.fingerprints ?? []);
+    /** Why these can't be told apart from the current failures, or null if they can (7.2). */
+    const unknown = (candidates: readonly StoredFingerprint[]): string | null => {
+      const textless = (f: StoredFingerprint) => f.fingerprint === null;
+      if (failures.some(textless) || candidates.every(textless)) return 'a failure has no text';
+      return failures.every((f) => candidates.some((c) => c.rules === f.rules))
+        ? null
+        : 'the fingerprints were made by different rules';
+    };
     const flakyHere = () =>
       statusOf(id, mine, observed, settings, [], (at) => mass.leftOut(at, id)).evidence !== null;
 
@@ -130,9 +160,19 @@ export function verdicts(
     }
     if (known && verdict === 'new') {
       if (known.status === 'broken' && !lastMatches) {
-        facts.push(`already failing on ${branch} with a different failure`);
+        const why = unknown(known.lastFailure ? [known.lastFailure] : []);
+        facts.push(
+          why === null
+            ? `already failing on ${branch} with a different failure`
+            : `already failing on ${branch}; unknown whether with the same failure: ${why}`,
+        );
       } else if (known.evidence && !flakyMatches) {
-        facts.push('flaky before, but with a different failure');
+        const why = unknown(known.evidence.fingerprints);
+        facts.push(
+          why === null
+            ? 'flaky before, but with a different failure'
+            : `flaky before; unknown whether with the same failure: ${why}`,
+        );
       } else if (known.status === 'suspect') {
         facts.push(`suspect on ${branch}: ${known.streaks} separate failure streaks`);
       }

@@ -83,7 +83,8 @@
         "clusterSimilarity",
         "windowRuns",
         "historyMaxBytes",
-        "historyMinRuns"
+        "historyMinRuns",
+        "clusterPairs"
       ],
       "properties": {
         "failureRate": {
@@ -143,6 +144,10 @@
           "minimum": 0
         },
         "historyMinRuns": {
+          "type": "number",
+          "minimum": 0
+        },
+        "clusterPairs": {
           "type": "number",
           "minimum": 0
         }
@@ -226,13 +231,17 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "reason"],
+        "required": ["id", "reason", "results"],
         "properties": {
           "id": {
             "$ref": "#/$defs/testId"
           },
           "reason": {
             "enum": ["ambiguous", "colliding"]
+          },
+          "results": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }
