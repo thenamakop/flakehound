@@ -521,4 +521,43 @@ describe('the requests of a job', () => {
     },
     60_000,
   );
+
+  const rows = [
+    { environments: 1, shards: 1, again: 21, added: 47 },
+    { environments: 1, shards: 4, again: 24, added: 50 },
+    { environments: 6, shards: 1, again: 26, added: 52 },
+    { environments: 6, shards: 4, again: 44, added: 70 },
+  ];
+  /** `runs` runs of the matrix on the default branch, each with its report job. */
+  const earlier = async (environments: number, shards: number, runs: number) => {
+    for (let id = 1; id <= runs; id++) {
+      for (const node of jobs(environments, shards)) await collect(node, { id });
+      await report({ id });
+    }
+  };
+
+  test.each(rows)(
+    '$environments environments x $shards shards, the report job when one test job is re-run',
+    async ({ environments, shards, again }) => {
+      await earlier(environments, shards, 5);
+      for (const node of jobs(environments, shards)) await collect(node, inPull);
+      await report(inPull);
+      await collect('0', { ...inPull, attempt: 2 });
+      // As usual, and the list of earlier attempts, the new record and the history of attempt 1.
+      expect(count((await report({ ...inPull, attempt: 2 })).asked)).toBe(again);
+    },
+    60_000,
+  );
+
+  test.each(rows)(
+    '$environments environments x $shards shards, the report job in the first run of a new value',
+    async ({ environments, shards, added }) => {
+      await earlier(environments, shards, 25);
+      for (const node of jobs(environments, shards)) await collect(node, { id: 26 });
+      await collect('new', { id: 26 });
+      // 31 more than without the new value: 15 lists, 15 histories and its record.
+      expect(count((await report({ id: 26 })).asked)).toBe(added);
+    },
+    120_000,
+  );
 });
