@@ -12,7 +12,7 @@ import {
   recordOnly,
   type Settings,
   writeHistory,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import { type Api, ApiError } from './api.js';
 import { artifactName, fileName, type Kind, keyName, parseName } from './artifacts.js';
 import type { Context } from './context.js';
@@ -26,7 +26,7 @@ const LOOKED = 20;
 const MOST_RUNS = 100;
 const OTHER_ENVIRONMENTS = 10;
 const MATRIX_DOCS =
-  'https://github.com/thenamakop/flakehound/blob/master/docs/designs/detection-model.md#104-time-and-requests-in-the-action';
+  'https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#104-time-and-requests-in-the-action';
 
 interface Artifact {
   id: number;
@@ -166,7 +166,7 @@ export async function searchHistories(
         return;
       }
       problem = 'its cutoff is later than the file';
-    } else if (read.skipped.includes('newer flakehound')) {
+    } else if (read.skipped.includes('newer flakeverdict')) {
       found.newer = true;
       return;
     } else {
@@ -209,7 +209,7 @@ export async function searchHistories(
     const all = [...search.found.values()];
     if (all.every((found) => found.full.size >= FULL_RUNS)) return true;
     if (search.looked >= LOOKED && all.every((found) => found.full.size > 0)) return true;
-    // A new project: nothing of flakehound in the newest finished runs.
+    // A new project: nothing of flakeverdict in the newest finished runs.
     return finished >= LOOKED && !seen;
   };
 
@@ -319,7 +319,7 @@ export function historyMessages(search: Search, found: Found, retentionDays: num
     );
   }
   if (found.newer) {
-    messages.push('history was written by a newer flakehound; update this one');
+    messages.push('history was written by a newer flakeverdict; update this one');
   }
   if (failed || found.newer || found.full.size > 0) return messages;
   if (found.unreadable > 0) {
@@ -376,7 +376,7 @@ export async function uploadFiles(
   files: ReadonlyMap<string, string>,
   retentionDays: number,
 ): Promise<void> {
-  const folder = mkdtempSync(join(temp, 'flakehound-'));
+  const folder = mkdtempSync(join(temp, 'flakeverdict-'));
   try {
     const paths = [...files].map(([file, content]) => {
       writeFileSync(join(folder, file), content);

@@ -18,7 +18,7 @@ let comments: FakeComment[];
 
 beforeEach(() => {
   before = process.cwd();
-  folder = mkdtempSync(join(tmpdir(), 'flakehound-'));
+  folder = mkdtempSync(join(tmpdir(), 'flakeverdict-'));
   process.chdir(folder);
   vi.stubEnv('GITHUB_SHA', HEAD);
   comments = [];
@@ -95,7 +95,7 @@ describe('when a pull request gets a comment', () => {
     const { summary } = await pullRequest();
     expect(comments).toHaveLength(1);
     const [{ body }] = comments as [FakeComment];
-    expect(body).toMatch(/^<!-- flakehound:v1 [0-9a-f]{12} -->\n## flakehound\n/);
+    expect(body).toMatch(/^<!-- flakeverdict:v1 [0-9a-f]{12} -->\n## flakeverdict\n/);
     expect(body).toContain(
       'commit abcdef0, [run 42](https://github.test/o/r/actions/runs/42/attempts/1)',
     );
@@ -200,7 +200,7 @@ describe('when there is no comment, the summary says why', () => {
       repo: { fail: (_path, method) => (method === 'PATCH' ? forbidden() : null) },
     });
     expect(summary).toMatch(
-      /^## flakehound\n\n\*\*the pull request comment could not be updated; it still describes commit abcdef0\*\*/,
+      /^## flakeverdict\n\n\*\*the pull request comment could not be updated; it still describes commit abcdef0\*\*/,
     );
   });
 });

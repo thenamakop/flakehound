@@ -1,4 +1,4 @@
-// `flakehound rerun`: run the test command until each selected test is decided (design 5.5).
+// `flakeverdict rerun`: run the test command until each selected test is decided (design 5.5).
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +25,7 @@ import {
   testName,
   toRecord,
   upperLimit,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import {
   addToHistory,
   commitOf,
@@ -40,12 +40,12 @@ import {
   projectRoot,
   readReports,
   UsageError,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { emit, emitJson, note, noteCommandOutput } from './output.js';
 import { couldNotStart, type Finished, onStop, type Running, run } from './run.js';
 
-export const HISTORY_PATH = '.flakehound/rerun-history.jsonl';
+export const HISTORY_PATH = '.flakeverdict/rerun-history.jsonl';
 const MAX_TIME = '30m';
 /** The longest delay that a Node timer takes. */
 const LONGEST_TIMER = 2 ** 31 - 1;
@@ -278,7 +278,7 @@ export async function rerunCommand(args: string[]): Promise<number> {
   const changes = localChanges();
   const notJudged: string[] = [];
   const callId = `rerun-${randomUUID()}`;
-  const runDirs = mkdtempSync(join(tmpdir(), 'flakehound-rerun-'));
+  const runDirs = mkdtempSync(join(tmpdir(), 'flakeverdict-rerun-'));
   const records: NewRecord[] = [];
   const times: number[] = [];
   const timedOut: number[] = [];
@@ -319,8 +319,8 @@ export async function rerunCommand(args: string[]): Promise<number> {
         shell: values.shell,
         output: 'keep',
         env: {
-          FLAKEHOUND_RUN_INDEX: String(index),
-          FLAKEHOUND_RUN_DIR: runDir,
+          FLAKEVERDICT_RUN_INDEX: String(index),
+          FLAKEVERDICT_RUN_DIR: runDir,
         },
       });
       started = index;

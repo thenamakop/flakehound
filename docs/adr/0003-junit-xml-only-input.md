@@ -14,7 +14,7 @@ Every mainstream runner can write JUnit XML: Vitest, Jest through jest-junit, py
 | --- | --- | --- |
 | JUnit XML only | One parser; works with any runner; retry markers in some dialects | Dialects vary; little metadata |
 | JUnit XML and runner JSON formats | Richer data | Many parsers to maintain before the core is proven |
-| A flakehound reporter for each runner | Exactly the data we want | Users must change their test setup, which slows adoption |
+| A flakeverdict reporter for each runner | Exactly the data we want | Users must change their test setup, which slows adoption |
 
 ## Decision
 

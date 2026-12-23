@@ -6,7 +6,7 @@ const NAME_LENGTH = 1000;
 const MESSAGE_LENGTH = 2000;
 
 export interface TerminalOptions {
-  /** Colors a status word, which is one of flakehound's own. */
+  /** Colors a status word, which is one of flakeverdict's own. */
   paint?: (status: string) => string;
 }
 

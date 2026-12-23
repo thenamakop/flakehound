@@ -1,5 +1,5 @@
 /**
- * Set by `gate` once the result of the runner is known. From then on, an error of flakehound ends
+ * Set by `gate` once the result of the runner is known. From then on, an error of flakeverdict ends
  * with this code and changes nothing (design 11.1).
  */
 export const fallback: { code: number | null } = { code: null };

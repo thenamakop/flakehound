@@ -1,6 +1,6 @@
 # Glossary
 
-The words flakehound uses, with one meaning each. The [detection model](designs/detection-model.md) explains the rules behind them.
+The words flakeverdict uses, with one meaning each. The [detection model](designs/detection-model.md) explains the rules behind them.
 
 ## Test results
 
@@ -9,7 +9,7 @@ The words flakehound uses, with one meaning each. The [detection model](designs/
 | **Attempt** | One execution of one test, including a runner's retries. | try, retry result |
 | **Run** | One CI workflow run, as seen by one job. Its re-runs and shards count as the same run. | build, execution |
 | **Run attempt** | GitHub's number for a re-run of that run. | attempt |
-| **Iteration** | One execution of the test command by `flakehound rerun`. | run, attempt |
+| **Iteration** | One execution of the test command by `flakeverdict rerun`. | run, attempt |
 | **Environment** | The matrix values of a job, or its operating system and architecture if none are given. | platform |
 | **Ambiguous** | An id that appears more than once without proof of a retry. It gets no status. | duplicate |
 
@@ -26,7 +26,7 @@ The words flakehound uses, with one meaning each. The [detection model](designs/
 | **Environment-dependent** | A test that always fails in one environment and always passes in the others. This is a message next to the status, not a status. | flaky on Windows |
 | **Definitive evidence** | A pass and a failure of one test on the same code. | proof of flakiness |
 | **Failure streak** | An unbroken series of failures of one test. A bug and its fix make one streak. | flip |
-| **Runs needed** | How many runs without a failure support a claim about a test. Inside `flakehound rerun` it counts iterations. | sample size |
+| **Runs needed** | How many runs without a failure support a claim about a test. Inside `flakeverdict rerun` it counts iterations. | sample size |
 
 ## One failure
 

@@ -34,7 +34,7 @@ function written(
 ) {
   const limit = LIMITS[form];
   const line = renderer(limit.name);
-  const out = ['## flakehound'];
+  const out = ['## flakeverdict'];
   if (notes.length > 0) out.push('', ...notes.map((note) => `${note}  `));
   let left = keep;
   let dropped = 0;
@@ -82,7 +82,7 @@ function written(
   }
 }
 
-/** Several reports, one for each job key, make one text. `notes` are flakehound's own words. */
+/** Several reports, one for each job key, make one text. `notes` are flakeverdict's own words. */
 export function renderMarkdown(
   shown: Shown | readonly Shown[],
   form: MarkdownForm = 'summary',

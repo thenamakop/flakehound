@@ -1,6 +1,6 @@
-export const HELP = `flakehound: find flaky tests in JUnit reports
+export const HELP = `flakeverdict: find flaky tests in JUnit reports
 
-Usage: flakehound <command> [options]
+Usage: flakeverdict <command> [options]
 
 Commands:
   analyze <files or patterns...>   Classify the tests in report files, a history file or both
@@ -20,7 +20,7 @@ analyze:
 
 rerun:
   --cmd <command>       The test command. {runDir} and {runIndex} are replaced, and
-                        are also in FLAKEHOUND_RUN_DIR and FLAKEHOUND_RUN_INDEX
+                        are also in FLAKEVERDICT_RUN_DIR and FLAKEVERDICT_RUN_INDEX
   --junit <pattern>     The report it writes, with the same placeholders. Can repeat
   --test <id>           A test by its short id. Can repeat (default: the suspects
                         in the history, or else every test)
@@ -30,7 +30,7 @@ rerun:
   --confidence <share>  Above 0 and below 1 (default: 0.95)
   --assumed-rate <share>  The failure rate that the budget looks for (default: 0.02)
   --shell <shell>       The shell for the command (default: cmd on Windows, else /bin/sh)
-  --history <file>      The local history (default: .flakehound/rerun-history.jsonl)
+  --history <file>      The local history (default: .flakeverdict/rerun-history.jsonl)
   --sha <commit>        The commit that is tested (default: git HEAD)
   --dialect <runner>    As for analyze
   --out <file>          Write the result to a file
@@ -49,7 +49,7 @@ gate:
   Name each report file, as a/junit.xml b/junit.xml. A named file that is missing keeps
   quarantine out. A pattern, such as packages/*/junit.xml, can't show that one is missing.
   gate exits with the codes below. 0: the build may pass. 1: it must stay or become red.
-  If flakehound itself fails, gate exits with the exit code of the test command.
+  If flakeverdict itself fails, gate exits with the exit code of the test command.
 
 quarantine:
   add <id> <reports...>  <id> is the short id that a report shows, and the reports hold the test
@@ -58,7 +58,7 @@ quarantine:
     --expires <date>     The first day on which the entry no longer counts, as YYYY-MM-DD
   remove <id>
   list
-  gate reads .flakehound/quarantine.json from the base commit, so an entry counts once merged.
+  gate reads .flakeverdict/quarantine.json from the base commit, so an entry counts once merged.
 
 doctor:
   --history <file>      Look at this history. Can repeat
@@ -81,6 +81,6 @@ Exit codes:
   2  wrong use of the command line
   3  an input file is missing, damaged or over a limit
   4  rerun stopped with at least one test undecided
-  5  flakehound itself failed
+  5  flakeverdict itself failed
   130  stopped with Ctrl+C
 `;

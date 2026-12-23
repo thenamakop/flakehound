@@ -1,6 +1,6 @@
 // The inputs of `action.yml`, each checked before any work is done.
-import type { Dialect } from '@flakehound/core';
-import { DIALECTS, numberOf, oneOf, UsageError } from '@flakehound/node';
+import type { Dialect } from '@flakeverdict/core';
+import { DIALECTS, numberOf, oneOf, UsageError } from '@flakeverdict/node';
 
 export const MODES = ['full', 'collect', 'report', 'gate'] as const;
 

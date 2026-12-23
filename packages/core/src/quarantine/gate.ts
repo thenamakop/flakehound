@@ -22,7 +22,7 @@ export interface GateInput {
   failures: FailureState;
   /** A new flaky test, with `--fail-on-new-flaky`. */
   newFlaky: boolean;
-  /** flakehound itself failed. */
+  /** flakeverdict itself failed. */
   toolError: boolean;
   /** The runner's own exit code. Null or absent when a signal ended it or none is known. */
   exitCode?: number | null;
@@ -61,7 +61,7 @@ export const testsFailed = (code: number, dialects: readonly Dialect[]): boolean
   );
 
 /**
- * The runner's own exit code, for an error of flakehound. A system keeps only the low byte, so a
+ * The runner's own exit code, for an error of flakeverdict. A system keeps only the low byte, so a
  * code outside 1 to 255 could arrive as 0, which would turn red green.
  */
 const redCode = (code: number | null | undefined): number =>
@@ -74,7 +74,7 @@ export function gate(input: GateInput): Decision {
   // First, so that a mistyped step id can never turn anything green.
   if (runner === 'invalid') return end(2, 'outcome-missing');
   if (toolError) {
-    // An error of flakehound changes nothing: the runner's own result stands.
+    // An error of flakeverdict changes nothing: the runner's own result stands.
     const own = runner === 'passed' ? 0 : runner === 'unknown' ? 5 : redCode(exitCode);
     return end(own, 'tool-error');
   }

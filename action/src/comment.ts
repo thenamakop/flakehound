@@ -5,7 +5,7 @@ import type { Context } from './context.js';
 
 /** Two workflows on one pull request keep two comments. The environment is not part of it. */
 export const marker = ({ workflow, job }: Context): string =>
-  `<!-- flakehound:v1 ${createHash('sha256')
+  `<!-- flakeverdict:v1 ${createHash('sha256')
     .update(JSON.stringify([workflow, job]))
     .digest('hex')
     .slice(0, 12)} -->`;

@@ -6,7 +6,7 @@
 
 ## Context
 
-flakehound makes decisions whose reasons are easy to forget: which XML parser, which statistics, where history lives. Interviewers and contributors ask "why?", and the answer should be written down when the decision is made.
+flakeverdict makes decisions whose reasons are easy to forget: which XML parser, which statistics, where history lives. Interviewers and contributors ask "why?", and the answer should be written down when the decision is made.
 
 ## Decision
 

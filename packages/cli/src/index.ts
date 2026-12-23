@@ -1,5 +1,5 @@
-import { SettingsError } from '@flakehound/core';
-import { fallback, InputError, UsageError } from '@flakehound/node';
+import { SettingsError } from '@flakeverdict/core';
+import { fallback, InputError, UsageError } from '@flakeverdict/node';
 import { analyzeCommand } from './analyze.js';
 import { doctorCommand } from './doctor.js';
 import { gateCommand } from './gate.js';
@@ -51,18 +51,18 @@ export async function main(args: readonly string[]): Promise<number> {
 function failed(error: unknown): number {
   const { code, message } = error as NodeJS.ErrnoException;
   if (fallback.code !== null) {
-    note(`flakehound failed: ${message}. Quarantine was not applied`);
+    note(`flakeverdict failed: ${message}. Quarantine was not applied`);
     return fallback.code;
   }
   if (error instanceof UsageError || code?.startsWith('ERR_PARSE_ARGS_')) {
-    note(`${message} (see flakehound --help)`);
+    note(`${message} (see flakeverdict --help)`);
     return 2;
   }
   if (error instanceof InputError || error instanceof SettingsError) {
     note(message);
     return 3;
   }
-  note(`flakehound itself failed: ${message}`);
+  note(`flakeverdict itself failed: ${message}`);
   return 5;
 }
 

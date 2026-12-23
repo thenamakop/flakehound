@@ -18,7 +18,7 @@ Code in a pull request runs the tests, so it can write any result. If such resul
 
 ## Decision
 
-A history is used only if the run that uploaded it passes every check. flakehound asks GitHub for these facts and never reads them from the file:
+A history is used only if the run that uploaded it passes every check. flakeverdict asks GitHub for these facts and never reads them from the file:
 
 1. the event is `push`, `schedule` or `workflow_dispatch`;
 2. the branch is the default branch, and the commit is on it now;

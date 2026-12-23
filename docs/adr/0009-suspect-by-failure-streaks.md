@@ -38,6 +38,6 @@ The Wilson interval stays, but only to show how uncertain a failure rate is. The
 ## Consequences
 
 - At a failure rate of 5%, the rule finds 43.2% of flaky tests after 50 results and 99.7% after 200. These figures assume independent runs.
-- Short histories depend on same-commit evidence and `flakehound rerun` instead.
+- Short histories depend on same-commit evidence and `flakeverdict rerun` instead.
 - A test that was really broken and fixed three times is also called `suspect`. That is acceptable, because `suspect` excuses nothing.
 - The settings `n_min` and `f_min` from the plan no longer exist.

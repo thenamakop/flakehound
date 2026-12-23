@@ -1,5 +1,5 @@
 // Builds the published file, and the texts that are published with it.
-// The root package.json lists @flakehound/core: an entry here would be published with the package.
+// The root package.json lists @flakeverdict/core: an entry here would be published with the package.
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
@@ -10,7 +10,7 @@ const { metafile } = await build({
   format: 'esm',
   target: 'node24',
   banner: { js: '#!/usr/bin/env node' },
-  outfile: 'dist/flakehound.js',
+  outfile: 'dist/flakeverdict.js',
   metafile: true,
   logLevel: 'info',
 });
@@ -33,6 +33,6 @@ const notices = [...folders].map((folder) => {
 
 writeFileSync(
   'dist/THIRD-PARTY-NOTICES.txt',
-  `flakehound.js holds the code of these packages.\n\n${notices.sort().join('\n---\n\n')}`,
+  `flakeverdict.js holds the code of these packages.\n\n${notices.sort().join('\n---\n\n')}`,
 );
 for (const file of ['LICENSE', 'README.md']) copyFileSync(`../../${file}`, file);

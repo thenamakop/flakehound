@@ -1,4 +1,4 @@
-// `flakehound analyze`: report files, a history file or both, and what they say (design 11.4).
+// `flakeverdict analyze`: report files, a history file or both, and what they say (design 11.4).
 import { parseArgs } from 'node:util';
 import {
   aliasMap,
@@ -11,7 +11,7 @@ import {
   renderTerminal,
   type Shown,
   toRecord,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import {
   addToHistory,
   commitOf,
@@ -32,7 +32,7 @@ import {
   shownName,
   shownWith,
   UsageError,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { emit, emitJson, note, paint } from './output.js';
 

@@ -29,7 +29,7 @@ Phase 2 chooses the parser with a prototype. The criteria are fixed first, so th
 **The parser must:**
 
 1. stream, and stay under 150 MB of memory for 10,000 tests in a 100 MB file;
-2. let flakehound reject a `DOCTYPE` before anything is expanded, and never open files or network addresses;
+2. let flakeverdict reject a `DOCTYPE` before anything is expanded, and never open files or network addresses;
 3. report malformed XML with line and column, and never repair it silently;
 4. let the limits on depth and attribute length stop it while it reads;
 5. be plain JavaScript with a permissive license, at most one dependency and no open security advisory.
@@ -39,6 +39,6 @@ Speed decides between parsers that pass, then bundle size. Details: [section 9.2
 ## Consequences
 
 - The prototype must show with a test that the parser reports a `DOCTYPE` before any entity declared in it is used.
-- The candidates are `sax` and `saxes`. If neither passes, the maintainer decides again. flakehound does not write its own parser.
+- The candidates are `sax` and `saxes`. If neither passes, the maintainer decides again. flakeverdict does not write its own parser.
 - A rejected report is an error of the tool or its input, so the runner's result stands (ADR 0011).
 - Two names that become equal after a replacement are ambiguous (ADR 0007).

@@ -6,7 +6,7 @@
 
 ## Context
 
-flakehound ships as a CLI on npm and as a JavaScript GitHub Action. JavaScript actions now run on Node 24 because GitHub removed Node 20 from Actions runners in September 2026. The maintainer already works in TypeScript, pnpm, Vitest, Biome and esbuild, and has published an npm CLI before.
+flakeverdict ships as a CLI on npm and as a JavaScript GitHub Action. JavaScript actions now run on Node 24 because GitHub removed Node 20 from Actions runners in September 2026. The maintainer already works in TypeScript, pnpm, Vitest, Biome and esbuild, and has published an npm CLI before.
 
 ## Options considered
 

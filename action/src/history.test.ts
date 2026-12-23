@@ -12,7 +12,7 @@ import {
   recordOnly,
   toRecord,
   writeHistory,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import { afterAll, describe, expect, test } from 'vitest';
 import { githubApi } from './api.js';
 import { artifactName, fileName, keyName } from './artifacts.js';
@@ -20,7 +20,7 @@ import type { Context } from './context.js';
 import { type Found, historyMessages, type Saving, saveRuns, searchHistories } from './history.js';
 import { type FakeArtifact, type FakeRun, fakeGitHub, HEAD, type Repo } from './testing.js';
 
-const temp = mkdtempSync(join(tmpdir(), 'flakehound-'));
+const temp = mkdtempSync(join(tmpdir(), 'flakeverdict-'));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 const jobKey: JobKey = {
@@ -288,7 +288,7 @@ describe('what is said when something is wrong', () => {
       files: { [fileName(jobKey)]: '{"v":2}\n' },
     };
     const { messages } = await search({ runs: [await saved(1), { id: 2, artifacts: [newer] }] });
-    expect(messages).toEqual(['history was written by a newer flakehound; update this one']);
+    expect(messages).toEqual(['history was written by a newer flakeverdict; update this one']);
   });
 
   const forbidden = () =>
@@ -362,7 +362,7 @@ describe('writing', () => {
     const { state, uploads, runs, sizes } = await write({ runs: [await saved(1), await saved(2)] });
     expect(state).toBe('saved');
     expect(uploads[0]?.name).toBe(
-      `flakehound-history-${key}-1-11111111-1111-4111-8111-111111111111`,
+      `flakeverdict-history-${key}-1-11111111-1111-4111-8111-111111111111`,
     );
     expect(uploads[0]?.history.kind).toBe('full');
     expect(runs?.sort()).toEqual([1, 2, 9000]);
@@ -380,7 +380,7 @@ describe('writing', () => {
   ])('%s uploads only its own record', async (_name, change) => {
     const { state, uploads, runs } = await write({ runs: [await saved(1)] }, change);
     expect(state).toBe('record-only');
-    expect(uploads[0]?.name).toMatch(/^flakehound-run-/);
+    expect(uploads[0]?.name).toMatch(/^flakeverdict-run-/);
     expect(runs).toEqual([9000]);
   });
 

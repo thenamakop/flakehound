@@ -1,14 +1,14 @@
-# flakehound
+# flakeverdict
 
-**Find the tests that lie.** flakehound reads the JUnit XML your test runner already writes, separates *flaky* tests (pass and fail on the same code) from *broken* ones, tells you how confident it is, and reruns suspects until each one is decided or a limit is reached.
+**Find the tests that lie.** flakeverdict reads the JUnit XML your test runner already writes, separates *flaky* tests (pass and fail on the same code) from *broken* ones, tells you how confident it is, and reruns suspects until each one is decided or a limit is reached.
 
-> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone; the GitHub Action and the HTML report are planned. The [plan](https://github.com/thenamakop/flakehound/blob/master/docs/PLAN.md) has the full design and roadmap.
+> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone; the GitHub Action and the HTML report are planned. The [plan](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md) has the full design and roadmap.
 
 ## Why
 
 A flaky test fails for reasons unrelated to the change under test: a race, a timeout, shared state, the order tests ran in. Teams learn to click "re-run" and stop trusting red builds, which defeats the point of CI. Published studies put flaky tests behind roughly 1 in 20 test failures at large companies, and they tend to fail together in clusters that share one root cause.
 
-Most tools for this are hosted services. flakehound is open source, needs no server or database, and works with any test runner that can write JUnit XML.
+Most tools for this are hosted services. flakeverdict is open source, needs no server or database, and works with any test runner that can write JUnit XML.
 
 ## What it does (planned v0.1.0)
 
@@ -17,7 +17,7 @@ Most tools for this are hosted services. flakehound is open source, needs no ser
 | Ingest results from any runner | Safe, streaming JUnit XML parser with dialect support for Vitest, Jest, pytest, cargo-nextest, Go (gotestsum), Maven Surefire and Playwright, including retry and `flakyFailure` markers |
 | Classify every test | **flaky** (passed and failed on the same commit), **suspect** (statistical evidence across commits), **broken** (fails consistently), **stable** |
 | Say how sure it is | Wilson confidence intervals on failure rates and the number of reruns needed to catch a flake of a given rate |
-| Confirm locally | `flakehound rerun` runs your test command until each test is decided or a limit is reached, and stops early when it can |
+| Confirm locally | `flakeverdict rerun` runs your test command until each test is decided or a limit is reached, and stops early when it can |
 | Report on pull requests | A GitHub Action that keeps history in workflow artifacts (no server, no database), writes a job summary and one updatable PR comment |
 | Quarantine known flakes | A quarantine file: known-flaky failures stop failing the build, but stay visible and expire |
 | Show the history | A single self-contained HTML report with per-test pass/fail timelines and failure clusters |
@@ -32,7 +32,7 @@ Most tools for this are hosted services. flakehound is open source, needs no ser
                     rerun loop ──► more evidence ──► confirmed / cleared
 ```
 
-The core rule: if the same test both passed and failed on the same commit, it is flaky. Everything statistical (suspects, confidence, rerun budgets) builds on that, and the [evaluation](https://github.com/thenamakop/flakehound/blob/master/docs/PLAN.md#9-evaluation-plan) measures precision and recall on a benchmark of tests with known, seeded flakiness.
+The core rule: if the same test both passed and failed on the same commit, it is flaky. Everything statistical (suspects, confidence, rerun budgets) builds on that, and the [evaluation](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md#9-evaluation-plan) measures precision and recall on a benchmark of tests with known, seeded flakiness.
 
 ## Command line
 
@@ -45,7 +45,7 @@ pnpm install
 pnpm build
 cd packages/cli
 npm pack
-npm install -g ./thenamakop-flakehound-0.0.0.tgz
+npm install -g ./thenamakop-flakeverdict-0.0.0.tgz
 ```
 
 The examples come from a project with two packages, `a` and `b`, that each write `junit.xml`:
@@ -54,13 +54,13 @@ The examples come from a project with two packages, `a` and `b`, that each write
 npm test --workspaces
 
 # classify what the reports show
-flakehound analyze packages/a/junit.xml packages/b/junit.xml
-flakehound analyze "packages/*/junit.xml" --format md --out summary.md
+flakeverdict analyze packages/a/junit.xml packages/b/junit.xml
+flakeverdict analyze "packages/*/junit.xml" --format md --out summary.md
 
 # run the tests again until each one is decided, or a limit is reached
-flakehound rerun --cmd "npx vitest run --reporter=junit --outputFile={runDir}/junit.xml" --junit "{runDir}/junit.xml" --max-runs 200
+flakeverdict rerun --cmd "npx vitest run --reporter=junit --outputFile={runDir}/junit.xml" --junit "{runDir}/junit.xml" --max-runs 200
 
-flakehound doctor packages/a/junit.xml
+flakeverdict doctor packages/a/junit.xml
 ```
 
 ### Known flaky tests
@@ -68,37 +68,37 @@ flakehound doctor packages/a/junit.xml
 `gate` runs your tests and turns the result green only if every failure is quarantined:
 
 ```sh
-flakehound gate packages/a/junit.xml packages/b/junit.xml --base "$(git rev-parse origin/main)" -- npm test --workspaces
+flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base "$(git rev-parse origin/main)" -- npm test --workspaces
 ```
 
 `gate` shows a short id for each failure that is not quarantined. Pass that id, and a report that holds the test, to `quarantine add`:
 
 ```sh
-flakehound quarantine add faa04274d57a packages/a/junit.xml --reason "fails every third run" --owner sam --expires 2027-03-31
-flakehound quarantine list
-flakehound quarantine remove faa04274d57a
+flakeverdict quarantine add faa04274d57a packages/a/junit.xml --reason "fails every third run" --owner sam --expires 2027-03-31
+flakeverdict quarantine list
+flakeverdict quarantine remove faa04274d57a
 ```
 
 In PowerShell, write `'--'` with the quotes, because PowerShell removes a bare `--` before the script that npm installs can see it:
 
 ```powershell
-flakehound gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-parse origin/main) '--' npm test --workspaces
+flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-parse origin/main) '--' npm test --workspaces
 ```
 
 * **Name each report file.** If a named file is missing, `gate` does not apply quarantine. A pattern such as `packages/*/junit.xml` can't show that a package crashed before it wrote its report.
 * **Keep coverage, lint and other limits in their own steps.** `gate` sees one exit code, so it can't see a second reason for a failure.
-* **An entry counts once it is on the base branch.** `gate` takes `.flakehound/quarantine.json` from the `--base` commit. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
+* **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the `--base` commit. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
 
 The GitHub Action and the HTML report are not built yet.
 
 ### Commands, options and exit codes
 
-`flakehound --help`:
+`flakeverdict --help`:
 
 ```text
-flakehound: find flaky tests in JUnit reports
+flakeverdict: find flaky tests in JUnit reports
 
-Usage: flakehound <command> [options]
+Usage: flakeverdict <command> [options]
 
 Commands:
   analyze <files or patterns...>   Classify the tests in report files, a history file or both
@@ -118,7 +118,7 @@ analyze:
 
 rerun:
   --cmd <command>       The test command. {runDir} and {runIndex} are replaced, and
-                        are also in FLAKEHOUND_RUN_DIR and FLAKEHOUND_RUN_INDEX
+                        are also in FLAKEVERDICT_RUN_DIR and FLAKEVERDICT_RUN_INDEX
   --junit <pattern>     The report it writes, with the same placeholders. Can repeat
   --test <id>           A test by its short id. Can repeat (default: the suspects
                         in the history, or else every test)
@@ -128,7 +128,7 @@ rerun:
   --confidence <share>  Above 0 and below 1 (default: 0.95)
   --assumed-rate <share>  The failure rate that the budget looks for (default: 0.02)
   --shell <shell>       The shell for the command (default: cmd on Windows, else /bin/sh)
-  --history <file>      The local history (default: .flakehound/rerun-history.jsonl)
+  --history <file>      The local history (default: .flakeverdict/rerun-history.jsonl)
   --sha <commit>        The commit that is tested (default: git HEAD)
   --dialect <runner>    As for analyze
   --out <file>          Write the result to a file
@@ -147,7 +147,7 @@ gate:
   Name each report file, as a/junit.xml b/junit.xml. A named file that is missing keeps
   quarantine out. A pattern, such as packages/*/junit.xml, can't show that one is missing.
   gate exits with the codes below. 0: the build may pass. 1: it must stay or become red.
-  If flakehound itself fails, gate exits with the exit code of the test command.
+  If flakeverdict itself fails, gate exits with the exit code of the test command.
 
 quarantine:
   add <id> <reports...>  <id> is the short id that a report shows, and the reports hold the test
@@ -156,7 +156,7 @@ quarantine:
     --expires <date>     The first day on which the entry no longer counts, as YYYY-MM-DD
   remove <id>
   list
-  gate reads .flakehound/quarantine.json from the base commit, so an entry counts once merged.
+  gate reads .flakeverdict/quarantine.json from the base commit, so an entry counts once merged.
 
 doctor:
   --history <file>      Look at this history. Can repeat
@@ -179,13 +179,13 @@ Exit codes:
   2  wrong use of the command line
   3  an input file is missing, damaged or over a limit
   4  rerun stopped with at least one test undecided
-  5  flakehound itself failed
+  5  flakeverdict itself failed
   130  stopped with Ctrl+C
 ```
 
 ## Runner notes
 
-**pytest-rerunfailures:** its reports don't say why a test was rerun, so flakehound treats rerun tests as ambiguous and can't classify them. Turn reruns off for the runs flakehound reads, and get evidence from CI job re-runs or `flakehound rerun` instead.
+**pytest-rerunfailures:** its reports don't say why a test was rerun, so flakeverdict treats rerun tests as ambiguous and can't classify them. Turn reruns off for the runs flakeverdict reads, and get evidence from CI job re-runs or `flakeverdict rerun` instead.
 
 ## Roadmap
 
@@ -203,9 +203,9 @@ Exit codes:
 
 ## Design documents
 
-- [Project plan](https://github.com/thenamakop/flakehound/blob/master/docs/PLAN.md)
-- [Architecture decision records](https://github.com/thenamakop/flakehound/blob/master/docs/adr/)
+- [Project plan](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md)
+- [Architecture decision records](https://github.com/thenamakop/flakeverdict/blob/master/docs/adr/)
 
 ## License
 
-[MIT](https://github.com/thenamakop/flakehound/blob/master/LICENSE) © 2026 Maulik Gupta
+[MIT](https://github.com/thenamakop/flakeverdict/blob/master/LICENSE) © 2026 Maulik Gupta

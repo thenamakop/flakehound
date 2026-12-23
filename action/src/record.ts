@@ -1,6 +1,12 @@
 // The reports of this job as one run record (design 2.3 to 2.6).
 import { randomUUID } from 'node:crypto';
-import { environmentOf, isFailure, type NewRecord, type RunInfo, toRecord } from '@flakehound/core';
+import {
+  environmentOf,
+  isFailure,
+  type NewRecord,
+  type RunInfo,
+  toRecord,
+} from '@flakeverdict/core';
 import {
   type Config,
   commitOf,
@@ -9,7 +15,7 @@ import {
   missingFiles,
   type ReadReports,
   readReports,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import type { Api } from './api.js';
 import type { Context } from './context.js';
 import type { Inputs } from './inputs.js';

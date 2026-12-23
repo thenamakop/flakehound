@@ -2,7 +2,7 @@
 // never be able to excuse its own failure, so `gate` reads git objects and not the working tree.
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseQuarantine, type QuarantineEntry } from '@flakehound/core';
+import { parseQuarantine, type QuarantineEntry } from '@flakeverdict/core';
 import {
   CONFIG_PATH,
   type Config,
@@ -11,10 +11,10 @@ import {
   NO_CONFIG,
   parseConfig,
   UsageError,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import { note } from './output.js';
 
-export const QUARANTINE_PATH = '.flakehound/quarantine.json';
+export const QUARANTINE_PATH = '.flakeverdict/quarantine.json';
 
 const LARGEST = 1_000_000;
 const tooLarge = (path: string) => new InputError(`${path} is over ${LARGEST} bytes`);

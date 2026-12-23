@@ -20,7 +20,7 @@ export function compareRecords(a: RunRecord, b: RunRecord, unusable = false): Co
   if (unusable) return { use: 'never' };
   if (a.recordId === b.recordId) return definitive(true); // a retry within one report
   const local = [a, b].filter((r) => r.source === 'local').length;
-  // Two iterations of one `flakehound rerun` call.
+  // Two iterations of one `flakeverdict rerun` call.
   if (local === 2 && a.key.runId === b.key.runId) return definitive(true);
   if (local > 0) return { use: 'never' };
   if (!a.commit || !b.commit || a.commit.sha !== b.commit.sha) return STATISTICS;

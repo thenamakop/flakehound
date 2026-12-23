@@ -70,7 +70,7 @@ const passed = (a: StoredAttempt) => a.outcome === 'passed';
 
 /** The result that one record adds to the sample, if any. */
 export function sampleOf(record: RunRecord, attempts: readonly StoredAttempt[]) {
-  // Every iteration of `flakehound rerun` is a planned repeat, so every one counts.
+  // Every iteration of `flakeverdict rerun` is a planned repeat, so every one counts.
   if (record.source !== 'local' && record.key.runAttempt !== 1) return null;
   if (!attempts.some(isFailure)) return 'passed';
   // A failure and two passes: repeated on purpose, which only gotestsum does (design 3.5).

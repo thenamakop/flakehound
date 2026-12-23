@@ -9,4 +9,4 @@ export const COMMON = {
 
 export const FORMATS = ['table', 'json', 'md'] as const;
 
-export { DIALECTS, numberOf, oneOf } from '@flakehound/node';
+export { DIALECTS, numberOf, oneOf } from '@flakeverdict/node';

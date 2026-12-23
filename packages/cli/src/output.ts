@@ -3,8 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { fstatSync, writeFileSync } from 'node:fs';
 import { styleText } from 'node:util';
-import { codeSpan, cutText, forTerminal, type Span } from '@flakehound/core';
-import { UsageError } from '@flakehound/node';
+import { codeSpan, cutText, forTerminal, type Span } from '@flakeverdict/core';
+import { UsageError } from '@flakeverdict/node';
 
 const redirectedToFile = (fd: number): boolean => {
   try {
@@ -29,14 +29,14 @@ export const print = (text: string): void => write(process.stdout, text);
 /** One line about what happened. It may quote a report, so it is cut and made visible. */
 export function note(message: string): void {
   const { text, cut } = cutText(message, 2000);
-  write(process.stderr, `flakehound: ${forTerminal(text)}${cut ? ' (cut)' : ''}\n`);
+  write(process.stderr, `flakeverdict: ${forTerminal(text)}${cut ? ' (cut)' : ''}\n`);
 }
 
 /** The end of what the user's own command wrote, to show why nothing could be read. */
 export function noteCommandOutput(output: string): void {
   const lines = output.trimEnd().split(/\r?\n/).slice(-20);
   const shown = lines.map((line) => `  ${forTerminal(line)}\n`).join('');
-  write(process.stderr, `flakehound: the command wrote:\n${shown}`);
+  write(process.stderr, `flakeverdict: the command wrote:\n${shown}`);
 }
 
 function toFile(path: string, text: string): void {
@@ -66,7 +66,7 @@ export function emitJson(value: unknown, out: string | undefined): void {
 
 const plain = (name: string): string => name.slice(0, 1000);
 
-/** A line of flakehound's own words and outside names, for a terminal or for Markdown. */
+/** A line of flakeverdict's own words and outside names, for a terminal or for Markdown. */
 export const inTerminal = (spans: readonly Span[]): string =>
   spans.map((s) => (typeof s === 'string' ? s : forTerminal(plain(s.name)))).join('');
 

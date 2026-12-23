@@ -20,7 +20,7 @@ If a test passed and failed on the same commit, the change under test can't expl
 
 ## Decision
 
-1. **Only same-commit evidence makes a test `flaky`.** It comes from runner retries, re-runs of the same commit and `flakehound rerun`. The wording is always "the outcome changed on the same code; the cause may be the test, the code it tests or the environment".
+1. **Only same-commit evidence makes a test `flaky`.** It comes from runner retries, re-runs of the same commit and `flakeverdict rerun`. The wording is always "the outcome changed on the same code; the cause may be the test, the code it tests or the environment".
 2. **Statistics only make a test `suspect`,** which asks for more runs and never counts as a pass.
 3. **Too little evidence is a result of its own:** `insufficient data`, shown with the number of runs still needed. A test is `stable` only after enough passes in a row.
 4. **Evidence from a pull request stays in that pull request.** It decides the verdict there and never enters the shared history.

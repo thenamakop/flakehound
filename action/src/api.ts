@@ -69,7 +69,7 @@ export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
       {
         accept: 'application/vnd.github+json',
         authorization: `Bearer ${token}`,
-        'user-agent': 'flakehound',
+        'user-agent': 'flakeverdict',
         'x-github-api-version': '2022-11-28',
       },
       write,

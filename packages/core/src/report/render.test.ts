@@ -178,8 +178,8 @@ describe('the size limits of design 9.3', () => {
   test('several reports share one heading, one limit and one count of what was left out', () => {
     const both = [failing(['first']), failing(['second'])];
     const text = renderMarkdown(both, 'summary', ['history: 1 of 15 MB, 2 runs']);
-    expect(text.match(/^## flakehound$/gm)).toHaveLength(1);
-    expect(text).toContain('## flakehound\n\nhistory: 1 of 15 MB, 2 runs  \n\n');
+    expect(text.match(/^## flakeverdict$/gm)).toHaveLength(1);
+    expect(text).toContain('## flakeverdict\n\nhistory: 1 of 15 MB, 2 runs  \n\n');
     expect(text.indexOf('first')).toBeLessThan(text.indexOf('second'));
     const long = renderMarkdown([failing(many.slice(0, 1000)), failing(many)], 'comment');
     expect(long.length).toBeLessThanOrEqual(60_000);

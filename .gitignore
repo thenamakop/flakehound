@@ -13,7 +13,7 @@ packages/cli/README.md
 .env
 .env.*
 *.log
-.flakehound/history*.ndjson
+.flakeverdict/history*.ndjson
 bench/results/
 tmp/
 

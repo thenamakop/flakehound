@@ -1,4 +1,4 @@
-// `.flakehound/quarantine.json`: known flaky tests, each with a reason, an owner and an expiry date
+// `.flakeverdict/quarantine.json`: known flaky tests, each with a reason, an owner and an expiry date
 // (design 9.6). People write it, so it is read strictly: a file with a fault counts as damaged.
 import { isObject } from '../history/record.js';
 import { compare, keyOf } from '../ingest/normalize.js';

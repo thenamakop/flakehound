@@ -1,4 +1,4 @@
-name: flakehound
+name: flakeverdict
 description: Finds flaky tests in JUnit XML from any test runner, and keeps their history in workflow artifacts.
 inputs:
   mode:

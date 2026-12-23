@@ -169,10 +169,10 @@ importers:
       '@biomejs/biome':
         specifier: ^2.6.11
         version: 2.6.11
-      '@flakehound/core':
+      '@flakeverdict/core':
         specifier: workspace:*
         version: link:packages/core
-      '@flakehound/node':
+      '@flakeverdict/node':
         specifier: workspace:*
         version: link:packages/node
       '@types/node':
@@ -225,7 +225,7 @@ importers:
 
   packages/node:
     dependencies:
-      '@flakehound/core':
+      '@flakeverdict/core':
         specifier: workspace:*
         version: link:../core
 

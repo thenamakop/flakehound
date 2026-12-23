@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { keyOf, readHistory, readSettings, rerunBudget, shortId } from '@flakehound/core';
+import { keyOf, readHistory, readSettings, rerunBudget, shortId } from '@flakeverdict/core';
 import { expect, test } from 'vitest';
 import { BUNDLE, cli, FIXTURES, folder, VITEST } from './testing.js';
 
@@ -19,7 +19,7 @@ function rerun(tests: string, args: string[] = [], cwd = folder()) {
 }
 
 const records = (cwd: string) => {
-  const read = readHistory(readFileSync(join(cwd, '.flakehound/rerun-history.jsonl'), 'utf8'));
+  const read = readHistory(readFileSync(join(cwd, '.flakeverdict/rerun-history.jsonl'), 'utf8'));
   if (!('history' in read)) throw new Error(read.skipped);
   return read.history.records;
 };
@@ -43,7 +43,7 @@ test('a Vitest test that fails on every third run is decided on run 3', () => {
     ['local', 3],
   ]);
   expect(new Set(all.map((r) => r.key.runId)).size).toBe(1);
-  const report = cli(['analyze', '--history', '.flakehound/rerun-history.jsonl'], { cwd });
+  const report = cli(['analyze', '--history', '.flakeverdict/rerun-history.jsonl'], { cwd });
   expect(report.stdout).toContain('flaky  ');
 });
 

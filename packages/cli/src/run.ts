@@ -1,14 +1,14 @@
 // Running the user's own command, and ending it with everything it started.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { UsageError } from '@flakehound/node';
+import { UsageError } from '@flakeverdict/node';
 
 const windows = process.platform === 'win32';
 
-/** What the user's own command gets: the environment as flakehound was started with. */
+/** What the user's own command gets: the environment as flakeverdict was started with. */
 const userEnvironment = { ...process.env };
 // Windows looks in the working folder before PATH, so a `git.exe` that a repository holds would
-// run in place of git. This turns that off for the programs that flakehound itself starts.
+// run in place of git. This turns that off for the programs that flakeverdict itself starts.
 process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
 /** A word as the shell reads it back. */
@@ -30,7 +30,7 @@ export const commandLine = (words: readonly string[]): string =>
   words.length === 1 ? (words[0] as string) : words.map(quoted).join(' ');
 
 /**
- * Ends the tree when the user stops flakehound, until `off` is called. A second signal does not
+ * Ends the tree when the user stops flakeverdict, until `off` is called. A second signal does not
  * wait for anything.
  */
 export function onStop(kill: () => void): { stopped: () => boolean; off: () => void } {

@@ -131,7 +131,7 @@ describe('a file that can not be used is skipped with a reason', () => {
 
   test('a newer format', () => {
     expect(readHistory(replace(0, '"v":1', '"v":2'))).toEqual({
-      skipped: 'history was written by a newer flakehound; update this one',
+      skipped: 'history was written by a newer flakeverdict; update this one',
     });
   });
 

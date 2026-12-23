@@ -28,6 +28,6 @@ Details: [section 1](../designs/detection-model.md#1-test-identity) and [section
 
 ## Consequences
 
-- Names that contain the current time or a random value build no history until the project adds a pattern. flakehound detects such names and suggests one.
+- Names that contain the current time or a random value build no history until the project adds a pattern. flakeverdict detects such names and suggests one.
 - Changing the normalization rules changes ids. Every record therefore stores the version of the rules.
 - Suggested commands name a test by a short hash of its id, so text from a report never enters a command.

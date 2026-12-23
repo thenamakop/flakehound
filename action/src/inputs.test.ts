@@ -1,6 +1,6 @@
 // The inputs: what `action.yml` declares, what the code reads, and what is wrong with a value.
 import { readFileSync } from 'node:fs';
-import { UsageError } from '@flakehound/node';
+import { UsageError } from '@flakeverdict/node';
 import { describe, expect, test } from 'vitest';
 import { readInputs } from './inputs.js';
 

@@ -44,7 +44,7 @@ describe('DOCTYPE', () => {
   });
 
   test('no file and no address named in a report is opened', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'flakehound-'));
+    const dir = mkdtempSync(join(tmpdir(), 'flakeverdict-'));
     const secret = join(dir, 'secret.txt');
     writeFileSync(secret, 'CANARY');
     let connections = 0;

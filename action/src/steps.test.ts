@@ -18,7 +18,7 @@ let runs: FakeRun[];
 
 beforeEach(() => {
   before = process.cwd();
-  folder = mkdtempSync(join(tmpdir(), 'flakehound-'));
+  folder = mkdtempSync(join(tmpdir(), 'flakeverdict-'));
   process.chdir(folder);
   writeFileSync('report.xml', suite(PASS, FAIL));
   vi.stubEnv('GITHUB_SHA', HEAD);
@@ -97,9 +97,9 @@ describe('mode: full', () => {
     const { code, outputs, uploads, summary, said } = await step();
     expect(code).toBe(0);
     expect(outputs).toEqual({ 'failed-tests': '1', history: 'saved' });
-    expect(names(uploads)).toEqual([expect.stringMatching(/^flakehound-history-\w+\.\w+-1-ID$/)]);
+    expect(names(uploads)).toEqual([expect.stringMatching(/^flakeverdict-history-\w+\.\w+-1-ID$/)]);
     expect(uploads[0]?.retentionDays).toBe(14);
-    expect(summary).toContain('## flakehound');
+    expect(summary).toContain('## flakeverdict');
     expect(summary).toMatch(/history: under 0.1 of 15 MB, 1 run/);
     expect(summary).toContain('checkout');
     expect(said).toContain('no history yet');
@@ -125,7 +125,7 @@ describe('mode: full', () => {
       event: { pull_request: pull },
     });
     expect([code, outputs.history]).toEqual([0, 'record-only']);
-    expect(names(uploads)[0]).toMatch(/^flakehound-run-/);
+    expect(names(uploads)[0]).toMatch(/^flakeverdict-run-/);
   });
 
   test('when GitHub does not answer, the run is saved and nothing is counted', async () => {
@@ -170,11 +170,11 @@ describe('mode: full', () => {
   });
 
   test('a damaged config keeps the run out of history', async () => {
-    mkdirSync('.flakehound');
-    writeFileSync('.flakehound/config.json', '{');
+    mkdirSync('.flakeverdict');
+    writeFileSync('.flakeverdict/config.json', '{');
     const { outputs, uploads, said } = await step();
     expect([outputs.history, uploads]).toEqual(['not-saved', []]);
-    expect(said).toContain('.flakehound/config.json');
+    expect(said).toContain('.flakeverdict/config.json');
   });
 
   test('the token is in nothing that is shown or uploaded', async () => {
@@ -205,7 +205,7 @@ describe('mode: collect and mode: report', () => {
     const { code, outputs, uploads, asked, summary } = await collect('22');
     expect(code).toBe(0);
     expect(outputs).toEqual({ 'failed-tests': '1', history: 'record-only' });
-    expect(names(uploads)).toEqual([expect.stringMatching(/^flakehound-run-.*-1-ID-passed$/)]);
+    expect(names(uploads)).toEqual([expect.stringMatching(/^flakeverdict-run-.*-1-ID-passed$/)]);
     expect(asked).toEqual(['actions/jobs/77']);
     expect(summary).toBe('');
   });
@@ -220,10 +220,10 @@ describe('mode: collect and mode: report', () => {
     await collect('24');
     const { code, outputs, uploads, summary, said } = await report();
     expect(code).toBe(0);
-    expect(names(uploads)).toEqual(['flakehound-history-all-1-ID']);
+    expect(names(uploads)).toEqual(['flakeverdict-history-all-1-ID']);
     expect(Object.keys(uploads[0]?.files ?? {})).toHaveLength(2);
     expect(outputs).toMatchObject({ 'failed-tests': '1', history: 'saved' });
-    expect(summary.match(/^## flakehound$/gm)).toHaveLength(1);
+    expect(summary.match(/^## flakeverdict$/gm)).toHaveLength(1);
     expect(summary).toContain('{"node":"22"}');
     expect(summary).toContain('{"node":"24"}');
     expect(summary).toContain('these reports: 2 tests, 1 failed, 0 skipped');

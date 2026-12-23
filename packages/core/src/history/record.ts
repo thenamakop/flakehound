@@ -13,7 +13,7 @@ export interface JobKey {
 
 export interface RunKey {
   runId: string;
-  /** The CI's run attempt, or the iteration of `flakehound rerun`. */
+  /** The CI's run attempt, or the iteration of `flakeverdict rerun`. */
   runAttempt: number;
   jobKey: JobKey;
   shard: string | null;

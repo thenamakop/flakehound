@@ -24,6 +24,6 @@ History never excuses a failure. Without evidence from the current commit, the s
 
 ## Consequences
 
-- flakehound never says "probably not your change".
+- flakeverdict never says "probably not your change".
 - A new kind of failure in a flaky test is reported as new.
 - Statuses are worked out for each environment. "Environment-dependent" is a message next to the status, not a status.

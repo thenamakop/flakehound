@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 
 const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-export const BUNDLE = at('../dist/flakehound.js');
+export const BUNDLE = at('../dist/flakeverdict.js');
 export const FIXTURES = at('../test/e2e-fixtures');
 export const REPORTS = at('../../core/test/fixtures').replaceAll('\\', '/');
 export const VITEST = at('../../../node_modules/vitest/vitest.mjs');
 
 /** An empty folder, so that no repository, config or history of this one is picked up. */
-export const folder = (): string => mkdtempSync(join(tmpdir(), 'flakehound-test-'));
+export const folder = (): string => mkdtempSync(join(tmpdir(), 'flakeverdict-test-'));
 
 /**
  * The environment of a test, with these changes. A value of `undefined` takes the variable away,

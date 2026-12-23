@@ -1,4 +1,4 @@
-// What a report says to a person, once for every output. Text from outside flakehound is only ever
+// What a report says to a person, once for every output. Text from outside flakeverdict is only ever
 // a `Name`, a `Line.text` or a message, and each output escapes those with its one function.
 import { createHash } from 'node:crypto';
 import { failureRate } from '../analyze/confidence.js';
@@ -12,7 +12,7 @@ export interface Name {
   short?: string;
 }
 
-/** Fixed words of flakehound, and outside text. */
+/** Fixed words of flakeverdict, and outside text. */
 export type Span = string | Name;
 
 export interface Item {
@@ -134,7 +134,7 @@ function testDetail(test: ReportTest, report: Report): Span[] {
     return i === 0 || before === 'passed and failed on ' ? [fact] : ['; ', fact];
   });
   if (test.status === 'suspect') {
-    spans.push(`; to decide: flakehound rerun --test ${shortId(test.id)}`);
+    spans.push(`; to decide: flakeverdict rerun --test ${shortId(test.id)}`);
   }
   for (const partner of test.alsoFailsWith.slice(0, 3)) {
     spans.push(

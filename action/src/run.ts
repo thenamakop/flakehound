@@ -1,5 +1,5 @@
 // One step of the Action. Everything that reaches outside is in `deps`.
-import { UsageError } from '@flakehound/node';
+import { UsageError } from '@flakeverdict/node';
 import { type Inputs, readInputs } from './inputs.js';
 import { collect, full, report, startStep } from './steps.js';
 
@@ -18,7 +18,7 @@ export interface Deps {
 }
 
 const REASON =
-  'https://github.com/thenamakop/flakehound/blob/master/docs/designs/detection-model.md#95-token-and-permissions';
+  'https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#95-token-and-permissions';
 
 /** The exit code of the step. Only a wrong input and `gate` can make it fail (design 11.1). */
 export async function run(env: NodeJS.ProcessEnv, deps: Deps): Promise<number> {
@@ -51,7 +51,7 @@ export async function run(env: NodeJS.ProcessEnv, deps: Deps): Promise<number> {
     await { full, collect, report }[inputs.mode](step);
   } catch (error) {
     // Reporting never turns a green run red (design 11.1).
-    io.warn(`flakehound failed: ${(error as Error).message}`);
+    io.warn(`flakeverdict failed: ${(error as Error).message}`);
   }
   return 0;
 }

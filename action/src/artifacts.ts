@@ -1,6 +1,6 @@
 // The names of artifacts and of the files in them (design 8.7).
 import { createHash } from 'node:crypto';
-import type { JobKey } from '@flakehound/core';
+import type { JobKey } from '@flakeverdict/core';
 
 const hash = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 12);
@@ -23,10 +23,10 @@ export const artifactName = (
   attempt: number,
   id: string,
   passed = false,
-): string => `flakehound-${kind}-${key}-${attempt}-${id}${passed ? '-passed' : ''}`;
+): string => `flakeverdict-${kind}-${key}-${attempt}-${id}${passed ? '-passed' : ''}`;
 
 const NAME =
-  /^flakehound-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-[0-9a-f-]+?(-passed)?$/;
+  /^flakeverdict-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-[0-9a-f-]+?(-passed)?$/;
 
 export function parseName(
   name: string,

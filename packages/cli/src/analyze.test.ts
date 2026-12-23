@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readHistory } from '@flakehound/core';
+import { readHistory } from '@flakeverdict/core';
 import { describe, expect, test } from 'vitest';
 import { cli, environment, folder, REPORTS } from './testing.js';
 
@@ -223,7 +223,7 @@ describe('the rows of design 11.4', () => {
   test('an invalid config: 3, the reason, and nothing added to history', () => {
     const cwd = project({
       'a.xml': passing,
-      '.flakehound/config.json': JSON.stringify({
+      '.flakeverdict/config.json': JSON.stringify({
         identity: {
           aliases: [
             { from: ['s', 'c', 'a'], to: ['s', 'c', 'b'] },
@@ -234,7 +234,7 @@ describe('the rows of design 11.4', () => {
     });
     const { code, stderr } = cli(['analyze', 'a.xml', '--history', 'h.jsonl'], { cwd });
     expect(code).toBe(3);
-    expect(stderr).toContain('.flakehound/config.json: aliases form a loop');
+    expect(stderr).toContain('.flakeverdict/config.json: aliases form a loop');
     expect(() => readFileSync(join(cwd, 'h.jsonl'))).toThrow();
   });
 });
@@ -254,14 +254,14 @@ test('an --out that can not be written is wrong use: 2', () => {
   expect(stderr).toContain('could not write no/such/folder.txt');
 });
 
-test('an error of flakehound itself ends with 5, not with 1', () => {
+test('an error of flakeverdict itself ends with 5, not with 1', () => {
   const cwd = project({ 'a.xml': passing });
   // A fault put into the process, because no input is known to cause one.
   const fault = "data:text/javascript,JSON.stringify=()=>{throw new Error('boom')}";
   const env = { NODE_OPTIONS: `--import="${fault}"` };
   const { code, stderr } = cli(['analyze', 'a.xml'], { cwd, env });
   expect(code).toBe(5);
-  expect(stderr).toContain('flakehound itself failed:');
+  expect(stderr).toContain('flakeverdict itself failed:');
 });
 
 // Windows looks for a program in the working folder before PATH.

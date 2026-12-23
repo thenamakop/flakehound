@@ -19,7 +19,7 @@ test('packs the bundle, the texts and the package file, and nothing else', () =>
     'LICENSE',
     'README.md',
     'dist/THIRD-PARTY-NOTICES.txt',
-    'dist/flakehound.js',
+    'dist/flakeverdict.js',
     'package.json',
   ]);
 });

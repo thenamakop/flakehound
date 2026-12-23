@@ -226,7 +226,7 @@ export function readHistory(
     }
     const first: unknown = JSON.parse(lines[0] ?? 'null');
     if (isObject(first) && typeof first.v === 'number' && first.v > VERSION) {
-      return { skipped: 'history was written by a newer flakehound; update this one' };
+      return { skipped: 'history was written by a newer flakeverdict; update this one' };
     }
     const head = header(first, 'the header');
     const { generation: current, jobKey: wanted } = expected;

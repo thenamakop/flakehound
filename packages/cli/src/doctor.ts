@@ -1,4 +1,4 @@
-// `flakehound doctor`: why there is no answer yet, or why a name or a setting causes trouble
+// `flakeverdict doctor`: why there is no answer yet, or why a name or a setting causes trouble
 // (design 1.6, 3.3, 8.6, 8.8 and 9.6). It reads, and writes nothing.
 import { parseArgs } from 'node:util';
 import { createContext, Script } from 'node:vm';
@@ -11,7 +11,7 @@ import {
   runsNeeded,
   type Span,
   type UnstableName,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import {
   CONFIG_PATH,
   findReports,
@@ -21,7 +21,7 @@ import {
   projectRoot,
   readReports,
   shownName,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { asText, emit, emitJson, inMarkdown, inTerminal } from './output.js';
 
@@ -161,7 +161,7 @@ export async function doctorCommand(args: string[]): Promise<number> {
     if (repeats > 0) {
       lines.push([
         name,
-        `: ${repeats} tests are repeated as pytest-rerunfailures writes them, which hides the earlier failures; get evidence from job re-runs or \`flakehound rerun\``,
+        `: ${repeats} tests are repeated as pytest-rerunfailures writes them, which hides the earlier failures; get evidence from job re-runs or \`flakeverdict rerun\``,
       ]);
     }
   }

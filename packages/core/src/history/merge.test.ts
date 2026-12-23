@@ -137,11 +137,11 @@ describe('colliding records (design 2.6)', () => {
   test('two result sets of one run and attempt give the warning', () => {
     expect(collisions([run(1, null), run(2, null)])).toEqual([
       '2 result sets from job "test" in run 1000 (attempt 1) look identical.\n' +
-        "flakehound can't tell which environment each came from, so it ignored them for history.\n" +
-        'Fix: add this input to the flakehound step:\n' +
+        "flakeverdict can't tell which environment each came from, so it ignored them for history.\n" +
+        'Fix: add this input to the flakeverdict step:\n' +
         // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub expression syntax, shown as written
         '    environment: ${{ toJSON(matrix) }}\n' +
-        'If this job calls flakehound more than once, pass all report files to one call instead.',
+        'If this job calls flakeverdict more than once, pass all report files to one call instead.',
     ]);
   });
 

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const NAMES = ['TMPDIR', 'TEMP', 'TMP'] as const;
 
 export default function setup(): () => void {
-  const root = mkdtempSync(join(tmpdir(), 'flakehound-tests-'));
+  const root = mkdtempSync(join(tmpdir(), 'flakeverdict-tests-'));
   const before = NAMES.map((name) => process.env[name]);
   for (const name of NAMES) process.env[name] = root;
   return () => {

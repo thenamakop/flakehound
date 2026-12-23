@@ -1,11 +1,11 @@
-// `flakehound quarantine`, through the built bundle (ticket 26).
+// `flakeverdict quarantine`, through the built bundle (ticket 26).
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { shortId } from '@flakehound/core';
+import { shortId } from '@flakeverdict/core';
 import { expect, test } from 'vitest';
 import { cli, folder, write } from './testing.js';
 
-const FILE = '.flakehound/quarantine.json';
+const FILE = '.flakeverdict/quarantine.json';
 const SHORT = shortId(JSON.stringify(['s', 'c', 'a']));
 const REPORT = `<testsuites><testsuite name="s">
 <testcase classname="c" name="a" file="src/a.test.ts"><failure message="boom"/></testcase>

@@ -1,12 +1,12 @@
-// `flakehound gate`, through the built bundle (ticket 27, design 9.6 and 11.2).
+// `flakeverdict gate`, through the built bundle (ticket 27, design 9.6 and 11.2).
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
-import { formatQuarantine, type QuarantineEntry } from '@flakehound/core';
+import { formatQuarantine, type QuarantineEntry } from '@flakeverdict/core';
 import { describe, expect, test } from 'vitest';
 import { BUNDLE, cli, environment, FIXTURES, folder, git, repository, write } from './testing.js';
 
-const FILE = '.flakehound/quarantine.json';
+const FILE = '.flakeverdict/quarantine.json';
 const REPORT = join(FIXTURES, 'report.mjs');
 
 const entry = (name: string, change: Partial<QuarantineEntry> = {}): QuarantineEntry => ({
@@ -164,7 +164,7 @@ describe('where quarantine comes from', () => {
   test('name rules and aliases come from the base commit too', () => {
     const { cwd, commit } = repository(quarantine(entry('a')));
     const alias = { from: ['s', 'c', 'b'], to: ['s', 'c', 'a'] };
-    write(cwd, { '.flakehound/config.json': JSON.stringify({ identity: { aliases: [alias] } }) });
+    write(cwd, { '.flakeverdict/config.json': JSON.stringify({ identity: { aliases: [alias] } }) });
     const command = [process.execPath, REPORT, 'r.xml', '1', 'b=fail'];
     const { code } = cli(['gate', 'r.xml', '--base', commit, '--', ...command], { cwd });
     expect(code).toBe(1);
@@ -205,7 +205,7 @@ describe('where quarantine comes from', () => {
     const { cwd, commit } = repository(quarantine(entry('a')));
     write(cwd, { 'event.json': JSON.stringify(event).replace('BASE', commit) });
     // `HEAD` has no quarantine, so only the commit that the event names can turn this green.
-    git(cwd, 'rm', '--quiet', '-r', '.flakehound');
+    git(cwd, 'rm', '--quiet', '-r', '.flakeverdict');
     git(cwd, 'commit', '--quiet', '--message', 'without');
     const env = {
       GITHUB_ACTIONS: 'true',
@@ -396,7 +396,7 @@ describe('a package of a monorepo that wrote no report', () => {
 test('takes a negative --runner-exit as a separate word', () => {
   const { cwd } = written(['a=pass']);
   const { code, stdout } = cli(['gate', 'r.xml', '--runner-exit', '-1073741819'], { cwd });
-  expect(stdout).toContain('flakehound gate: fail (exit 1)');
+  expect(stdout).toContain('flakeverdict gate: fail (exit 1)');
   expect(code).toBe(1);
 });
 
@@ -485,7 +485,7 @@ describe('an error of gate itself', () => {
   // `--out .` can not be written, after the runner's result is known.
   test.each([0, 1, 7])('ends with the exit code of the runner, %i', (exit) => {
     const { code, stderr } = run(exit, ['a=fail'], { flags: ['--out', '.'] });
-    expect(stderr).toContain('flakehound failed');
+    expect(stderr).toContain('flakeverdict failed');
     expect(stderr).toContain('Quarantine was not applied');
     expect(code).toBe(exit);
   });

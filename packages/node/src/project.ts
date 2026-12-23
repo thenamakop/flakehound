@@ -17,7 +17,7 @@ import {
   readHistory,
   recordOnly,
   type Settings,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import { InputError, UsageError } from './errors.js';
 
 /**
@@ -205,7 +205,7 @@ export function parseConfig(text: string): Config {
   return { rules, aliases, generation, rulesHash };
 }
 
-export const CONFIG_PATH = '.flakehound/config.json';
+export const CONFIG_PATH = '.flakeverdict/config.json';
 
 /** A missing file is no error. A bad one is, and then nothing of it is used (design 11.4). */
 export function loadConfig(root: string): { config: Config; error: string | null } {

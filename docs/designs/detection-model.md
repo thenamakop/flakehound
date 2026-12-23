@@ -5,14 +5,14 @@
 
 ## Overview
 
-flakehound reads JUnit XML from any test runner and helps a developer with a red build answer one question: is this failure my change?
+flakeverdict reads JUnit XML from any test runner and helps a developer with a red build answer one question: is this failure my change?
 
 It answers in two layers:
 
 * **Status** describes a test from its history: flaky, suspect, broken, stable, or insufficient data.
 * **Verdict** describes one failure in one run: new failure on this PR, failing here with a flaky history, failed together and passed on re-run, flaky on this commit, or already failing on master.
 
-One rule outranks the others. Calling a real regression flaky can ship the regression, while missing a flake costs little. When the evidence is unclear, flakehound says so and does not say `flaky`.
+One rule outranks the others. Calling a real regression flaky can ship the regression, while missing a flake costs little. When the evidence is unclear, flakeverdict says so and does not say `flaky`.
 
 This document replaces sections 5 and 6 of the project plan, and section 7 where it differs (section 12). Numbers marked *tunable* are defaults that the Phase 7 benchmark will adjust.
 
@@ -23,7 +23,7 @@ This document replaces sections 5 and 6 of the project plan, and section 7 where
 Every later rule compares results of "the same test". Two mistakes are possible, and they cost different amounts:
 
 * **Two tests treated as one.** One passes, the other fails, and together they look like one flaky test. This is a false `flaky`, the expensive mistake.
-* **One test treated as two.** Its history is split, and flakehound learns more slowly. This is the cheap mistake.
+* **One test treated as two.** Its history is split, and flakeverdict learns more slowly. This is the cheap mistake.
 
 The rules below prefer the cheap mistake.
 
@@ -41,7 +41,7 @@ Each part goes through these steps, in this order:
 
 1. **Paths.** Where the dialect says a part is a file path, `\` becomes `/` and the checkout directory is removed from the front. This gives a test the same id on Windows and Linux. Stray whitespace is removed first, so that it can't hide the checkout directory. Test names are never treated as paths.
 2. **Text.** Convert to Unicode NFC, collapse each run of whitespace into one space, and trim.
-3. **Repository rules.** Apply the optional `identity.normalize` patterns from `.flakehound/config.json`, in the order written.
+3. **Repository rules.** Apply the optional `identity.normalize` patterns from `.flakeverdict/config.json`, in the order written.
 4. **Built-in rules.** Replace memory addresses and temporary paths. Names use a much shorter list than failure fingerprints, as the table below shows.
 5. **Length.** Cut a part longer than 1,000 characters (*tunable*) and add a hash of the full text, so two long names that differ only at the end stay different.
 
@@ -75,7 +75,7 @@ The address rule starts at 9 digits so that 32-bit constants keep their value.
 * Two tests that differ only in a constant of 9 or more hexadecimal digits, such as `0xDEADBEEFCAFE`, are merged and become ambiguous (section 1.5). The warning names the rule that merged them.
 * Memory addresses of 8 digits or fewer, as on 32-bit platforms, are not recognized.
 
-Changing the rules changes ids. Each run record therefore stores the version of the built-in rules and a hash of the repository rules. When these differ from the current ones, flakehound warns that affected tests start with a fresh history.
+Changing the rules changes ids. Each run record therefore stores the version of the built-in rules and a hash of the repository rules. When these differ from the current ones, flakeverdict warns that affected tests start with a fresh history.
 
 ### 1.4 What counts as a retry
 
@@ -86,7 +86,7 @@ Two results for one id are attempts of the same test only when there is explicit
 | A runner retry marker | A `flakyFailure` element inside a passing test |
 | Different CI attempts | The same run id with `run_attempt` 1 and 2 |
 | Different CI runs of the same commit | A push run and a nightly run |
-| Different rerun iterations | Iterations 3 and 4 of one `flakehound rerun` |
+| Different rerun iterations | Iterations 3 and 4 of one `flakeverdict rerun` |
 
 A dialect may treat repeated entries as retries only if the runner documents that it writes retries that way. Section 3 lists any dialect that does.
 
@@ -110,13 +110,13 @@ For an ambiguous id:
 
 Some names contain a value that changes every run and that the built-in rules do not recognize, such as `order 1734870000 is saved`. Each run then creates a new id, and none of them builds a history.
 
-flakehound groups ids into **families**. A family has the same `suite` and `classname`, and the same `name` after two changes: everything from the first `[` or `(` is removed, and the failure-fingerprint rules replace the volatile values that are left. Here every number is replaced, including the short ones that fingerprints keep, so `user 17 logs in` and `user 18 logs in` are one family. In the example, the family is `order <n> is saved`. Families are used only for this check and never as an id.
+flakeverdict groups ids into **families**. A family has the same `suite` and `classname`, and the same `name` after two changes: everything from the first `[` or `(` is removed, and the failure-fingerprint rules replace the volatile values that are left. Here every number is replaced, including the short ones that fingerprints keep, so `user 17 logs in` and `user 18 logs in` are one family. In the example, the family is `order <n> is saved`. Families are used only for this check and never as an id.
 
 A family is flagged as an unstable name when, across the last 10 runs, it has more than 20 ids that appear in exactly one run, and those ids are spread over at least 3 runs (all *tunable*). The spread keeps a new test with 25 parameters from being flagged on its first run.
 
 A single test with a random name adds only one new id per run, so it never reaches 20. A second trigger covers it: a family is also flagged when it appears in at least 5 of the last 10 runs and none of its ids appears in more than one run (*tunable*).
 
-The summary and `flakehound doctor` then show the family, a few sample names and a suggested `identity.normalize` pattern. Nothing is changed automatically.
+The summary and `flakeverdict doctor` then show the family, a few sample names and a suggested `identity.normalize` pattern. Nothing is changed automatically.
 
 Names that differ in ordinary words, such as `creates user Asha` and `creates user Ben`, are not detected.
 
@@ -153,14 +153,14 @@ report files ──► dialect layer ──► test results ──► run record
                                                         └──► history (section 8)
 ```
 
-One call of flakehound reads all the report files of one job and produces one **run record**. A project with several report files in a job should pass them all to one call.
+One call of flakeverdict reads all the report files of one job and produces one **run record**. A project with several report files in a job should pass them all to one call.
 
 | Term | Meaning |
 | --- | --- |
 | Attempt | One execution of one test, including a runner's retries |
 | Run | One CI workflow run, as seen by one job. Its re-runs and shards count as the same run |
 | Run attempt | The CI's own number for a re-run of that run |
-| Iteration | One execution of the command by `flakehound rerun`. A record of a `rerun` call keeps it in the `runAttempt` field |
+| Iteration | One execution of the command by `flakeverdict rerun`. A record of a `rerun` call keeps it in the `runAttempt` field |
 | Job key | Workflow, job and environment together |
 | Run record | Everything one job reported in one run attempt |
 
@@ -202,13 +202,13 @@ interface RunKey {
 }
 ```
 
-**Environment.** The user passes `environment: ${{ toJSON(matrix) }}`. flakehound removes the shard keys, sorts the remaining keys and uses the resulting JSON text. Without the input, or if nothing is left after removal, it uses the operating system and architecture.
+**Environment.** The user passes `environment: ${{ toJSON(matrix) }}`. flakeverdict removes the shard keys, sorts the remaining keys and uses the resulting JSON text. Without the input, or if nothing is left after removal, it uses the operating system and architecture.
 
 **Workflow and job.** `workflow` is the file path in `GITHUB_WORKFLOW_REF`, without the repository and the ref. `job` is `GITHUB_JOB`, which is the job's id in the file and not its display name. Renaming the file or the job id, or changing a matrix value, gives a new job key and a new history (section 8.8).
 
 **Shard.** The shard is the text of the removed keys: `shard`, `shardIndex`, `shardTotal`, `split`, `partition` and `node_index`. Shards of one job share a job key, so their evidence is pooled. `shardTotal` is on the list because it says how many shards there are, and going from 4 to 5 shards should not start a new history.
 
-**Workflow.** Because the workflow is part of the job key, a nightly run only adds evidence to the same history when `schedule` is a trigger of the existing test workflow. A separate nightly workflow has its own history. In a public repository, GitHub [turns off scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without repository activity, and flakehound's docs say so.
+**Workflow.** Because the workflow is part of the job key, a nightly run only adds evidence to the same history when `schedule` is a trigger of the existing test workflow. A separate nightly workflow has its own history. In a public repository, GitHub [turns off scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without repository activity, and flakeverdict's docs say so.
 
 ### 2.4 Run record
 
@@ -255,7 +255,7 @@ This keeps counts honest. Merging histories is a union of whole records, and the
 * **A "trusted" flag.** Whoever writes a record could set it. Trust is decided when a record is read, from the event, branch, head repository and commit of the workflow run that produced it (sections 8 and 9).
 * **Durations of tests that passed first time.** Only attempts in a row keep a duration, because the impact score needs the time of retries (section 6).
 
-**When there are no results.** If tests never ran or the report is missing, the record has `kind: "none"`. No test gets a pass or a failure from it. If the runner itself disappears, flakehound does not run either, so there is no record at all. The Action can only find that gap later through the CI's API.
+**When there are no results.** If tests never ran or the report is missing, the record has `kind: "none"`. No test gets a pass or a failure from it. If the runner itself disappears, flakeverdict does not run either, so there is no record at all. The Action can only find that gap later through the CI's API.
 
 ### 2.5 When two results may be compared
 
@@ -265,7 +265,7 @@ This table is the only route to definitive evidence. Rows are checked from top t
 | --- | --- |
 | Either is ambiguous, or comes from colliding records (section 2.6) | Never compared |
 | Same report, with a runner retry marker or repeated entries that section 3.5 accepts | Definitive |
-| Two iterations of one `flakehound rerun` call | Definitive |
+| Two iterations of one `flakeverdict rerun` call | Definitive |
 | Either is local | Never compared across calls, or with CI |
 | Either commit is unknown, or the commits differ | Statistics only (section 4) |
 | Same commit, workflow and job, different environment | Environment-dependent check only, never flaky |
@@ -290,14 +290,14 @@ For colliding records:
 
 * **One collision is enough for the whole raw window,** and the current run counts. No record of that job key is compared, for flakiness or anything else, and none adds to a status. Checking only the colliding records is not enough: if one of two matrix jobs is cancelled, its partner leaves a record that looks normal but may come from the other environment.
 * Their failures are still shown, and still count as failures.
-* flakehound prints a warning with the fix:
+* flakeverdict prints a warning with the fix:
 
 ```text
 2 result sets from job "test" in run 1658821493 (attempt 1) look identical.
-flakehound can't tell which environment each came from, so it ignored them for history.
-Fix: add this input to the flakehound step:
+flakeverdict can't tell which environment each came from, so it ignored them for history.
+Fix: add this input to the flakeverdict step:
     environment: ${{ toJSON(matrix) }}
-If this job calls flakehound more than once, pass all report files to one call instead.
+If this job calls flakeverdict more than once, pass all report files to one call instead.
 ```
 
 **Cost.** Until the input is added, such a project builds no history, and its tests show "insufficient data". Adding it changes the job key, so a clean history starts at once. A collision is visible only once both records can be read, so the first run may not show the warning. The quickstart example therefore includes the `environment` line.
@@ -392,7 +392,7 @@ Three details matter:
 
 ### 3.3 Retries by runner
 
-| Runner | How a retried test appears | Can flakehound see it? |
+| Runner | How a retried test appears | Can flakeverdict see it? |
 | --- | --- | --- |
 | cargo-nextest | `flakyFailure` or `flakyError` if it passed in the end; `rerunFailure` or `rerunError` if not | Yes |
 | Maven Surefire | The same four elements, when `rerunFailingTestsCount` is above 0 | Yes |
@@ -402,13 +402,13 @@ Three details matter:
 | Jest | Only the final result | **No** |
 | pytest with pytest-rerunfailures | One extra entry per rerun, with the same name and no failure element. The last entry has the result | **No.** The earlier failures are not written. The repeated id is ambiguous (section 1.5) and is never read as attempts |
 
-**What the setup guide recommends.** Turn on runner retries only where the report shows the earlier attempts: cargo-nextest, Maven Surefire, gotestsum, and Playwright with `includeRetries: true`. For Vitest, Jest and pytest, use job re-runs, the nightly run and `flakehound rerun` instead.
+**What the setup guide recommends.** Turn on runner retries only where the report shows the earlier attempts: cargo-nextest, Maven Surefire, gotestsum, and Playwright with `includeRetries: true`. For Vitest, Jest and pytest, use job re-runs, the nightly run and `flakeverdict rerun` instead.
 
-The guide also carries a warning: **retries that are already turned on in Vitest, Jest or pytest hide flaky tests from flakehound.** The test fails, passes on retry, and the report shows a pass. `doctor` can't detect this from a Vitest or Jest report.
+The guide also carries a warning: **retries that are already turned on in Vitest, Jest or pytest hide flaky tests from flakeverdict.** The test fails, passes on retry, and the report shows a pass. `doctor` can't detect this from a Vitest or Jest report.
 
 Real reports showed that Vitest's retry option and `jest.retryTimes` leave no trace. pytest-rerunfailures does: a rerun test appears more than once, and the suite's `tests` attribute is smaller than the number of entries. The entries look like passes, so a test that fails on every rerun is ambiguous too, not broken.
 
-**The repeats stay ambiguous.** An empty entry normally means a pass, so reading the repeats as attempts would label tests `flaky` falsely. When a pytest report shows this pattern, `doctor` says that pytest-rerunfailures hides the earlier failures, and to get evidence from job re-runs or `flakehound rerun` instead.
+**The repeats stay ambiguous.** An empty entry normally means a pass, so reading the repeats as attempts would label tests `flaky` falsely. When a pytest report shows this pattern, `doctor` says that pytest-rerunfailures hides the earlier failures, and to get evidence from job re-runs or `flakeverdict rerun` instead.
 
 ### 3.4 Reading attempts
 
@@ -467,11 +467,11 @@ Some runners report a problem outside any test as if it were a test case:
 | cargo-nextest | Suite starts with `@setup-script:` | A setup script |
 | Any | A `failure`, `error` or retry element directly in a `testsuite` or `testsuites` element | A failure that belongs to no test case. It takes the enclosing suite's name, if there is one |
 
-Vitest writes the entry of a failed hook after every test of its file and names it after the block: the whole title of an outermost block, and the inner title alone of a nested one. A failed entry with the title of any block in its file, at any level, is therefore treated as a hook. A title that holds ` > ` more than 7 times is not found this way. A test can have the same name. Such an entry is a test when a test that passed or was skipped comes after it. If none does, the two can't be told apart, and flakehound reads it as a failed hook: the build stays red and nothing is claimed about a test.
+Vitest writes the entry of a failed hook after every test of its file and names it after the block: the whole title of an outermost block, and the inner title alone of a nested one. A failed entry with the title of any block in its file, at any level, is therefore treated as a hook. A title that holds ` > ` more than 7 times is not found this way. A test can have the same name. Such an entry is a test when a test that passed or was skipped comes after it. If none does, the two can't be told apart, and flakeverdict reads it as a failed hook: the build stays red and nothing is claimed about a test.
 
-An entry of a kind in this table that has no failure or error, such as a setup script that passed, has nothing to show. flakehound counts these in the report's counts and does not warn about them. An entry that no row names, such as a `skipped` element outside a test case, is of an unknown kind. flakehound ignores it and says how many there were in one warning for each report file.
+An entry of a kind in this table that has no failure or error, such as a setup script that passed, has nothing to show. flakeverdict counts these in the report's counts and does not warn about them. An entry that no row names, such as a `skipped` element outside a test case, is of an unknown kind. flakeverdict ignores it and says how many there were in one warning for each report file.
 
-Some failed setup hooks are not in that table, because the runner writes them as a failed test. flakehound reads them as tests:
+Some failed setup hooks are not in that table, because the runner writes them as a failed test. flakeverdict reads them as tests:
 
 | Runner | A failed setup hook or fixture appears as |
 | --- | --- |
@@ -486,7 +486,7 @@ The entries in the table are **run problems**. They are shown, and they count as
 
 ### 3.7 Choosing the dialect
 
-Reports do not name the runner that wrote them. flakehound looks for signs that only one runner writes, set from real reports:
+Reports do not name the runner that wrote them. flakeverdict looks for signs that only one runner writes, set from real reports:
 
 | Dialect | Sign |
 | --- | --- |
@@ -546,7 +546,7 @@ Two views of the same records are used:
 | **Evidence** | Every attempt | Definitive evidence |
 | **Sample** | Only the first attempt of each test, and only from run attempt 1. Section 3.5 has the rule for repeated Go tests | Failure rates, streaks, `suspect`, `broken` and `stable` |
 
-The sample leaves out retries because they happen only after a failure. Counting them would distort the failure rate. In `flakehound rerun`, every iteration is a planned repeat, so every iteration counts.
+The sample leaves out retries because they happen only after a failure. Counting them would distort the failure rate. In `flakeverdict rerun`, every iteration is a planned repeat, so every iteration counts.
 
 ### 4.2 Definitive evidence
 
@@ -586,7 +586,7 @@ Settling each test separately handles mixed cases. If an outage hits a run that 
 
 A job that failed before any test ran is shown as "no tests ran: a broken build or an outage". It has no test results, so it changes no status.
 
-**Which rule wins.** Tests in a mass failure that pass on a runner retry follow this section and are not called "flaky on this commit". Inside one `flakehound rerun` call this section does not apply, because the runs are planned repeats on one machine (section 5.5).
+**Which rule wins.** Tests in a mass failure that pass on a runner retry follow this section and are not called "flaky on this commit". Inside one `flakeverdict rerun` call this section does not apply, because the runs are planned repeats on one machine (section 5.5).
 
 **Recurring groups.** If the same group of tests fails together in 3 or more workflow runs, it is a **recurring group** that may share a cause, not a series of outages. The failures that also have a pass on the same commit then count as definitive evidence, instead of being cleared as transient. Re-runs of one workflow run count once: an author who re-runs a job twice during one outage would otherwise turn the whole group flaky. Section 7.5 defines when two groups are the same.
 
@@ -610,7 +610,7 @@ The first rule that matches decides the status:
 * **An earlier pass does not block `broken`.** When a certificate expires, a test that passed on a commit in the morning fails on it from then on. A pass after the failures started does block it, because the test can still pass. This includes passes that add nothing to the sample, such as those of a Go test repeated on purpose. Commits are ordered by their first record, so a re-run of an older commit, from before the break, does not block it.
 * **Stable needs no fresh evidence against it.** Re-runs are not in the sample, so without this condition a test could be called `stable` right after it failed in a re-run.
 * **Stable is a measured claim.** It means "if this test fails at random, it very likely does so less than 2% of the time". It never means "not flaky".
-* **Suspect is never treated as a pass.** It comes with the number of runs needed and a suggested `flakehound rerun` command.
+* **Suspect is never treated as a pass.** It comes with the number of runs needed and a suggested `flakeverdict rerun` command.
 
 **What users see.** Most tests in a new project have no failures and too few runs, so listing each one would bury the report under thousands of rows. Tests are therefore shown like this:
 
@@ -651,7 +651,7 @@ The table below gives the chance that a test which fails at random with probabil
 | 0.20 | Plan | 82.1% | 87.0% | 94.7% | 98.6% | 99.9% |
 | 0.20 | 3 streaks | 17.7% | 70.9% | 99.8% | 100.0% | 100.0% |
 
-**What this costs.** With fewer than about 50 results, the streak rule finds less than the plan's rule. Finding flakes early is not its job: retry markers, re-runs of the same commit and `flakehound rerun` cover short histories. A test that was really broken and fixed three times in the window is also called suspect. That is acceptable, because `suspect` asks for more runs and excuses nothing.
+**What this costs.** With fewer than about 50 results, the streak rule finds less than the plan's rule. Finding flakes early is not its job: retry markers, re-runs of the same commit and `flakeverdict rerun` cover short histories. A test that was really broken and fixed three times in the window is also called suspect. That is acceptable, because `suspect` asks for more runs and excuses nothing.
 
 A minimum number of results is no longer needed, because three separate streaks already need at least five results. The Wilson interval is still used, to show how uncertain a failure rate is (section 5).
 
@@ -723,7 +723,7 @@ The report shows one line for the mass failure and one row for the regression. S
 
 ### 5.1 No single confidence score
 
-flakehound never shows one "confidence: 87%" number. It has three kinds of evidence, and each supports a different claim:
+flakeverdict never shows one "confidence: 87%" number. It has three kinds of evidence, and each supports a different claim:
 
 | Evidence | What may be claimed | How it is shown |
 | --- | --- | --- |
@@ -807,7 +807,7 @@ For n failures and no pass, the same reasoning gives the lowest likely failure r
 
 Three failures in a row, the rule for `broken`, only show that a test fails at least about 37% of the time. So `broken` can be wrong for a very flaky test. That is accepted, because `broken` excuses nothing, and one later pass on the same commit corrects it.
 
-### 5.5 `flakehound rerun`
+### 5.5 `flakeverdict rerun`
 
 Each selected test is decided separately, and `rerun` stops when all are decided. In this section, a run is one iteration:
 
@@ -818,7 +818,7 @@ Each selected test is decided separately, and `rerun` stops when all are decided
 | No pass | **Fails every time here** | After 14 runs, the number needed to see one pass if the test passed 20% of the time (*tunable*) |
 | Stopped before any of the above | **Undecided**, with the runs so far and the limit they support | At the time limit, at `--max-runs`, or when the user stops it |
 
-The command also gets the two values as the environment variables `FLAKEHOUND_RUN_INDEX` and `FLAKEHOUND_RUN_DIR`.
+The command also gets the two values as the environment variables `FLAKEVERDICT_RUN_INDEX` and `FLAKEVERDICT_RUN_DIR`.
 
 **Budget.** For a test with failures in history, the budget uses the low end of its interval as p, because planning with the observed rate would often stop too soon. The budget is never more than N:
 
@@ -1092,7 +1092,7 @@ With a short history and very flaky tests, some links will be accidental. With 2
 
 **Tests with the same start runs** have the same links to every other test, and are all linked to each other. So they are linked as one, with their number as its weight. This changes no cluster; it only keeps a large group of tests that always fail together from costing one link for every pair.
 
-**What is shown.** The tests, how often they failed together, and what they have in common: the same fingerprint, file, suite or environment. The wording is "these tests tend to fail together and may share a cause". flakehound does not name the cause.
+**What is shown.** The tests, how often they failed together, and what they have in common: the same fingerprint, file, suite or environment. The wording is "these tests tend to fail together and may share a cause". flakeverdict does not name the cause.
 
 A cluster is ranked as one entry with the sum of its impact scores (section 6). Its id is the id of its first test in sort order, so it stays the same as long as that test is a member.
 
@@ -1167,7 +1167,7 @@ The records in the file get two more checks:
 
 Condition 5 also covers a tag with the same name as the default branch. Whether such a tag push shows that name as its branch is **not confirmed: verify in Phase 5.** After a force push to the default branch, runs of the removed commits no longer count.
 
-**Resetting a history.** `history.generation` in `.flakehound/config.json` is a number, 1 by default. Files with another generation are ignored. Raising it starts a clean history, for example after a harmful dependency was removed.
+**Resetting a history.** `history.generation` in `.flakeverdict/config.json` is a number, 1 by default. Files with another generation are ignored. Raising it starts a clean history, for example after a harmful dependency was removed.
 
 `pull_request_target` runs fail the first condition. The branch name alone is not enough: a fork can also have a branch called `master`, but its runs have a different event and head repository. Nothing inside the file is used to decide trust.
 
@@ -1180,7 +1180,7 @@ Condition 5 also covers a tag with the same name as the default branch. Whether 
 
 **Earlier attempts of the current run are always read,** in every kind of run and before the steps above. A failure in attempt 1 and a pass in attempt 2 is the best evidence there is, and the run list may not show it yet.
 
-**A new project starts at once.** If the newest 20 **finished** runs have no flakehound artifact of any kind, the search ends there and a new history starts. Cancelled runs and runs in progress don't count toward these 20, because a burst of pushes could otherwise hide an existing history. The search asks about 10 runs at a time. If it reaches the time limit (section 10.4) after at least 20 runs without finding a full history, a new one starts as well. Otherwise a large project could time out on every run and never get a history. The price is that 20 or more failed reads in a row, followed by a timeout, lose an older history. That only makes answers slower, while a search that never ends would mean no history at all.
+**A new project starts at once.** If the newest 20 **finished** runs have no flakeverdict artifact of any kind, the search ends there and a new history starts. Cancelled runs and runs in progress don't count toward these 20, because a burst of pushes could otherwise hide an existing history. The search asks about 10 runs at a time. If it reaches the time limit (section 10.4) after at least 20 runs without finding a full history, a new one starts as well. Otherwise a large project could time out on every run and never get a history. The price is that 20 or more failed reads in a row, followed by a timeout, lose an older history. That only makes answers slower, while a search that never ends would mean no history at all.
 
 **Why not one search through all artifacts?** The API can list the artifacts of a repository, but it holds the files of every workflow. On one busy public project, 300 artifacts covered only 1.7 hours, so a search would miss a history from the day before.
 
@@ -1243,7 +1243,7 @@ Each test on a compacted list has one line of old counts:
 
 ### 8.6 Size limit
 
-The limit is set by `history-max-size` (*tunable*). When a file is too large, flakehound removes:
+The limit is set by `history-max-size` (*tunable*). When a file is too large, flakeverdict removes:
 
 1. the oldest runs in the raw window, which move into the old counts;
 2. if that is not enough, the old counts of tests that have never failed;
@@ -1261,12 +1261,12 @@ At 15 MB, the full window fits about 22,000 to 47,000 tests. The low number assu
 
 A trusted run reads, merges, adds its record, compacts and uploads at the end of the job. Doing these steps together keeps short the time in which another run can be missed.
 
-* **The artifact name** is `flakehound-history-<hash of the job key>-<run attempt>-<recordId>`. The random `recordId` makes it unique even when two matrix jobs look the same, so an upload can't fail because of its name (section 2.6).
-* **A trusted run that can't read the history uploads a record-only file,** named `flakehound-run-...`, instead of a history. This happens when the API fails or when none of the full histories it found can be read. If at least one was read, it uploads a full history as usual.
+* **The artifact name** is `flakeverdict-history-<hash of the job key>-<run attempt>-<recordId>`. The random `recordId` makes it unique even when two matrix jobs look the same, so an upload can't fail because of its name (section 2.6).
+* **A trusted run that can't read the history uploads a record-only file,** named `flakeverdict-run-...`, instead of a history. This happens when the API fails or when none of the full histories it found can be read. If at least one was read, it uploads a full history as usual.
 * **A record-only artifact of a job that had passed** when it was uploaded ends in `-passed`. The report job can't see the status of the test jobs, and needs it for the line "all tests passing" (section 11.6).
 * **Pull request runs also upload a record-only file,** and never a history. Only a re-run of the same workflow run reads it, to compare attempts. It affects verdicts on that pull request and nothing else. The trust check in section 8.3 keeps it out of the shared history, whatever its name or content.
-* **With a report job** (section 10.4), the test jobs upload record-only files, and the report job does the steps above once for all job keys. Its artifact is named `flakehound-history-all-<run attempt>-<recordId>` and holds one history file for each job key. If it can't read the history, it uploads the run's records as a record-only artifact.
-* **Permissions.** Reading needs `actions: read`. Without it, flakehound works without history and says how to add it.
+* **With a report job** (section 10.4), the test jobs upload record-only files, and the report job does the steps above once for all job keys. Its artifact is named `flakeverdict-history-all-<run attempt>-<recordId>` and holds one history file for each job key. If it can't read the history, it uploads the run's records as a record-only artifact.
+* **Permissions.** Reading needs `actions: read`. Without it, flakeverdict works without history and says how to add it.
 
 **What record-only files change.** The overlap simulation was repeated with 10% of the runs unable to read the history, using 1,200 runs and a raw window of 30 runs:
 
@@ -1298,7 +1298,7 @@ The docs recommend 14 days together with the nightly run. A nightly run makes a 
 
 ### 8.8 When something is wrong
 
-History problems never fail a job, and flakehound always says what happened:
+History problems never fail a job, and flakeverdict always says what happened:
 
 | Problem | What happens |
 | --- | --- |
@@ -1306,7 +1306,7 @@ History problems never fail a job, and flakehound always says what happened:
 | No history for this job, but other jobs of the workflow have one | "no history for job 'unit-tests'; the workflow has history for 'test'. Was the job renamed, or a matrix value changed?" Only the Action can say this: `doctor` can't see artifacts |
 | The upload fails, for example because the artifact storage is full | "history was not saved: <reason>". The next run continues from an older copy |
 | One file is damaged or too large to read safely | It is skipped with a warning, and the other files are used |
-| A file has a newer format version | It is skipped: "history was written by a newer flakehound; update this one". This run uploads a record-only file, so an old version never replaces newer data. After a downgrade, history stays off until the version is raised again or the generation is changed |
+| A file has a newer format version | It is skipped: "history was written by a newer flakeverdict; update this one". This run uploads a record-only file, so an old version never replaces newer data. After a downgrade, history stays off until the version is raised again or the generation is changed |
 | The API fails or times out before 20 runs were searched, or no history that was found can be read | The run continues without history and uploads a record-only file |
 
 The last row matters. If a run that could not read the history uploaded a nearly empty one, five such runs in a row would erase everything.
@@ -1320,8 +1320,8 @@ The last row matters. If a run that could not read the history uploaded a nearly
 | JUnit files, test names, failure messages | Never | Any pull request can put any text in them |
 | History artifacts from trusted runs (section 8.3) | For their meaning, not their format | The code of a trusted run wrote them, and its commit is on the default branch. They are still checked and escaped like any other file |
 | Record-only artifacts from a pull request | Only for that pull request | Its author controls the content |
-| `.flakehound/` files on the default branch | Yes | They were merged |
-| `.flakehound/` files changed in a pull request | See section 9.6 | The author may be hiding a failure |
+| `.flakeverdict/` files on the default branch | Yes | They were merged |
+| `.flakeverdict/` files changed in a pull request | See section 9.6 | The author may be hiding a failure |
 | Command-line options and Action inputs | Yes | They come from the workflow |
 
 ### 9.2 Reading files safely
@@ -1335,7 +1335,7 @@ The last row matters. If a run that could not read the history uploaded a nearly
 * it uses another encoding, or has bytes that are not valid in the one detected;
 * its XML declaration names a different encoding than the one detected. The message names both. There is one exception: UTF-16 with a byte order mark whose declaration says UTF-8 is accepted with a note. Windows PowerShell 5.1 writes such a file when `>` redirects a report, and the byte order mark leaves no doubt about the encoding.
 
-flakehound never guesses, because a wrong guess would silently change test names and split their history.
+flakeverdict never guesses, because a wrong guess would silently change test names and split their history.
 
 **Limits** (all *tunable*):
 
@@ -1357,9 +1357,9 @@ Lengths of attributes, failure text and id parts are counted in characters (UTF-
 
 A comment, CDATA section or processing instruction of any length is read. Only its start is held, so it costs no memory. A fingerprint (section 7.2) is made from at most the first 4,096 characters of a failure's text, so it does not change when a job's text is cut to that.
 
-Long failure text is cut. **A report that breaks any other limit is rejected as a whole.** Reading only the first part could hide the failures in the rest. The run record then says `unreadable-report`, and the job summary names the file and the limit. A rejected report is a tool error: flakehound warns, and the test runner's own result stands. It never turns a red build green (section 11).
+Long failure text is cut. **A report that breaks any other limit is rejected as a whole.** Reading only the first part could hide the failures in the rest. The run record then says `unreadable-report`, and the job summary names the file and the limit. A rejected report is a tool error: flakeverdict warns, and the test runner's own result stands. It never turns a red build green (section 11).
 
-**Artifacts.** flakehound reads only files with the names it expects from the zip. It never writes unzipped files to a path taken from the zip. It counts bytes while unzipping and stops at the limit, because the size written in a zip can be false. Every line is checked against the format before it is used.
+**Artifacts.** flakeverdict reads only files with the names it expects from the zip. It never writes unzipped files to a path taken from the zip. It counts bytes while unzipping and stops at the limit, because the size written in a zip can be false. Every line is checked against the format before it is used.
 
 **Names as keys.** Test names are used as keys only in a `Map`, never as properties of an object, so a test called `__proto__` is an ordinary test.
 
@@ -1374,8 +1374,8 @@ Text is stored as it is and escaped once, when it is written. Each kind of outpu
 | Terminal and CI log | Control characters, including color codes and line breaks, are made visible. On GitHub Actions, the workflow command rule below also applies |
 | JSON | The standard serializer |
 | Warnings and errors shown by GitHub (annotations) | The documented escaping for workflow commands: `%`, line breaks, and in properties also `:` and `,` |
-| Commands that flakehound suggests | They never contain text from a report. A test is named by its short id, the first 12 hexadecimal digits of the hash of its lookup key: `flakehound rerun --test 3f9a1c0d52e8` |
-| Step outputs | Only numbers, fixed words and paths chosen by flakehound. Never text from a report |
+| Commands that flakeverdict suggests | They never contain text from a report. A test is named by its short id, the first 12 hexadecimal digits of the hash of its lookup key: `flakeverdict rerun --test 3f9a1c0d52e8` |
+| Step outputs | Only numbers, fixed words and paths chosen by flakeverdict. Never text from a report |
 | Runner filters from `quarantine export` | Escaped for that runner's filter syntax and written to a file, never put into a command |
 
 **Characters that hide or reorder text,** such as right-to-left overrides and zero-width spaces, are replaced with a visible mark in every output for people. Otherwise a name could look like a different test. JSON keeps the original.
@@ -1405,7 +1405,7 @@ A secret that contains a table bar is the one case that a code span changes. Pha
 | Job summary | 1,000,000 bytes, because GitHub allows [1 MiB per step](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#step-isolation-and-limits) | Messages are left out first, then the least important rows: "and 340 more" |
 | Pull request comment | 60,000 characters. GitHub's own limit is believed to be 65,536 characters: **not confirmed, verify in Phase 5** | The least important rows are left out: "and N more" |
 
-**Workflow commands.** GitHub Actions reads lines such as `::error::` or `::add-mask::` in a log as commands. A test name could use this to fake an error or hide text. flakehound therefore prints report text only between a [`stop-commands`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands) line with a random token and the line that ends it. JSON output is the exception, because those two lines would stop a program from reading it. No line of the JSON starts with `::`, and `##[`, which starts a command anywhere in a line, is written as `##\u005b`.
+**Workflow commands.** GitHub Actions reads lines such as `::error::` or `::add-mask::` in a log as commands. A test name could use this to fake an error or hide text. flakeverdict therefore prints report text only between a [`stop-commands`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands) line with a random token and the line that ends it. JSON output is the exception, because those two lines would stop a program from reading it. No line of the JSON starts with `::`, and `##[`, which starts a command anywhere in a line, is written as `##\u005b`.
 
 ### 9.4 Secrets
 
@@ -1418,7 +1418,7 @@ A failure message can contain a secret, such as a connection string. GitHub's do
 | Files in artifacts | **Not mentioned** | No promise found in the pages above or in the [secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
 | Comments sent through the API | **Not mentioned** | Same |
 
-flakehound treats "not mentioned" as "not masked". This was read in the documentation and, for summaries, in the runner's source. It was not tested in a real run. flakehound can't mask secrets itself, because an action can't list the repository's secrets.
+flakeverdict treats "not mentioned" as "not masked". This was read in the documentation and, for summaries, in the runner's source. It was not tested in a real run. flakeverdict can't mask secrets itself, because an action can't list the repository's secrets.
 
 The history already stores no messages, only fingerprints (section 2.4). A fingerprint is a hash, so the text can't be read from it. A short or guessable message can still be confirmed by hashing guesses.
 
@@ -1441,27 +1441,27 @@ Test names are shown everywhere. A name that contains a secret will be published
 | --- | --- |
 | Job summary | None |
 | Reading history, and the start time of the job | `actions: read` |
-| Checking the commit of a history (section 8.3) on a private repository, and reading `.flakehound/` from a merged commit (section 9.6) | `contents: read` |
+| Checking the commit of a history (section 8.3) on a private repository, and reading `.flakeverdict/` from a merged commit (section 9.6) | `contents: read` |
 | Pull request comment | `pull-requests: write` |
 
 * Each feature that lacks its permission is turned off with a message that names the permission. The rest keeps working.
 * The token is sent only to the GitHub API. It is never printed, stored, or sent on when a download is redirected to another address.
-* **Pull requests from forks** get a read-only token. flakehound then writes only the job summary and says why there is no comment.
+* **Pull requests from forks** get a read-only token. flakeverdict then writes only the job summary and says why there is no comment.
 * **`pull_request_target` is not supported.** The Action stops with a warning, because this event gives untrusted code a chance to run with write access. A step with `mode: gate` fails instead.
-* **Editing a comment.** flakehound changes only a comment that has its hidden marker and was written by the account that the token belongs to. Anyone can write a comment that contains the marker.
-* **The marker** is `<!-- flakehound:v1 <hash> -->`. The hash is made from the workflow file and the job id; in `report` mode, those of the report job. Two workflows on one pull request therefore keep two comments, each updated on its own. The environment is not part of it, so matrix jobs without a report job share one comment (section 10.4).
+* **Editing a comment.** flakeverdict changes only a comment that has its hidden marker and was written by the account that the token belongs to. Anyone can write a comment that contains the marker.
+* **The marker** is `<!-- flakeverdict:v1 <hash> -->`. The hash is made from the workflow file and the job id; in `report` mode, those of the report job. Two workflows on one pull request therefore keep two comments, each updated on its own. The environment is not part of it, so matrix jobs without a report job share one comment (section 10.4).
 
 ### 9.6 Commands and settings
 
-**Commands.** `rerun --cmd` and `gate` run the command that the user wrote. The only values put into it are `{runDir}` and `{runIndex}`, which flakehound creates itself. Test names are never put into a command.
+**Commands.** `rerun --cmd` and `gate` run the command that the user wrote. The only values put into it are `{runDir}` and `{runIndex}`, which flakeverdict creates itself. Test names are never put into a command.
 
 **Slow patterns.** An `identity.normalize` pattern can be written so that it takes extremely long on some names. This can only slow down the job of the person who wrote it. Names are cut before the built-in rules, and `doctor` times each pattern on long sample names.
 
-**Quarantine entries** are written by people only. flakehound never adds, renews or suggests to merge one by itself. Each entry in `.flakehound/quarantine.json` has the three-part `id`, the source `file` if the report names one, a `reason`, an `owner`, `addedAt` and `expiresAt`. The expiry date is required.
+**Quarantine entries** are written by people only. flakeverdict never adds, renews or suggests to merge one by itself. Each entry in `.flakeverdict/quarantine.json` has the three-part `id`, the source `file` if the report names one, a `reason`, an `owner`, `addedAt` and `expiresAt`. The expiry date is required.
 
 **An entry must match the file too.** `gate` sees the report of one shard, so it can't know that a test in another shard has the same id. An entry therefore applies only if its `file` equals the file in the report, or if neither has one. For Jest without `addFileAttribute`, an id does not say which file a test is in, so no entry applies, and the message names the setting.
 
-**Where `gate` reads `.flakehound/` from.** A pull request can break a test and add a quarantine entry for it in the same change. An alias can do the same less visibly, by giving the broken test the id of a test that is already quarantined. Every form of `gate` therefore reads the files from a commit that the change can't edit, and **never from the working tree**:
+**Where `gate` reads `.flakeverdict/` from.** A pull request can break a test and add a quarantine entry for it in the same change. An alias can do the same less visibly, by giving the broken test the id of a test that is already quarantined. Every form of `gate` therefore reads the files from a commit that the change can't edit, and **never from the working tree**:
 
 | `gate` runs on | Commit |
 | --- | --- |
@@ -1471,8 +1471,8 @@ Test names are shown everywhere. A name that contains a secret will be published
 | Any other branch or tag | The newest commit of the default branch, read through the API |
 | Another CI system, or a local machine | The commit given with `--base <commit>`. Without it, the quarantine counts as empty, and the message says how to add it |
 
-* **From git objects.** If the checkout contains the commit, `gate` uses `git show <commit>:.flakehound/...` with `GIT_NO_REPLACE_OBJECTS=1`. Without that setting, a test could run `git replace` and make the same commit show other content. If the checkout doesn't contain it, the API is used (section 10.4).
-* **Before the tests.** `flakehound gate -- <command>` fixes the commit id before it starts the command, and reads the files at that point if the checkout contains the commit. If it needs the API, it asks only after a test has failed. That is safe, because the content of a commit id can't change.
+* **From git objects.** If the checkout contains the commit, `gate` uses `git show <commit>:.flakeverdict/...` with `GIT_NO_REPLACE_OBJECTS=1`. Without that setting, a test could run `git replace` and make the same commit show other content. If the checkout doesn't contain it, the API is used (section 10.4).
+* **Before the tests.** `flakeverdict gate -- <command>` fixes the commit id before it starts the command, and reads the files at that point if the checkout contains the commit. If it needs the API, it asks only after a test has failed. That is safe, because the content of a commit id can't change.
 * **If the files can't be read,** the quarantine counts as empty.
 * **A re-run uses the same event,** so an entry that was removed in the meantime can still apply until the pull request gets a new commit. Its expiry date still counts.
 
@@ -1513,7 +1513,7 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 | Under 15 s added to a job with 10,000 tests | 0.83 s of local work, leaving about 14 s for the network | 24.24 | Local part measured. Network: not measured yet, Phase 5 | Likely (10.4) |
 | HTML report under 2 MB for 10,000 tests × 100 runs | 0.06 MB of data for 158 listed tests, and at most 1 MB of messages | 24.24 | Measured, data only | Yes, with the limits in 10.5 |
 | No console errors in the HTML report | | | Phase 6 | Not a size or speed |
-| `flakehound --version` p50 published | 69 ms, median of 10; an empty Node script takes 53 ms; 105 ms through the npm shim on Windows. Runs on the same laptop differed by up to 18 ms | 24.21 | Measured, installed package | No limit is set |
+| `flakeverdict --version` p50 published | 69 ms, median of 10; an empty Node script takes 53 ms; 105 ms through the npm shim on Windows. Runs on the same laptop differed by up to 18 ms | 24.21 | Measured, installed package | No limit is set |
 | Correctness, coverage, security, platforms | | | Phases 2 to 8 | Not affected by storage |
 
 **Why analysis is cheap.** Passes are not stored one by one (section 2.4). 2,000,000 results become 200 records with rows only for tests that did not simply pass.
@@ -1576,12 +1576,12 @@ In the prototype, `sax` 2.0.0 needed 0.17 s where `saxes` 6.0.0 needed 0.46 s fo
 **Choosing the parser.** Phase 2 builds a prototype with each candidate. A parser must pass all of these:
 
 1. It streams and stays within the memory budget above.
-2. It lets flakehound reject a `DOCTYPE` before anything is expanded, and it never opens files or network addresses. **The prototype must show with a test that the parser reports a `DOCTYPE` before any entity declared in it is used.**
+2. It lets flakeverdict reject a `DOCTYPE` before anything is expanded, and it never opens files or network addresses. **The prototype must show with a test that the parser reports a `DOCTYPE` before any entity declared in it is used.**
 3. It reports malformed XML with line and column and never repairs it silently.
 4. The limits on depth and attribute length (section 9.2) can stop it while it reads.
 5. It is plain JavaScript with a permissive license, at most one dependency and no open security advisory.
 
-Among the parsers that pass, speed decides, then bundle size. The age of the last release does not rule a parser out. If neither `sax` nor `saxes` passes, the choice goes back to the maintainer. flakehound does not write its own parser.
+Among the parsers that pass, speed decides, then bundle size. The age of the last release does not rule a parser out. If neither `sax` nor `saxes` passes, the choice goes back to the maintainer. flakeverdict does not write its own parser.
 
 The prototype chose `saxes` ([ADR 0014](../adr/0014-saxes-xml-parser.md)). `saxes` collects each CDATA section and comment whole, so the reader shortens what it holds while it reads (section 9.2).
 
@@ -1598,7 +1598,7 @@ Local work for one job with 10,000 tests:
 | Write and zip | 0.25 s |
 | **Total** (measured as a whole) | **0.83 s** |
 
-The downloads are 5 × 0.72 MB = 3.6 MB for one job, and 20 × 1.75 MB = 35 MB with 4 shards. All network work together gets a time limit of 10 s (*tunable*). After that, flakehound continues without history and uploads a record-only file (section 8.7), unless it had already searched 20 runs without finding a full history. In that case it starts a new one (section 8.3).
+The downloads are 5 × 0.72 MB = 3.6 MB for one job, and 20 × 1.75 MB = 35 MB with 4 shards. All network work together gets a time limit of 10 s (*tunable*). After that, flakeverdict continues without history and uploads a record-only file (section 8.7), unless it had already searched 20 runs without finding a full history. In that case it starts a new one (section 8.3).
 
 **Requests are the tighter limit.** GitHub allows the workflow token [1,000 API requests per hour for the whole repository](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). The table below was counted from the design, not measured, so it does not depend on the Node version:
 
@@ -1615,12 +1615,12 @@ With 6 environments and 4 shards, one run per hour would use almost the whole li
 
 | Project | Setup |
 | --- | --- |
-| One job (quickstart) | The flakehound step does everything (`mode: full`, the default) |
-| Matrix or shards (recommended there, on its own docs page) | Each test job runs flakehound with `mode: collect`, which only uploads its record-only file. One final job with `mode: report` reads the history once, merges all records, writes one summary and one comment, and uploads one artifact with a history file for each job key |
+| One job (quickstart) | The flakeverdict step does everything (`mode: full`, the default) |
+| Matrix or shards (recommended there, on its own docs page) | Each test job runs flakeverdict with `mode: collect`, which only uploads its record-only file. One final job with `mode: report` reads the history once, merges all records, writes one summary and one comment, and uploads one artifact with a history file for each job key |
 
 The final job needs 18 requests per run, and one more for each test job, to download its record. Each test job needs one, for its own start time. That gives the last column. `gate` comes on top of that. The matrix setup also stops matrix jobs from overwriting each other's comment, and shards no longer multiply the storage in section 8.7. The cost is one more job in the workflow file, and results that appear only when all test jobs have finished.
 
-**`gate` stays in each test job,** because it needs that job's own result. It needs `.flakehound/` from the commit that section 9.6 names:
+**`gate` stays in each test job,** because it needs that job's own result. It needs `.flakeverdict/` from the commit that section 9.6 names:
 
 1. If the checkout contains that commit, it reads the files from git. This costs no request.
 2. Otherwise it uses the API, with 2 requests per job.
@@ -1648,7 +1648,7 @@ The full text is still in the runner's own report.
 
 * **Nothing fails a build by default.** `gate` is a separate step that the user adds.
 * **In the Action, only `gate` can fail a build or excuse a failure.** Every other step reports and ends with success. On the command line, `analyze` and `rerun` also use codes 2 to 5. A CI step that runs them directly then fails even if all tests passed, and the docs show how to allow that. No command except `gate` can turn a red build green.
-* **An error in flakehound never turns a red build green.**
+* **An error in flakeverdict never turns a red build green.**
 * **Every message says what happened, what it means for the result, and what to do next.**
 
 | Exit code | Meaning |
@@ -1658,11 +1658,11 @@ The full text is still in the runner's own report.
 | 2 | Wrong use of the command line, or a missing or wrong input of the Action |
 | 3 | An input file is missing, damaged or over a limit |
 | 4 | `rerun` stopped with at least one test undecided |
-| 5 | flakehound itself failed. For `gate`: only if the runner's result is not known |
+| 5 | flakeverdict itself failed. For `gate`: only if the runner's result is not known |
 
 The Action's reporting step always ends with success and shows problems as warnings, with one exception: an input with a wrong value fails the step with 2 before any work. A mistyped `mode: gate` must not end with success. An Action step with `gate` uses the codes in the next table.
 
-**flakehound's own errors.** `analyze`, `rerun`, `report` and `doctor` end with 5, because Node's usual code after a crash is 1, which means "policy failure" here. `gate` is different: it prints the error and ends with the test runner's own exit code, never adjusted for quarantine. In the Action, where only the outcome is known, it ends with 1 for `failure` and 0 for `success`. It uses 5 only when the result is not known at all. An error in `gate` therefore changes nothing in either direction.
+**flakeverdict's own errors.** `analyze`, `rerun`, `report` and `doctor` end with 5, because Node's usual code after a crash is 1, which means "policy failure" here. `gate` is different: it prints the error and ends with the test runner's own exit code, never adjusted for quarantine. In the Action, where only the outcome is known, it ends with 1 for `failure` and 0 for `success`. It uses 5 only when the result is not known at all. An error in `gate` therefore changes nothing in either direction.
 
 There is one exception. A `gate` process that is killed from outside, for example because memory ran out, can't choose its code. The step is then red even if the tests passed.
 
@@ -1678,9 +1678,9 @@ There are three ways to use it. The docs recommend the first:
 
 | Way | Runner's result | How freshness is proven |
 | --- | --- | --- |
-| `flakehound gate -- <test command>` | `gate` runs the command itself | It notes the time before it starts the command |
+| `flakeverdict gate -- <test command>` | `gate` runs the command itself | It notes the time before it starts the command |
 | Action step with `mode: gate` and `test-outcome` (example below) | From the input | The start time of the job, read with one API request |
-| `flakehound gate --runner-exit <code>` | From the option | Only with `--started-at <ISO time>`. Without it, quarantine is advice only |
+| `flakeverdict gate --runner-exit <code>` | From the option | Only with `--started-at <ISO time>`. Without it, quarantine is advice only |
 
 The command line works without `continue-on-error`: the exit code of `gate` is the result of the step. A step in the Action can't change the result of an earlier step, so there the test step needs `continue-on-error: true`, and `gate` decides:
 
@@ -1699,14 +1699,14 @@ steps:
 
   - name: Report
     if: ${{ !cancelled() }}
-    uses: thenamakop/flakehound@v0
+    uses: thenamakop/flakeverdict@v0
     with:
       reports: reports/*.xml
       environment: ${{ toJSON(matrix) }}
 
   - name: Gate
     if: ${{ !cancelled() }}
-    uses: thenamakop/flakehound@v0
+    uses: thenamakop/flakeverdict@v0
     with:
       mode: gate
       reports: reports/*.xml
@@ -1748,11 +1748,11 @@ The table below refers to four rules:
 | Rejected report | "report.xml was rejected: <reason>. Quarantine does not apply". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | Old report | "report.xml is older than this test run, so it was rejected". Same order | 0, 1, 3 | No. Only by adding red if not given |
 | Several reports, and one is old or was rejected, or one name or pattern matches no file | Results from the others, and that file by name. Quarantine does not apply. The code is for no other failure, in the same order | 0, 1, 3 | No. Only by adding red if not given |
-| The report's age is unknown, and every reported failure is quarantined | "quarantine is shown as advice only, because the report could be from an earlier run; use `flakehound gate -- <command>` or --started-at" | 1 | No, stays red |
+| The report's age is unknown, and every reported failure is quarantined | "quarantine is shown as advice only, because the report could be from an earlier run; use `flakeverdict gate -- <command>` or --started-at" | 1 | No, stays red |
 | No report found | "no report matches reports/*.xml". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | The runner passed, but the report shows a failure | "the runner passed, but the report has N failures; is it an old file?" | 0 | No, stays green |
 | A new flaky test, with `--fail-on-new-flaky` | "new flaky test: ..., and --fail-on-new-flaky is set". This wins over quarantine | 1 | **Yes, green to red,** because the user asked for it |
-| `gate` itself has an error | "flakehound failed: <reason>. Quarantine was not applied" | The runner's own code. If it is not known, 5 | No. Only by adding red if not known |
+| `gate` itself has an error | "flakeverdict failed: <reason>. Quarantine was not applied" | The runner's own code. If it is not known, 5 | No. Only by adding red if not known |
 
 These cases decide whether a failure counts as quarantined:
 
@@ -1760,7 +1760,7 @@ These cases decide whether a failure counts as quarantined:
 | --- | --- | --- | --- |
 | The quarantine entry has expired | "quarantine for ... expired on 2026-12-01" | 1 | No, stays red |
 | The entry was added in this pull request | "this failure would be quarantined once the entry is on the base branch; merging this PR with this test red is expected" | 1 | No, stays red |
-| `.flakehound/` can't be read from the merged commit, or the quarantine file is damaged | "quarantine could not be read, so it was treated as empty" | 1 if a test failed | No, stays red |
+| `.flakeverdict/` can't be read from the merged commit, or the quarantine file is damaged | "quarantine could not be read, so it was treated as empty" | 1 if a test failed | No, stays red |
 | The failing test has an ambiguous id | "quarantine does not apply: 2 tests share this id" | 1 | No, stays red |
 | The entry names another source file, or the report can't show the file (section 9.6) | "quarantine does not apply: the entry is for src/a.test.ts" | 1 | No, stays red |
 | The merged commit is not known, outside GitHub Actions | "quarantine was not applied; add --base <commit>" | 1 if a test failed | No, stays red |
@@ -1810,7 +1810,7 @@ Here the exit code is that of `analyze` on the command line. The Action shows th
 | Matrix jobs that look the same | The warning from section 2.6, with the line to add | 0 | No |
 | Not enough runs | "n passes in a row so far, N needed" | 0 | No |
 | An unsettled mass failure | "a real break or an outage; re-run to tell" | 0 | No |
-| Invalid `.flakehound/config.json`, such as an alias loop | File and reason. The run is shown without these settings and is not added to history, because its ids could be wrong | 3 | No |
+| Invalid `.flakeverdict/config.json`, such as an alias loop | File and reason. The run is shown without these settings and is not added to history, because its ids could be wrong | 3 | No |
 
 ### 11.5 History
 
@@ -1827,7 +1827,7 @@ History problems never change an exit code:
 | History can't be downloaded or read | "history unavailable: <reason>. This run was saved and will be added later" | 0 | No |
 | Request limit reached | The same, with a link to the matrix setup (section 10.4) | 0 | No |
 | Missing `actions: read` | "add actions: read to use history" | 0 | No |
-| Written by a newer version | "history was written by a newer flakehound; update this one" | 0 | No |
+| Written by a newer version | "history was written by a newer flakeverdict; update this one" | 0 | No |
 | Over the size limit | "history holds 90 of 200 runs because of the size limit; raise history-max-size" | 0 | No |
 
 ### 11.6 Pull requests and `rerun`
@@ -1863,10 +1863,10 @@ As in 11.4, a CI step that runs `rerun` directly fails with the codes below.
 These are accepted, and the user documentation lists them:
 
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
-* **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakehound gate -- <test command>` does not have this gap and is recommended.
+* **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakeverdict gate -- <test command>` does not have this gap and is recommended.
 * **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 7 runs per hour on pull requests, or 11 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
 * **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
-* **Git LFS set up only in the repository** (`git lfs install --local`). When flakehound asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
+* **Git LFS set up only in the repository** (`git lfs install --local`). When flakeverdict asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
 * **A Go job whose re-run passed counts as a lost run.** A gotestsum report does not show what the runner decided, so a test with one failed entry counts as failed (section 3.5). With `--rerun-fails` the job may well have passed, and the impact score (section 6.2) then charges the whole job time instead of the time of the re-run. It can overstate what such a test costs, and it changes no status.
 
 ## 12. Scope
@@ -1879,7 +1879,7 @@ These are entries for the roadmap:
 | --- | --- | --- |
 | `--git` mode: check whether a test or its imports changed between two results | 6.2 | It was meant to keep real regressions from looking like flakiness. Counting failure streaks (section 4.5) already does most of that, because a bug and its fix make only one streak |
 | Order-dependence hint: a test that fails only when the full suite runs | 6.7 | It needs runs of single tests, and `rerun` can't do that for every runner |
-| History on other CI systems, such as GitLab or Jenkins | 2 | flakehound can't check there which runs to trust. Single reports, `rerun` and `gate --base` work anywhere. Results saved with `--history` count as local, so two CI runs of one commit are never compared. The docs say so |
+| History on other CI systems, such as GitLab or Jenkins | 2 | flakeverdict can't check there which runs to trust. Single reports, `rerun` and `gate --base` work anywhere. Results saved with `--history` count as local, so two CI runs of one commit are never compared. The docs say so |
 | Settings for the environment: an `environment-key` that replaces the default, and a list of further matrix keys to ignore | none | The `environment` input already names the environment, and nobody has needed more |
 
 ### 12.2 Carried over from section 7 of the plan

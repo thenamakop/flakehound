@@ -1,4 +1,4 @@
-// `flakehound doctor`, through the built bundle (ticket 28).
+// `flakeverdict doctor`, through the built bundle (ticket 28).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -57,7 +57,7 @@ test('says that hidden retries can not be seen', () => {
 test('points to job re-runs when a pytest report shows rerun repeats', () => {
   const { stdout } = cli(['doctor', `${REPORTS}/pytest/retry.xml`]);
   expect(stdout).toContain('pytest-rerunfailures');
-  expect(stdout).toContain('job re-runs or `flakehound rerun`');
+  expect(stdout).toContain('job re-runs or `flakeverdict rerun`');
   expect(cli(['doctor', `${REPORTS}/pytest/main.xml`]).stdout).not.toContain(
     'pytest-rerunfailures',
   );
@@ -91,7 +91,7 @@ test('names a slow pattern, and ends', () => {
   ];
   write(cwd, {
     'r.xml': xml('a'),
-    '.flakehound/config.json': JSON.stringify({ identity: { normalize } }),
+    '.flakeverdict/config.json': JSON.stringify({ identity: { normalize } }),
   });
   const { code, stdout } = cli(['doctor', 'r.xml'], { cwd });
   expect(code).toBe(0);
@@ -103,7 +103,7 @@ test('says when the reports are read without the name rules', () => {
   const cwd = folder();
   write(cwd, {
     'r.xml': xml('a'),
-    '.flakehound/config.json': JSON.stringify({
+    '.flakeverdict/config.json': JSON.stringify({
       identity: { normalize: [{ pattern: '(a+)+$', replace: 'a' }] },
     }),
   });
@@ -132,7 +132,7 @@ test('on GitHub, says when a job seems to have been renamed', () => {
 
 test.each([
   ['a damaged history', 'h.jsonl', '{', 'h.jsonl'],
-  ['a damaged config', '.flakehound/config.json', '{', '.flakehound/config.json'],
+  ['a damaged config', '.flakeverdict/config.json', '{', '.flakeverdict/config.json'],
 ])('%s is an input error', (_, path, content, said) => {
   const cwd = folder();
   write(cwd, { [path]: content });
@@ -144,7 +144,7 @@ test.each([
 
 test('changes nothing', () => {
   const cwd = history([['a'], ['b']]);
-  write(cwd, { '.flakehound/config.json': '{"history":{"generation":2}}' });
+  write(cwd, { '.flakeverdict/config.json': '{"history":{"generation":2}}' });
   const before = snapshot(cwd);
   cli(['doctor', 'r.xml', '--history', 'h.jsonl'], { cwd });
   expect(snapshot(cwd)).toEqual(before);

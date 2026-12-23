@@ -1,4 +1,4 @@
-// `flakehound quarantine add`, `remove` and `list` (design 9.6). No other command writes the file.
+// `flakeverdict quarantine add`, `remove` and `list` (design 9.6). No other command writes the file.
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -14,7 +14,7 @@ import {
   type QuarantineEntry,
   shortId,
   testName,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import {
   findReports,
   InputError,
@@ -23,7 +23,7 @@ import {
   readReports,
   save,
   UsageError,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { emit, emitJson, note } from './output.js';
 import { QUARANTINE_PATH, readQuarantine, today } from './trusted.js';

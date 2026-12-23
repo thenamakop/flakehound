@@ -13,7 +13,7 @@ import {
   renderMarkdown,
   type Settings,
   type Shown,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import {
   type Config,
   emptyHistory,
@@ -21,7 +21,7 @@ import {
   projectRoot,
   readerWarnings,
   shownWith,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import { type Api, githubApi } from './api.js';
 import { keyName } from './artifacts.js';
 import { writeComment } from './comment.js';
@@ -54,7 +54,7 @@ export interface Step {
   api: Api;
   root: string;
   config: Config;
-  /** Why `.flakehound/config.json` was not used. */
+  /** Why `.flakeverdict/config.json` was not used. */
   configError: string | null;
   settings: Settings;
 }
@@ -271,7 +271,7 @@ async function comment(
   const about = `commit ${sha}, ${run}, which has the full summary`;
   const text = failed
     ? renderMarkdown(reports, 'comment', [about, ...notes])
-    : `## flakehound\n\nall tests passing in the latest run${own.map((n) => ` (${n})`).join('')}\n\n${about}\n`;
+    : `## flakeverdict\n\nall tests passing in the latest run${own.map((n) => ` (${n})`).join('')}\n\n${about}\n`;
   // Its own time limit: the search may have used all of the step's.
   const api = githubApi({
     url: context.apiUrl,
@@ -350,10 +350,10 @@ export async function report(step: Step): Promise<void> {
   problems.push(...sent.warnings);
   if (sent.sent.length === 0) {
     problems.push(
-      'no results from test jobs: each needs the flakehound step with mode: collect, and this job needs them in `needs`',
+      'no results from test jobs: each needs the flakeverdict step with mode: collect, and this job needs them in `needs`',
     );
     for (const problem of problems) deps.io.warn(problem);
-    await deps.io.summary(`## flakehound\n\n${problems.join('\n\n')}\n`);
+    await deps.io.summary(`## flakeverdict\n\n${problems.join('\n\n')}\n`);
     return;
   }
   for (const problem of problems) deps.io.warn(problem);

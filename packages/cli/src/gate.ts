@@ -1,4 +1,4 @@
-// `flakehound gate`: known flaky tests stop blocking a build, and a red build never turns green
+// `flakeverdict gate`: known flaky tests stop blocking a build, and a red build never turns green
 // without proof (design 9.6 and 11.2, ADR 0011). The decision itself is in the core.
 import { appendFileSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,7 +23,7 @@ import {
   testName,
   testsFailed,
   type Verdict,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 import {
   emptyHistory,
   fallback,
@@ -36,7 +36,7 @@ import {
   readReports,
   shownName,
   UsageError,
-} from '@flakehound/node';
+} from '@flakeverdict/node';
 import { localRecord } from './analyze.js';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { asText, emit, emitJson, inMarkdown, inTerminal, note } from './output.js';
@@ -69,7 +69,7 @@ function timeOf(text: string): number {
 
 /** Now, as the file system writes it. Its clock can lag behind the clock of the process. */
 function fileTime(): number {
-  const folder = mkdtempSync(join(tmpdir(), 'flakehound-gate-'));
+  const folder = mkdtempSync(join(tmpdir(), 'flakeverdict-gate-'));
   try {
     const mark = join(folder, 'start');
     writeFileSync(mark, '');
@@ -185,7 +185,7 @@ function headline(
       return one('quarantine does not apply, because a report could not be used');
     case 'age-unknown':
       return one(
-        'quarantine is shown as advice only, because the report could be from an earlier run; use `flakehound gate -- <command>` or --started-at',
+        'quarantine is shown as advice only, because the report could be from an earlier run; use `flakeverdict gate -- <command>` or --started-at',
       );
     case 'advice-only':
       return one("quarantine is shown as advice only, because the runner's result was not given");
@@ -284,7 +284,7 @@ export async function gateCommand(args: string[]): Promise<number> {
     ({ code: exitCode, startedAt } = ran);
   }
   const known = command !== null || given !== undefined;
-  // From here on, an error of flakehound ends with the runner's own code.
+  // From here on, an error of flakeverdict ends with the runner's own code.
   fallback.code = gate({
     runner: !known ? 'unknown' : exitCode === 0 ? 'passed' : 'other',
     report: 'missing',
@@ -429,7 +429,7 @@ export async function gateCommand(args: string[]): Promise<number> {
     return decision.code;
   }
   const outcome = decision.code === 0 ? 'pass' : 'fail';
-  const tail = `flakehound gate: ${outcome} (exit ${decision.code})`;
+  const tail = `flakeverdict gate: ${outcome} (exit ${decision.code})`;
   const render = format === 'md' ? inMarkdown : inTerminal;
   const body = lines.map((spans) => `${render(spans)}${format === 'md' ? '  ' : ''}`);
   emit(`${[...body, tail].join('\n')}\n`, values.out);
@@ -444,7 +444,7 @@ function toSummary(main: Span[][], matched: readonly ReportedFailure[]): void {
   try {
     appendFileSync(
       path,
-      `**flakehound gate:** ${main.map(inMarkdown).join(' ')}\n\n${names.join('\n')}\n`,
+      `**flakeverdict gate:** ${main.map(inMarkdown).join(' ')}\n\n${names.join('\n')}\n`,
     );
   } catch (error) {
     note(`the job summary was not written: ${(error as Error).message}`);

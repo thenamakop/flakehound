@@ -93,11 +93,11 @@ export function collisions(records: readonly RunRecord[]): string[] {
     const { runId, runAttempt, jobKey } = one.key;
     return [
       `${alike.length} result sets from job "${jobKey.job ?? 'unknown'}" in run ${runId} (attempt ${runAttempt}) look identical.\n` +
-        "flakehound can't tell which environment each came from, so it ignored them for history.\n" +
-        'Fix: add this input to the flakehound step:\n' +
+        "flakeverdict can't tell which environment each came from, so it ignored them for history.\n" +
+        'Fix: add this input to the flakeverdict step:\n' +
         // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub expression syntax, shown as written
         '    environment: ${{ toJSON(matrix) }}\n' +
-        'If this job calls flakehound more than once, pass all report files to one call instead.',
+        'If this job calls flakeverdict more than once, pass all report files to one call instead.',
     ];
   });
 }

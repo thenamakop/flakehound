@@ -1,8 +1,8 @@
-# flakehound: project plan
+# flakeverdict: project plan
 
 Version 1.0 · 21 December 2026 · Owner: Maulik Gupta
 
-This is the engineering plan for flakehound v0.1.0: what it is for, how it is built, how it is tested, and the order of work. Decisions that need more than a paragraph live in [architecture decision records](adr/). Detailed designs reviewed in Phase 1 go in `docs/designs/`.
+This is the engineering plan for flakeverdict v0.1.0: what it is for, how it is built, how it is tested, and the order of work. Decisions that need more than a paragraph live in [architecture decision records](adr/). Detailed designs reviewed in Phase 1 go in `docs/designs/`.
 
 ---
 
@@ -46,7 +46,7 @@ Existing answers are mostly hosted, paid services (Datadog, Trunk, BuildPulse) o
 
 | Persona | Need | Surface |
 | --- | --- | --- |
-| Developer on a team with a slow, flaky suite | "Is this red build my fault?" | PR comment, `flakehound rerun` |
+| Developer on a team with a slow, flaky suite | "Is this red build my fault?" | PR comment, `flakeverdict rerun` |
 | Maintainer of an open-source project | A free way to see which tests are flaky and how often | Action + HTML report |
 | Tech lead | Which flakes cost the most CI time, and are they getting better? | Impact ranking, trends in the report |
 
@@ -54,7 +54,7 @@ Existing answers are mostly hosted, paid services (Datadog, Trunk, BuildPulse) o
 
 ```
                  ┌──────────────────────────────────────────────┐
-                 │ packages/core  (@flakehound/core, private)   │
+                 │ packages/core  (@flakeverdict/core, private)   │
  JUnit XML ────► │  ingest/    streaming, safe XML → TestResult │
  (any runner)    │  history/   NDJSON run records, merge, dedupe│
                  │  analyze/   classify, confidence, impact,    │
@@ -65,7 +65,7 @@ Existing answers are mostly hosted, paid services (Datadog, Trunk, BuildPulse) o
                                  │                   │
                ┌─────────────────▼──────┐   ┌────────▼───────────────────┐
                │ packages/cli           │   │ action/ (+ root action.yml)│
-               │ @thenamakop/flakehound │   │ node24 JavaScript action   │
+               │ @thenamakop/flakeverdict │   │ node24 JavaScript action   │
                │ analyze · rerun · gate │   │ artifacts = history store  │
                │ quarantine · report    │   │ job summary · PR comment   │
                └────────────────────────┘   └────────────────────────────┘
@@ -81,12 +81,12 @@ Principles:
 ### 4.1 Repository layout
 
 ```
-flakehound/
+flakeverdict/
   action.yml            root metadata (Marketplace needs it at the root)
   action/src/           Action entry point
   action/dist/          bundled Action (committed, checked by CI)
   packages/core/        ingest, history, analyze, report, quarantine
-  packages/cli/         the flakehound command
+  packages/cli/         the flakeverdict command
   bench/                seeded flaky-test benchmark (Phase 7)
   docs/                 PLAN.md, adr/, designs/, EVALUATION.md
 ```
@@ -194,7 +194,7 @@ n ≥ ln(1 − c) / ln(1 − p)
 | 0.02 | 114 | 149 | 228 |
 | 0.01 | 230 | 299 | 459 |
 
-(Phase 1 recomputes and checks this table with a script.) `flakehound rerun` uses it to set the default budget and stops early once every suspect is decided.
+(Phase 1 recomputes and checks this table with a script.) `flakeverdict rerun` uses it to set the default budget and stops early once every suspect is decided.
 
 ### 6.5 Impact score
 
@@ -206,22 +206,22 @@ A failure message is normalized (numbers, hex addresses, UUIDs, timestamps, abso
 
 ### 6.7 Order-dependence hint
 
-In rerun mode, a suspect that fails only when run with the full suite but never when run alone is flagged as **order-dependent?** with the evidence attached. Shuffling uses the runner's own option (for example Vitest sequence shuffling, pytest-randomly); flakehound only passes it through.
+In rerun mode, a suspect that fails only when run with the full suite but never when run alone is flagged as **order-dependent?** with the evidence attached. Shuffling uses the runner's own option (for example Vitest sequence shuffling, pytest-randomly); flakeverdict only passes it through.
 
 ## 7. Surfaces
 
 **Superseded where it differs** by the [detection and data model](designs/detection-model.md). Its section 12.2 lists what still applies.
 
-### 7.1 CLI (`@thenamakop/flakehound`)
+### 7.1 CLI (`@thenamakop/flakeverdict`)
 
 | Command | Purpose |
 | --- | --- |
-| `flakehound analyze <globs…>` | Classify results from JUnit files and/or a history file; output table, JSON, Markdown or HTML |
-| `flakehound rerun --cmd "<command>" --junit "<path>"` | Run the command repeatedly (`{runDir}` and `{runIndex}` placeholders), collect results, stop when decided |
-| `flakehound gate --quarantine <file>` | Exit non-zero only for failures that are not quarantined; warn on expired entries |
-| `flakehound quarantine add/remove/list/export` | Manage the quarantine file; export runner-specific filters where a runner supports them |
-| `flakehound report --html out.html` | Write the self-contained HTML report |
-| `flakehound doctor` | Environment and input diagnostics |
+| `flakeverdict analyze <globs…>` | Classify results from JUnit files and/or a history file; output table, JSON, Markdown or HTML |
+| `flakeverdict rerun --cmd "<command>" --junit "<path>"` | Run the command repeatedly (`{runDir}` and `{runIndex}` placeholders), collect results, stop when decided |
+| `flakeverdict gate --quarantine <file>` | Exit non-zero only for failures that are not quarantined; warn on expired entries |
+| `flakeverdict quarantine add/remove/list/export` | Manage the quarantine file; export runner-specific filters where a runner supports them |
+| `flakeverdict report --html out.html` | Write the self-contained HTML report |
+| `flakeverdict doctor` | Environment and input diagnostics |
 
 Exit codes: 0 success, 1 policy failure (for example new flaky tests with `--fail-on-new-flaky`), 2 usage error, 3 unreadable or invalid input.
 
@@ -241,7 +241,7 @@ A single file with inline CSS, JavaScript and data, no network requests and a st
 
 ### 7.4 Quarantine file
 
-`.flakehound/quarantine.json`, versioned, one entry per test: `id`, `reason`, `addedAt`, `expiresAt`, `owner`. Expired entries warn and stop protecting the build.
+`.flakeverdict/quarantine.json`, versioned, one entry per test: `id`, `reason`, `addedAt`, `expiresAt`, `owner`. Expired entries warn and stop protecting the build.
 
 ## 8. Quality bar and budgets
 
@@ -253,7 +253,7 @@ A single file with inline CSS, JavaScript and data, no network requests and a st
 | Analysis speed | 1,000,000 results analyzed in under 5 s on a laptop |
 | Action overhead | Under 15 s added to a job for 10,000 tests |
 | HTML report | Under 2 MB for 10,000 tests × 100 runs; no console errors |
-| CLI start-up | `flakehound --version` p50 measured and published |
+| CLI start-up | `flakeverdict --version` p50 measured and published |
 | Security | Hostile-XML suite (entity expansion, external entities, depth, size), injection tests for Markdown and HTML output |
 | Platforms | CI on Ubuntu and Windows |
 
@@ -270,7 +270,7 @@ A benchmark in `bench/` with labeled tests whose flakiness is seeded and reprodu
 | Broken | always fail | 10 |
 | Fixed mid-history | fail until a simulated commit, then pass | 10 |
 
-The harness runs each suite R times across simulated commits, feeds the JUnit output to flakehound, and reports precision, recall and F1 per category, the false-positive rate on stable tests, and median runs-to-detection compared with section 6.4. Results, method and limitations go in `docs/EVALUATION.md`. Dogfooding on real suites follows.
+The harness runs each suite R times across simulated commits, feeds the JUnit output to flakeverdict, and reports precision, recall and F1 per category, the false-positive rate on stable tests, and median runs-to-detection compared with section 6.4. Results, method and limitations go in `docs/EVALUATION.md`. Dogfooding on real suites follows.
 
 ## 10. Phases
 
@@ -286,7 +286,7 @@ The harness runs each suite R times across simulated commits, feeds the JUnit ou
 | 7 | Evaluation | Benchmark, `docs/EVALUATION.md`, dogfooding | 2–3 days |
 | 8 | Launch readiness | Docs, demo, v0.1.0 release candidate | 1–2 days |
 
-Total: about 3–4 weeks of part-time work. After v0.1.0, flakehound is used on crabraft's simulation test suite, which runs thousands of seeded tests and emits JUnit through cargo-nextest.
+Total: about 3–4 weeks of part-time work. After v0.1.0, flakeverdict is used on crabraft's simulation test suite, which runs thousands of seeded tests and emits JUnit through cargo-nextest.
 
 ## 11. Risks
 

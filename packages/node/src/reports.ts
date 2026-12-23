@@ -11,7 +11,7 @@ import {
   type ParsedJob,
   parseJUnit,
   type Shown,
-} from '@flakehound/core';
+} from '@flakeverdict/core';
 
 const fileStat = (path: string) => {
   try {
