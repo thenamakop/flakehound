@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { HELP } from './help.js';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -31,4 +32,8 @@ test('carries the license of every package in the bundle', () => {
   expect(notices).toContain('Isaac Z. Schlueter');
   expect(notices).toContain('xmlchars 2.2.0 (MIT)');
   expect(notices).toContain('Permission is hereby granted');
+});
+
+test('the README shows what --help says', () => {
+  expect(read('../../README.md')).toContain(`\n\`\`\`text\n${HELP}\`\`\`\n`);
 });
