@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   environmentCommits: 3,
   clusterRuns: 3,
   clusterSimilarity: 0.6,
-  clusterPairs: 10_000_000,
+  clusterPairs: 12_500_000,
   windowRuns: 200,
   historyMaxBytes: 15_000_000,
   historyMinRuns: 10,

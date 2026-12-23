@@ -1483,7 +1483,7 @@ The docs describe this flow: add the entry in its own small pull request, have s
 
 ### 10.1 How the numbers were made
 
-The values below come from prototypes, not from the product, except those for reading reports, which were measured on the reader itself (Node 24.21.0, worst of three runs). **The prototype values were measured on Node 24.24.0** on a development laptop. CI runners can be slower. The values show whether a budget is realistic. Phases 2 to 6 measure the real code.
+Reading reports, analysis and clustering were measured on the product (Node 24.21.0, worst of three runs, each in its own process). The other values come from prototypes. **The prototype values were measured on Node 24.24.0.** All on a development laptop. CI runners can be slower. The values show whether a budget is realistic. Phases 4 to 6 measure the rest.
 
 Each prototype value is the worse of two runs. The same scripts were first run on Node 26.13.0. Most times were close, but peak memory with many tests was about 25% higher on Node 24: 253 MB instead of 202 MB for 505,000 tests. The Node 26 numbers are not used.
 
@@ -1494,7 +1494,7 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 | Budget (plan section 8) | Value | Node | Kind | Fits? |
 | --- | --- | --- | --- | --- |
 | 100 MB JUnit file read with flat memory; speed published | 0.63 s and 110 MB of memory for 10,000 tests | 24.21 | Measured, reader | Yes, with the new wording in 10.3 |
-| 1,000,000 results analyzed in under 5 s | 0.13 s; 0.26 s for the full window of 2,000,000 | 24.24 | Measured, prototype | Yes, except in the extreme case below |
+| 1,000,000 results analyzed in under 5 s | 0.54 s and 364 MB; 0.98 s and 507 MB for the full window of 2,000,000 | 24.21 | Measured, product | Yes, except in the extreme case below |
 | Under 15 s added to a job with 10,000 tests | 0.83 s of local work, leaving about 14 s for the network | 24.24 | Local part measured. Network: not measured yet, Phase 5 | Likely (10.4) |
 | HTML report under 2 MB for 10,000 tests × 100 runs | 0.06 MB of data for 158 listed tests, and at most 1 MB of messages | 24.24 | Measured, data only | Yes, with the limits in 10.5 |
 | No console errors in the HTML report | | | Phase 6 | Not a size or speed |
@@ -1503,15 +1503,20 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 
 **Why analysis is cheap.** Passes are not stored one by one (section 2.4). 2,000,000 results become 200 records with rows only for tests that did not simply pass.
 
-**Clusters are the slowest part when very many tests are flaky:**
+**Clusters are the slowest part when very many tests are flaky.** Each case is 10,000 tests over 200 runs with one run being judged. A pair count is one pair of tests in one run in which both started to fail.
 
-| Flaky tests | Groups that fail together | Time (Node 24.24) |
-| --- | --- | --- |
-| 1,000 | 20 groups of 50 | 0.14 s |
-| 5,000 | 100 groups of 50 | 3.28 s |
-| 2,000 | 2 groups of 1,000 | 4.14 s |
+| Flaky tests | How they fail | Pair counts | Clustering alone | Whole analysis | Peak memory |
+| --- | --- | --- | --- | --- | --- |
+| 1,000 | 20 groups of 50 | | 0.07 s | | |
+| 5,000 | 100 groups of 50 | 5.5 million | 1.25 s | 2.31 s | 728 MB |
+| 2,000 | 2 groups of 1,000 | 11,339,243 | 1.59 s | 2.52 s | 837 MB |
+| 4,500 | each on its own | 8.7 million | | 3.10 s | 966 MB |
+| 5,500 | each on its own; 5,289 clustered | 13.0 million | | 3.93 s | 971 MB |
+| 3,940 | 2 groups of 1,970, each always all together, in 3 runs | 11.6 million | | 6.71 s | 1,725 MB |
 
-A project with more flaky tests than this can miss the 5 s. Phase 3 measures the real code. If a limit is needed, only the tests with the highest impact are clustered, and the report says so: "clustered 500 of 2,000 flaky tests".
+**The limit is 12,500,000 pair counts,** so that the case of 2,000 tests in 2 groups is clustered in full. Past the limit, only the tests with the highest impact are clustered, and the report says so: "clustered 500 of 2,000 flaky tests".
+
+**One extreme shape misses the 5 s.** When thousands of tests only ever fail together, in just enough runs to be linked, millions of pairs are linked. With 1,000,000 results it took 6.09 s, and 5.04 s with a limit of 10,000,000, which also leaves tests out. It is not fixed. Treating tests that started to fail in exactly the same runs as one while linking them would remove most of the work in this case.
 
 ### 10.3 Memory while reading reports
 
@@ -1525,6 +1530,17 @@ A project with more flaky tests than this can miss the 5 s. Phase 3 measures the
 | The limit | 1,000,000 | 167.94 MB | 9.59 s | 18 MB/s | 1,011 MB |
 
 **Budget:** under 150 MB of memory for 10,000 tests in a 100 MB file. Each further test costs about 800 to 1,050 bytes, so a job at the limit needs about 1 GB. This replaces "flat memory" in the project plan.
+
+**The whole path** is reading, building the run record and analysis. It needs more than reading alone (worst of three runs):
+
+| Job | Peak after reading | Peak, nothing stored yet | Peak, one run stored |
+| --- | --- | --- | --- |
+| 1,000,000 tests, 10,000 failures | 830 MB | 1,166 MB | 2,195 MB |
+| 50,000 tests, all with 5,000 characters of failure text | 443 MB | | 737 MB |
+| 100,000 such tests | 699 MB | | 1,301 MB |
+| 250,000 such tests | 1,428 MB | | 2,979 MB |
+
+After the first 32 MB of failure text, each further failure costs about 5 KB in memory. By that rate, a job with 1,000,000 long failures would need about 5 GB just to be read. That was not run.
 
 A job with more than 1,000,000 tests is rejected with a clear input error (section 9.2). The earlier limit of 500,000 was too low: a 100 MB file with only short tests has about 596,000.
 

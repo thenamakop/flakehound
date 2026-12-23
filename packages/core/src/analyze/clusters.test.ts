@@ -206,3 +206,8 @@ test('the merging gives the clusters that starting again each time gives', async
 test('the default limit cannot overflow the pair counts', () => {
   expect(DEFAULT_SETTINGS.clusterPairs).toBeLessThan(2 ** 24);
 });
+
+// 2,000 flaky tests in 2 groups cost 11,339,243 pair counts.
+test('the default limit keeps the 2-group case of design 10.2 in full', () => {
+  expect(DEFAULT_SETTINGS.clusterPairs).toBeGreaterThanOrEqual(11_339_243);
+});
