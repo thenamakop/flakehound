@@ -246,9 +246,9 @@ export async function searchHistories(
 
   /** Histories that were listed and are not read yet. */
   const pending = new Set<Artifact>();
-  /** A history that could not be read or checked. It does not count against a key that is new. */
+  /** A history that could not be read or checked. A key that is new already is not looked at again. */
   const block = (keys: Iterable<Found>) => {
-    for (const found of keys) if (!found.isNew) found.unreadable++;
+    for (const found of keys) found.unreadable++;
   };
 
   /** Puts one download into what was found. A failure of the API comes back, to stop the search. */
@@ -605,6 +605,7 @@ export function mayReplace(search: Search, found: Found): boolean {
 /** A search that ran out of time after 20 runs without the key found none to lose (design 8.3). */
 const startsAnew = (search: Search, found: Found): boolean =>
   search.failed?.kind === 'timeout' &&
+  !found.newer &&
   found.absent >= LOOKED &&
   found.full.size === 0 &&
   found.unreadable === 0;

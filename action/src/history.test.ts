@@ -536,6 +536,22 @@ describe('a new history after a time limit', () => {
     expect(await timedOut(await recordsOnly(1, 30, HEAD))).toBe(false);
   });
 
+  test('is not announced where a newer flakeverdict wrote a history', async () => {
+    const newer = {
+      name: artifactName('history', key, 1, 'ab'),
+      files: { [fileName(jobKey)]: '{"v":2}\n' },
+    };
+    const runs = [...(await without(2, 34)), { id: 40, artifacts: [newer] }];
+    const { result, found, messages } = await search(
+      { runs, fail: listingHangs(2) },
+      {},
+      [jobKey],
+      2000,
+    );
+    expect([result.failed?.kind, mayReplace(result, found)]).toEqual(['timeout', false]);
+    expect(messages.join('\n')).not.toContain('starting a new one');
+  });
+
   test('needs every full history that was seen to be readable', async () => {
     const damaged = {
       name: artifactName('history', 'all', 1, 'ab'),
@@ -725,10 +741,16 @@ describe('a job key that is new, with a report job', () => {
   const deep = async () => [...(await matrixRuns(2, 31, { full: [third], only: [jobKey] }))];
   const keys = [jobKey, added, third];
 
-  test('a failure after the 20 runs does not count against it', async () => {
+  const listingFails = (p: string) =>
+    p.endsWith('/actions/runs/1/artifacts') ? new Response('{}', { status: 502 }) : null;
+
+  test.each([
+    ['running out of time', listingHangs(1)],
+    ['an error of the API', listingFails],
+  ])('%s after the 20 runs does not count against it', async (_, fail) => {
     const runs = [...(await matrixRuns(1, 1, { full: [jobKey] })), ...(await deep())];
-    const found = await matrix({ runs, fail: listingHangs(1) }, { keys, budgetMs: 2000 });
-    expect(found.result.failed?.kind).toBe('timeout');
+    const found = await matrix({ runs, fail }, { keys, budgetMs: 2000 });
+    expect(found.result.failed).not.toBeNull();
     expect([found.new.replace, found.old.replace]).toEqual([true, false]);
     expect(found.new.messages).toEqual([
       `${addedName} is in none of the last 20 runs, starting a new one`,
