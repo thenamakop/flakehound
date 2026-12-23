@@ -1,4 +1,5 @@
 // Builds the published file, and the texts that are published with it.
+// The root package.json lists @flakehound/core: an entry here would be published with the package.
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 

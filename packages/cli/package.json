@@ -16,7 +16,7 @@
   },
   "scripts": {
     "build": "tsc -b && node build.mjs",
-    "prepublishOnly": "pnpm build"
+    "prepack": "pnpm build"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

@@ -17,7 +17,7 @@ Most tools for this are hosted services. flakehound is open source, needs no ser
 | Ingest results from any runner | Safe, streaming JUnit XML parser with dialect support for Vitest, Jest, pytest, cargo-nextest, Go (gotestsum), Maven Surefire and Playwright, including retry and `flakyFailure` markers |
 | Classify every test | **flaky** (passed and failed on the same commit), **suspect** (statistical evidence across commits), **broken** (fails consistently), **stable** |
 | Say how sure it is | Wilson confidence intervals on failure rates and the number of reruns needed to catch a flake of a given rate |
-| Confirm locally | `flakehound rerun` runs your test command until each suspect is confirmed or cleared, with early stopping |
+| Confirm locally | `flakehound rerun` runs your test command until each test is decided or a limit is reached, and stops early when it can |
 | Report on pull requests | A GitHub Action that keeps history in workflow artifacts (no server, no database), writes a job summary and one updatable PR comment |
 | Quarantine known flakes | A quarantine file: known-flaky failures stop failing the build, but stay visible and expire |
 | Show the history | A single self-contained HTML report with per-test pass/fail timelines and failure clusters |
@@ -57,7 +57,7 @@ npm test --workspaces
 flakehound analyze packages/a/junit.xml packages/b/junit.xml
 flakehound analyze "packages/*/junit.xml" --format md --out summary.md
 
-# run the tests again until each one is decided
+# run the tests again until each one is decided, or a limit is reached
 flakehound rerun --cmd "npx vitest run --reporter=junit --outputFile={runDir}/junit.xml" --junit "{runDir}/junit.xml" --max-runs 200
 
 flakehound doctor packages/a/junit.xml
