@@ -7,7 +7,6 @@ import { parseArgs } from 'node:util';
 import {
   aliasMap,
   analyze,
-  codeSpan,
   cutText,
   type Decision,
   type FailureState,
@@ -32,7 +31,7 @@ import { asText, emit, emitJson, inMarkdown, inTerminal, note } from './output.j
 import { emptyHistory, loadHistory, localJobKey, projectRoot } from './project.js';
 import { findReports, missingFiles, type ReadReports, readReports, shownName } from './reports.js';
 import { commandLine, couldNotStart, onStop, type Running, run } from './run.js';
-import { baseCommit, readQuarantine, readTrusted, type Trusted } from './trusted.js';
+import { baseCommit, readQuarantine, readTrusted, type Trusted, today } from './trusted.js';
 
 const OPTIONS = {
   ...COMMON,
@@ -180,7 +179,11 @@ function headline({ reason }: Decision, failures: number, flaky: readonly string
       return one('add --runner-exit so that quarantine can apply');
     case 'no-failures':
       return one("no failures reported; the runner's result was not given");
-    default:
+    // The lines about the files have said why, or gate's own error has.
+    case 'outcome-missing':
+    case 'tool-error':
+    case 'runner-stopped':
+    case 'no-usable-report':
       return [];
   }
 }
@@ -221,7 +224,12 @@ function notYetMerged(root: string, read: ReadReports, trusted: Trusted, today: 
 
 export async function gateCommand(args: string[]): Promise<number> {
   const end = args.indexOf('--');
-  const before = end < 0 ? args : args.slice(0, end);
+  const before = args.slice(0, end < 0 ? args.length : end);
+  // parseArgs reads a value that starts with `-` as another option.
+  const exit = before.indexOf('--runner-exit');
+  if (exit >= 0 && /^-\d+$/.test(before[exit + 1] ?? '')) {
+    before.splice(exit, 2, `--runner-exit=${before[exit + 1]}`);
+  }
   const words = end < 0 ? null : args.slice(end + 1);
   const { values, positionals } = parseArgs({
     args: before,
@@ -281,8 +289,8 @@ export async function gateCommand(args: string[]): Promise<number> {
     rules: config.rules,
   });
   const { read, state } = reports;
-  const today = new Date().toISOString().slice(0, 10);
-  const options = { today, aliases: config.aliases };
+  const day = today();
+  const options = { today: day, aliases: config.aliases };
   const matched = read ? matchFailures(read.job, trusted.entries, options) : [];
   const problems = read?.job.problems ?? [];
   const failures: FailureState =
@@ -344,14 +352,14 @@ export async function gateCommand(args: string[]): Promise<number> {
     lines.push(["no test command was run; in PowerShell write '--'"]);
   }
   const verdicts = new Map<string, Verdict>(report?.failures.map((v) => [v.id, v]));
-  const later = read && base !== null ? notYetMerged(root, read, trusted, today) : null;
+  const unmerged = read && base !== null ? notYetMerged(root, read, trusted, day) : null;
   for (const failure of matched.slice(0, LISTED)) {
     const verdict = verdicts.get(failure.id);
     lines.push([testName(failure.id), ` (${shortId(failure.id)})`]);
     const why = reasonFor(failure);
     const said: Span[] = verdict ? [verdict.text, why.length > 0 ? '; ' : ''] : [];
     if (said.length > 0 || why.length > 0) lines.push(['    ', ...said, ...why]);
-    if (failure.match.kind !== 'quarantined' && later?.has(failure.id)) {
+    if (failure.match.kind !== 'quarantined' && unmerged?.has(failure.id)) {
       lines.push([
         '    this failure would be quarantined once the entry is on the base branch; merging this PR with this test red is expected',
       ]);
@@ -414,7 +422,7 @@ export async function gateCommand(args: string[]): Promise<number> {
 function toSummary(main: Span[][], matched: readonly ReportedFailure[]): void {
   const path = process.env.GITHUB_STEP_SUMMARY;
   if (!path) return;
-  const names = matched.slice(0, LISTED).map((f) => `- ${codeSpan(testName(f.id).name)}`);
+  const names = matched.slice(0, LISTED).map((f) => `- ${inMarkdown([testName(f.id)])}`);
   try {
     appendFileSync(
       path,

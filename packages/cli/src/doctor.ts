@@ -134,6 +134,9 @@ export async function doctorCommand(args: string[]): Promise<number> {
     else lines.push([{ name: pattern }, ` matches ${count}`]);
   }
   const rules = slow ? [] : config.rules;
+  if (slow && files.size > 0) {
+    lines.push(['the reports are read without identity.normalize, because a pattern is slow']);
+  }
   for (const file of files) {
     const name = { name: shownName(file) };
     const { job } = await readReports([file], { dialect, maxTests, checkoutDir: root, rules });
@@ -162,10 +165,9 @@ export async function doctorCommand(args: string[]): Promise<number> {
     const stored = loadHistory(path, config.generation);
     if (stored.problem) {
       // A history of an older generation is left out on purpose (design 8.3).
-      (stored.writable ? (line: Span[]) => lines.push(line) : fault)([
-        'history not used: ',
-        { name: stored.problem },
-      ]);
+      const line: Span[] = ['history not used: ', { name: stored.problem }];
+      if (stored.writable) lines.push(line);
+      else fault(line);
       continue;
     }
     const { history } = stored;
@@ -191,12 +193,8 @@ export async function doctorCommand(args: string[]): Promise<number> {
     lines.push(['give --history <file> to look for names that change on every run']);
   }
   for (const { family, ids, samples, suggestion } of unstable) {
-    lines.push([
-      'unstable name: ',
-      { name: family },
-      `, ${ids} ids, such as `,
-      { name: samples[0] ?? '' },
-    ]);
+    const some = samples.flatMap((name, at): Span[] => (at > 0 ? [', ', { name }] : [{ name }]));
+    lines.push(['unstable name: ', { name: family }, `, ${ids} ids, such as `, ...some]);
     if (suggestion) {
       lines.push(['    add to identity.normalize: ', { name: JSON.stringify(suggestion) }]);
     }

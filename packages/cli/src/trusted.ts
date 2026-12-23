@@ -37,12 +37,19 @@ export function readQuarantine(root: string): QuarantineEntry[] {
 }
 
 /** A name such as `HEAD` could be moved by the tests to a commit of their own. */
+export const today = (): string => new Date().toISOString().slice(0, 10);
+
 const FULL_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 
 /** The commit that the event of GitHub names, if it names one (design 9.6). */
 function eventCommit(): string | null {
   try {
-    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8'));
+    // Only the fields that are read, each still of unknown type.
+    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as {
+      repository?: { default_branch?: unknown };
+      pull_request?: { base?: { sha?: unknown } };
+      merge_group?: { base_sha?: unknown };
+    };
     const branch = event.repository?.default_branch;
     const onDefault =
       typeof branch === 'string' && process.env.GITHUB_REF === `refs/heads/${branch}`;
@@ -56,7 +63,9 @@ function eventCommit(): string | null {
   }
 }
 
-/** The commit to read from, or null. Other branches need the API, which comes later. */
+// ponytail: a push to another branch names no commit, so it gets no quarantine. The merge base
+// needs the API, which the Action brings.
+/** The commit to read from, or null. */
 export function baseCommit(flag: string | undefined): string | null {
   if (flag !== undefined && !FULL_ID.test(flag)) {
     throw new UsageError('--base must be a full commit id, as `git rev-parse <branch>` gives it');
@@ -80,8 +89,7 @@ export function readTrusted(root: string, commit: string | null): Trusted {
   const empty = (problem: string | null): Trusted => ({ entries: [], config: NO_CONFIG, problem });
   if (commit === null) return empty(null);
   // As the commit holds them: no replace objects, and no fetch of what the checkout lacks.
-  const at = (...args: string[]) =>
-    git(args, root, { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' });
+  const at = (...args: string[]) => git(args, root, { GIT_NO_REPLACE_OBJECTS: '1' });
   const file = (path: string): string | null => {
     const listed = at('ls-tree', '--full-tree', commit, '--', path);
     if (listed === null) throw new InputError(`git could not list ${path}`);

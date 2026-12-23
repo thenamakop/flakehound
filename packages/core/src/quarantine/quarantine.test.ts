@@ -1,4 +1,5 @@
 // The quarantine file, and which reported failures its entries cover (design 9.6 and 11.2).
+import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import type { ParsedJob, TestResult } from '../ingest/model.js';
 import { keyOf } from '../ingest/normalize.js';
@@ -151,4 +152,27 @@ test('the code for failed tests is the one of every runner in the reports', () =
   expect(testsFailed(100, ['nextest', 'vitest'])).toBe(false);
   expect(testsFailed(2, ['pytest'])).toBe(false);
   expect(testsFailed(1, [])).toBe(true);
+});
+
+test('what is written is read back, and in one order whatever order it came in', async () => {
+  const text = fc.string({ unit: 'binary' });
+  const some = fc.uniqueArray(
+    fc.record({
+      id: fc.tuple(text, text, text),
+      file: fc.option(fc.string({ minLength: 1 })),
+      reason: text.filter((t) => t.trim() !== ''),
+      owner: text.filter((t) => t.trim() !== ''),
+      addedAt: fc.constant('2026-01-01'),
+      expiresAt: fc.constant('2999-01-01'),
+    }),
+    { selector: (e) => JSON.stringify([e.id, e.file]) },
+  );
+  await fc.assert(
+    fc.property(some, (entries) => {
+      const written = formatQuarantine(entries);
+      expect(formatQuarantine([...entries].reverse())).toBe(written);
+      expect(formatQuarantine(parseQuarantine(written))).toBe(written);
+      expect(parseQuarantine(written)).toHaveLength(entries.length);
+    }),
+  );
 });

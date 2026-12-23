@@ -51,6 +51,7 @@ export {
 } from './ingest/normalize.js';
 export { DEFAULT_LIMITS, parseJUnit } from './ingest/parse.js';
 export {
+  byEntry,
   formatQuarantine,
   idOf,
   isDate,

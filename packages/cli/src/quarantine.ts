@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   aliasMap,
+  byEntry,
   codeSpan,
   formatQuarantine,
   forTerminal,
@@ -19,7 +20,7 @@ import { InputError, UsageError } from './errors.js';
 import { emit, emitJson, note } from './output.js';
 import { loadConfig, projectRoot, save } from './project.js';
 import { findReports, readReports } from './reports.js';
-import { QUARANTINE_PATH, readQuarantine } from './trusted.js';
+import { QUARANTINE_PATH, readQuarantine, today } from './trusted.js';
 
 const OPTIONS = {
   ...COMMON,
@@ -31,8 +32,6 @@ const OPTIONS = {
 } as const;
 
 type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>['values'];
-
-const today = (): string => new Date().toISOString().slice(0, 10);
 
 const store = (root: string, entries: readonly QuarantineEntry[]): void =>
   save(join(root, QUARANTINE_PATH), formatQuarantine(entries));
@@ -109,13 +108,18 @@ function remove(id: string | undefined): number {
   const current = aliasMap(config.aliases);
   const gone = (entry: QuarantineEntry) =>
     shortId(current(idOf(entry))) === id || shortId(idOf(entry)) === id;
-  const [first] = entries.filter(gone);
-  if (!first) throw new UsageError(`there is no entry with the id ${id}`);
+  const removed = entries.filter(gone).sort(byEntry);
+  if (removed.length === 0) throw new UsageError(`there is no entry with the id ${id}`);
   store(
     root,
     entries.filter((entry) => !gone(entry)),
   );
-  emit(`removed: ${named(idOf(first))}\n`, undefined);
+  // One id can have an entry for each file that holds the test.
+  const lines = removed.map((entry) => {
+    const from = entry.file === null ? '' : ` in ${forTerminal(entry.file)}`;
+    return `removed: ${named(idOf(entry))}${from}\n`;
+  });
+  emit(lines.join(''), undefined);
   return 0;
 }
 
@@ -124,7 +128,7 @@ function list(values: Values): number {
   const now = today();
   const entries = readQuarantine(projectRoot())
     .map((entry) => ({ ...entry, short: shortId(idOf(entry)), expired: isExpired(entry, now) }))
-    .sort((a, b) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : 0));
+    .sort(byEntry);
   if (format === 'json') {
     emitJson({ entries }, undefined);
     return 0;

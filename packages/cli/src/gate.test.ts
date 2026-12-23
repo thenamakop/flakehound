@@ -370,6 +370,32 @@ describe('gate with --runner-exit, or with no result', () => {
   });
 });
 
+// PowerShell shows the code of a crashed process as a negative number.
+test('takes a negative --runner-exit as a separate word', () => {
+  const { cwd } = written(['a=pass']);
+  const { code, stdout } = cli(['gate', 'r.xml', '--runner-exit', '-1073741819'], { cwd });
+  expect(stdout).toContain('flakehound gate: fail (exit 1)');
+  expect(code).toBe(1);
+});
+
+// A signal can't be sent on Windows.
+test.skipIf(process.platform === 'win32')('Ctrl+C ends gate with 130', async () => {
+  const { cwd } = repository();
+  write(cwd, {
+    'hang.mjs':
+      "import { writeFileSync } from 'node:fs'; writeFileSync('up', 'up'); setInterval(() => {}, 1000);",
+  });
+  const command = `"${process.execPath}" hang.mjs`;
+  const child = spawn(process.execPath, [BUNDLE, 'gate', 'r.xml', '--', command], {
+    cwd,
+    env: environment({}),
+    stdio: 'ignore',
+  });
+  while (!existsSync(join(cwd, 'up'))) await new Promise((next) => setTimeout(next, 100));
+  child.kill('SIGINT');
+  expect(await new Promise((done) => child.on('exit', done))).toBe(130);
+});
+
 test.each(['', '   '])('a command of only %j is a usage error', (command) => {
   const { cwd } = written(['a=pass']);
   const { code, stderr } = cli(['gate', 'r.xml', '--', command], { cwd });

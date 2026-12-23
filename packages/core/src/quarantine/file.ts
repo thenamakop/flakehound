@@ -75,11 +75,13 @@ const visible = (char: string): string =>
     .map((half) => unit(half.charCodeAt(0)))
     .join('');
 
+/** By test, then by file. */
+export const byEntry = (a: QuarantineEntry, b: QuarantineEntry): number =>
+  compare(idOf(a), idOf(b)) || compare(a.file ?? '', b.file ?? '');
+
 /** One order whatever the input, so that a change to the file is easy to review. */
 export function formatQuarantine(entries: readonly QuarantineEntry[]): string {
-  const sorted = [...entries].sort(
-    (a, b) => compare(idOf(a), idOf(b)) || compare(a.file ?? '', b.file ?? ''),
-  );
+  const sorted = [...entries].sort(byEntry);
   const list = sorted.map(({ id, file, reason, owner, addedAt, expiresAt }) => ({
     id,
     ...(file === null ? {} : { file }),

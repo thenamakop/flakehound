@@ -70,6 +70,9 @@ test('finds a name that is new on every run, and suggests a pattern', () => {
   expect(stdout).toContain('unstable name');
   expect(stdout).toContain('order <n> is saved');
   expect(stdout).toContain('"pattern":');
+  // A few sample names, not one (design 1.6).
+  expect(stdout.split('\n').filter((line) => /order 17\d{8} is saved/.test(line))).toHaveLength(1);
+  expect(stdout.match(/order 17\d{8} is saved/g)).toHaveLength(3);
 });
 
 test('finds many names that appear in one run each', () => {
@@ -94,6 +97,18 @@ test('names a slow pattern, and ends', () => {
   expect(code).toBe(0);
   expect(stdout).toMatch(/identity\.normalize\[0\].*slow/);
   expect(stdout).not.toMatch(/identity\.normalize\[1\].*slow/);
+});
+
+test('says when the reports are read without the name rules', () => {
+  const cwd = folder();
+  write(cwd, {
+    'r.xml': xml('a'),
+    '.flakehound/config.json': JSON.stringify({
+      identity: { normalize: [{ pattern: '(a+)+$', replace: 'a' }] },
+    }),
+  });
+  const { stdout } = cli(['doctor', 'r.xml'], { cwd });
+  expect(stdout).toContain('the reports are read without identity.normalize');
 });
 
 test('says how many runs the history lacks for stable', () => {

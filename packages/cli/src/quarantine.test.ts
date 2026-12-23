@@ -89,6 +89,19 @@ test('remove takes the entry out', () => {
   expect(JSON.parse(read(cwd))).toEqual({ version: 1, entries: [] });
 });
 
+// One test id can have an entry for each file that holds it (design 9.6).
+test('remove says every entry that it takes out, and list keeps them in one order', () => {
+  const cwd = project();
+  const entry = { reason: 'r', owner: 'o', addedAt: '2020-01-01', expiresAt: '2999-01-01' };
+  const entries = ['b.ts', 'a.ts'].map((file) => ({ id: ['s', 'c', 'a'], file, ...entry }));
+  write(cwd, { [FILE]: JSON.stringify({ version: 1, entries }) });
+  const listed = JSON.parse(cli(['quarantine', 'list', '--format', 'json'], { cwd }).stdout);
+  expect(listed.entries.map((e: { file: string }) => e.file)).toEqual(['a.ts', 'b.ts']);
+  const { stdout } = cli(['quarantine', 'remove', SHORT], { cwd });
+  expect(stdout).toContain(`(${SHORT}) in a.ts`);
+  expect(stdout).toContain(`(${SHORT}) in b.ts`);
+});
+
 test('list shows what is quarantined, and what has expired', () => {
   const cwd = project();
   const entry = { reason: 'r', owner: 'o', addedAt: '2020-01-01' };
