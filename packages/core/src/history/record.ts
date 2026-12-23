@@ -189,7 +189,7 @@ export function toRecord(job: ParsedJob, info: RunInfo, checkoutDir?: string): N
     platform: { os: platform.os, arch: platform.arch },
     drift: { runnerImage: drift.runnerImage, fingerprint: drift.fingerprint },
     startedAt: info.startedAt,
-    jobDurationMs: info.jobDurationMs,
+    jobDurationMs: milliseconds(info.jobDurationMs),
     testTimeMs: milliseconds(testTime),
     idRules: { builtin: ID_RULES, repository: info.repositoryRules },
     fingerprintRules: FINGERPRINT_RULES,

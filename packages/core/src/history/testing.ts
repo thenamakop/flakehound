@@ -1,5 +1,6 @@
 // Helpers shared by the history and analysis tests.
-import type { RunInfo } from './record.js';
+import { keyOf } from '../ingest/normalize.js';
+import { listName, type NewRecord, type Row, type RunInfo, type RunRecord } from './record.js';
 
 /** The run of the example in design 2.7. */
 export const runInfo = (changes: Partial<RunInfo> = {}): RunInfo => ({
@@ -20,3 +21,30 @@ export const runInfo = (changes: Partial<RunInfo> = {}): RunInfo => ({
   repositoryRules: 'none',
   ...changes,
 });
+
+export const IDS = ['adds', 'checkout', 'empties', 'gifts'].map((name) =>
+  keyOf({ suite: 'cart', classname: 'cart.test.ts', name }),
+);
+
+/** Run number `n`, started `n` minutes after the first one. */
+export function madeRecord(
+  n: number,
+  changes: Partial<RunRecord> = {},
+  rows: Row[] = [],
+  list: readonly string[] = IDS,
+): NewRecord {
+  const { repositoryRules: _, ...info } = runInfo();
+  const record: RunRecord = {
+    v: 1,
+    ...info,
+    recordId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    key: { ...info.key, runId: String(1000 + n) },
+    startedAt: new Date(Date.UTC(2026, 11, 1, 0, n)).toISOString(),
+    testTimeMs: null,
+    idRules: { builtin: 1, repository: 'none' },
+    fingerprintRules: 1,
+    tests: { kind: 'reported', testList: listName(list), rows },
+    ...changes,
+  };
+  return { record, list: [...list] };
+}
