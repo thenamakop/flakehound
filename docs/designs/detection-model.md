@@ -1867,6 +1867,7 @@ These are accepted, and the user documentation lists them:
 * **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 7 runs per hour on pull requests, or 11 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
 * **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
 * **Git LFS set up only in the repository** (`git lfs install --local`). When flakehound asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
+* **A Go job whose re-run passed counts as a lost run.** A gotestsum report does not show what the runner decided, so a test with one failed entry counts as failed (section 3.5). With `--rerun-fails` the job may well have passed, and the impact score (section 6.2) then charges the whole job time instead of the time of the re-run. It can overstate what such a test costs, and it changes no status.
 
 ## 12. Scope
 
