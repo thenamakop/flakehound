@@ -1,0 +1,346 @@
+// What each mode does with the results of this run (design 8.7, 10.4 and 11).
+import { randomUUID } from 'node:crypto';
+import {
+  aliasMap,
+  analyze,
+  type History,
+  isFailure,
+  type JobKey,
+  mergeHistories,
+  type NewRecord,
+  type Report,
+  readSettings,
+  renderMarkdown,
+  type Settings,
+  type Shown,
+} from '@flakehound/core';
+import {
+  type Config,
+  emptyHistory,
+  loadConfig,
+  projectRoot,
+  readerWarnings,
+  shownWith,
+} from '@flakehound/node';
+import { type Api, githubApi } from './api.js';
+import { keyName } from './artifacts.js';
+import { type Context, readContext } from './context.js';
+import {
+  historyMessages,
+  type Item,
+  type Merged,
+  type Saving,
+  type Search,
+  saveRuns,
+  searchHistories,
+  sentRecords,
+} from './history.js';
+import type { Inputs } from './inputs.js';
+import { type Job, readJob, runStats } from './record.js';
+import type { Deps } from './run.js';
+
+/** For all reads of the API together (design 10.4, *tunable*). */
+const BUDGET_MS = 10_000;
+
+export interface Step {
+  inputs: Inputs;
+  deps: Deps;
+  context: Context;
+  api: Api;
+  root: string;
+  config: Config;
+  /** Why `.flakehound/config.json` was not used. */
+  configError: string | null;
+  settings: Settings;
+}
+
+export function startStep(env: NodeJS.ProcessEnv, inputs: Inputs, deps: Deps): Step {
+  const context = readContext(env);
+  const root = projectRoot();
+  const { config, error } = loadConfig(root);
+  return {
+    inputs,
+    deps,
+    context,
+    api: githubApi({
+      url: context.apiUrl,
+      // Without a token GitHub refuses, and the message says so.
+      token: inputs.token ?? '',
+      budgetMs: BUDGET_MS,
+      fetch: deps.fetch,
+      now: deps.now,
+    }),
+    root,
+    config,
+    configError: error,
+    settings: readSettings({ historyMaxBytes: inputs.historyMaxBytes }),
+  };
+}
+
+const saving = (step: Step, recordId: string, name: string, passed = false): Saving => ({
+  upload: step.deps.upload,
+  context: step.context,
+  generation: step.config.generation,
+  settings: step.settings,
+  aliases: step.config.aliases,
+  retentionDays: step.inputs.retentionDays,
+  recordId,
+  name,
+  passed,
+});
+
+/** Reads the report files, and says what is wrong with them as a warning. */
+async function readReportsOfJob(step: Step) {
+  const { inputs, context, config, root, api, deps, configError } = step;
+  const job = await readJob(inputs, context, { config, root, api, now: deps.now });
+  const { read, files, missing } = job;
+  const problems = read.job.rejected.map((error) => error.message);
+  const found = read.job.tests.length + read.job.problems.length + read.job.rejected.length;
+  if (files === 0 || found === 0) {
+    problems.push(`no test results found (looked for ${inputs.reports.join(' ')})`);
+  }
+  for (const path of missing) {
+    problems.push(`no such file: ${path}; this run was not added to history`);
+  }
+  if (configError) problems.push(`${configError}; this run was not added to history`);
+  problems.push(...readerWarnings(read.job, inputs.dialect !== undefined));
+  for (const problem of problems) deps.io.warn(problem);
+  return {
+    job,
+    problems,
+    /** False where a part of the run is missing or its names could be wrong. */
+    complete: !configError && missing.length === 0,
+    /** False where the failed tests of this job are not all known. */
+    readable: files > 0 && missing.length === 0 && read.job.rejected.length === 0,
+  };
+}
+
+const failedTests = (step: Step, records: readonly NewRecord[]): number => {
+  const current = aliasMap(step.config.aliases);
+  const failed = new Set<string>();
+  for (const { record, list } of records) {
+    for (const row of record.tests.kind === 'none' ? [] : record.tests.rows) {
+      if (row.kind === 'skipped') continue;
+      const passed = row.kind === 'attempts' && row.reported === 'passed';
+      const attempts = row.kind === 'attempts' ? row.attempts : row.outcomes;
+      if (!passed && attempts.some(isFailure)) {
+        failed.add(current(list[row.test] as string));
+      }
+    }
+  }
+  return failed.size;
+};
+
+interface Judged {
+  jobKey: JobKey;
+  item: Item;
+  report: Report;
+}
+
+/** All that was found for one job key, as one history. */
+function foundHistory(step: Step, found: Item['found']): History | null {
+  const [first, ...rest] = found.histories;
+  return first ? mergeHistories([first, ...rest]) : null;
+}
+
+/** Compares the records of one job key with its history. */
+function judge(
+  step: Step,
+  search: Search,
+  jobKey: JobKey,
+  records: NewRecord[],
+  shown: NewRecord[],
+): Judged {
+  const { context, config, settings } = step;
+  const found = search.found.get(keyName(jobKey));
+  if (!found) throw new Error('the history of this job key was not searched');
+  const all = foundHistory(step, found) ?? emptyHistory(jobKey, config.generation);
+  // What this run sent may be in the history already. It is judged, not judged against.
+  const own = new Set(records.map((r) => r.record.recordId));
+  const history = { ...all, records: all.records.filter((r) => !own.has(r.recordId)) };
+  const report = analyze(history, {
+    current: shown,
+    aliases: config.aliases,
+    settings,
+    // The other environments of this job: from earlier runs, or searched for in this one.
+    others: [
+      ...search.others,
+      ...[...search.found.values()]
+        .filter((other) => other !== found)
+        .flatMap((other) => foundHistory(step, other) ?? []),
+    ].filter((other) => other.jobKey.job === jobKey.job),
+    ...(context.defaultBranch === null ? {} : { branch: context.defaultBranch }),
+    pullRequest: context.pull !== null,
+  });
+  return { jobKey, item: { found, records }, report };
+}
+
+const megabytes = (bytes: number) => Number((bytes / 1_000_000).toFixed(1));
+
+function sizeNote({ bytes, runs }: Merged['sizes'][number], step: Step, saved: Merged): string {
+  const size = megabytes(bytes) || 'under 0.1';
+  const which = saved.sizes.length > 1 ? ' (the largest of the jobs)' : '';
+  return `history: ${size} of ${megabytes(step.inputs.historyMaxBytes)} MB, ${runs} ${runs === 1 ? 'run' : 'runs'}${which}`;
+}
+
+/** The summary, the outputs and the messages, once the history was saved or not. */
+async function publish(
+  step: Step,
+  search: Search,
+  judged: readonly Judged[],
+  saved: Merged,
+  extra: {
+    shown: (one: Judged) => Omit<Shown, 'report'>;
+    failed: number | null;
+    problems: string[];
+    notes?: string[];
+  },
+): Promise<void> {
+  const { deps, inputs } = step;
+  const general = [...search.warnings, ...saved.messages];
+  const reports = judged.map((one, i) => {
+    const messages = [
+      // The first line of a report without history says this already.
+      ...historyMessages(search, one.item.found, inputs.retentionDays).filter(
+        (m) => m !== 'no history yet' || one.report.window.records > 0,
+      ),
+      ...(i === judged.length - 1 ? [...general, ...extra.problems] : []),
+    ];
+    return {
+      ...extra.shown(one),
+      report: { ...one.report, warnings: [...one.report.warnings, ...messages] },
+    };
+  });
+  const said = new Set([
+    ...judged.flatMap((one) => historyMessages(search, one.item.found, inputs.retentionDays)),
+    ...general,
+  ]);
+  for (const message of said) {
+    if (message === 'no history yet') deps.io.info(message);
+    else deps.io.warn(message);
+  }
+
+  const largest = [...saved.sizes].sort((a, b) => b.bytes - a.bytes)[0];
+  const notes = [...(extra.notes ?? []), ...(largest ? [sizeNote(largest, step, saved)] : [])];
+
+  if (extra.failed !== null) deps.io.output('failed-tests', String(extra.failed));
+  if (judged.some((one) => one.report.window.records > 0)) {
+    for (const status of ['flaky', 'suspect', 'broken'] as const) {
+      const total = judged.reduce((sum, one) => sum + one.report.counts.byStatus[status], 0);
+      deps.io.output(`${status}-tests`, String(total));
+    }
+  }
+  deps.io.output('history', saved.state);
+  // Last, so that whatever went wrong before it can be said at its top.
+  await deps.io.summary(renderMarkdown(reports, 'summary', notes));
+}
+
+/** `mode: full`: one job does everything. */
+export async function full(step: Step): Promise<void> {
+  const { context, config, api, inputs, settings } = step;
+  const { job, problems, complete, readable } = await readReportsOfJob(step);
+  const { jobKey } = job.record.record.key;
+  const search = await searchHistories(api, context, [jobKey], {
+    generation: config.generation,
+    maxBytes: settings.historyMaxBytes,
+  });
+  const judged = judge(step, search, jobKey, [job.record], [job.display]);
+  const saved: Merged = complete
+    ? await saveRuns(
+        [judged.item],
+        search,
+        saving(step, job.record.record.recordId, keyName(jobKey), inputs.job.status === 'success'),
+      )
+    : { state: 'not-saved', messages: [], sizes: [] };
+  await publish(step, search, [judged], saved, {
+    shown: () => shownWith(job.read, job.display, aliasMap(config.aliases)),
+    failed: readable ? failedTests(step, [job.display]) : null,
+    problems,
+  });
+}
+
+/** `mode: collect`: a test job of a matrix uploads its results and reads no history. */
+export async function collect(step: Step): Promise<void> {
+  const { deps, inputs } = step;
+  const { job, complete, readable } = await readReportsOfJob(step);
+  if (readable) deps.io.output('failed-tests', String(failedTests(step, [job.display])));
+  if (!complete) {
+    deps.io.output('history', 'not-saved');
+    return;
+  }
+  const saved = await collectUpload(step, job);
+  for (const message of saved.messages) deps.io.warn(message);
+  deps.io.output('history', saved.state);
+  deps.io.info(`results of this job sent to the report job: ${saved.state}`);
+}
+
+function collectUpload(step: Step, { record }: Job): Promise<Merged> {
+  const { jobKey } = record.record.key;
+  const found = { jobKey, histories: [], full: new Set<string>(), unreadable: 0, newer: false };
+  return saveRuns(
+    [{ found, records: [record] }],
+    null,
+    saving(step, record.record.recordId, keyName(jobKey), step.inputs.job.status === 'success'),
+  );
+}
+
+/** `mode: report`: the one job after the test jobs. */
+export async function report(step: Step): Promise<void> {
+  const { context, config, api, settings, deps, configError } = step;
+  const options = { generation: config.generation, maxBytes: settings.historyMaxBytes };
+  const problems = configError ? [`${configError}; this run was not added to history`] : [];
+  let sent: Awaited<ReturnType<typeof sentRecords>>;
+  try {
+    sent = await sentRecords(api, context, options);
+  } catch (error) {
+    deps.io.warn(
+      `the results of the test jobs could not be read: ${(error as Error).message}. Is actions: read given?`,
+    );
+    return;
+  }
+  problems.push(...sent.warnings);
+  if (sent.sent.length === 0) {
+    problems.push(
+      'no results from test jobs: each needs the flakehound step with mode: collect, and this job needs them in `needs`',
+    );
+    for (const problem of problems) deps.io.warn(problem);
+    await deps.io.summary(`## flakehound\n\n${problems.join('\n\n')}\n`);
+    return;
+  }
+  for (const problem of problems) deps.io.warn(problem);
+
+  const groups = new Map<string, { jobKey: JobKey; records: NewRecord[] }>();
+  for (const { jobKey, record } of sent.sent) {
+    const key = keyName(jobKey);
+    const group = groups.get(key) ?? { jobKey, records: [] };
+    group.records.push(record);
+    groups.set(key, group);
+  }
+  const ordered = [...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, group]) => group);
+  const search = await searchHistories(
+    api,
+    context,
+    ordered.map((group) => group.jobKey),
+    options,
+  );
+  const judged = ordered.map(({ jobKey, records }) =>
+    judge(step, search, jobKey, records, records),
+  );
+  const saved: Merged = configError
+    ? { state: 'not-saved', messages: [], sizes: [] }
+    : await saveRuns(
+        judged.map((one) => one.item),
+        search,
+        saving(step, randomUUID(), 'all'),
+      );
+  const records = sent.sent.map((one) => one.record);
+  const unread = records.some(
+    ({ record }) => record.tests.kind === 'none' && record.tests.reason === 'unreadable-report',
+  );
+  await publish(step, search, judged, saved, {
+    shown: (one) => ({ run: runStats(one.item.records) }),
+    failed: unread ? null : failedTests(step, records),
+    problems,
+    notes: [`results from ${sent.sent.length} test ${sent.sent.length === 1 ? 'job' : 'jobs'}`],
+  });
+}

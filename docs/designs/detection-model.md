@@ -1263,6 +1263,7 @@ A trusted run reads, merges, adds its record, compacts and uploads at the end of
 
 * **The artifact name** is `flakehound-history-<hash of the job key>-<run attempt>-<recordId>`. The random `recordId` makes it unique even when two matrix jobs look the same, so an upload can't fail because of its name (section 2.6).
 * **A trusted run that can't read the history uploads a record-only file,** named `flakehound-run-...`, instead of a history. This happens when the API fails or when none of the full histories it found can be read. If at least one was read, it uploads a full history as usual.
+* **A record-only artifact of a job that had passed** when it was uploaded ends in `-passed`. The report job can't see the status of the test jobs, and needs it for the line "all tests passing" (section 11.6).
 * **Pull request runs also upload a record-only file,** and never a history. Only a re-run of the same workflow run reads it, to compare attempts. It affects verdicts on that pull request and nothing else. The trust check in section 8.3 keeps it out of the shared history, whatever its name or content.
 * **With a report job** (section 10.4), the test jobs upload record-only files, and the report job does the steps above once for all job keys. Its artifact is named `flakehound-history-all-<run attempt>-<recordId>` and holds one history file for each job key. If it can't read the history, it uploads the run's records as a record-only artifact.
 * **Permissions.** Reading needs `actions: read`. Without it, flakehound works without history and says how to add it.
@@ -1603,10 +1604,10 @@ The downloads are 5 × 0.72 MB = 3.6 MB for one job, and 20 × 1.75 MB = 35 MB w
 
 | Environments | Shards | Requests per job | Requests per run | Runs per hour at 1,000 requests | With one report job |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | 20 | 20 | 50 | 52 |
-| 1 | 4 | 35 | 140 | 7 | 45 |
-| 6 | 1 | 25 | 150 | 6 | 41 |
-| 6 | 4 | 40 | 960 | 1 | 23 |
+| 1 | 1 | 20 | 20 | 50 | 50 |
+| 1 | 4 | 35 | 140 | 7 | 38 |
+| 6 | 1 | 25 | 150 | 6 | 33 |
+| 6 | 4 | 40 | 960 | 1 | 15 |
 
 This is the usual case. Each count includes one request for the start of the job, which gives the duration of the job and a time from GitHub's clock. A re-run adds one request to list its earlier attempts. The first run in a new project adds up to 15, because it looks at 20 runs instead of 5. A search adds up to 5 more when trusted runs have commits that are not among the last 100 of the default branch (section 8.3). The comment also needs one GraphQL query, which has a limit of its own.
 
@@ -1617,14 +1618,14 @@ With 6 environments and 4 shards, one run per hour would use almost the whole li
 | One job (quickstart) | The flakehound step does everything (`mode: full`, the default) |
 | Matrix or shards (recommended there, on its own docs page) | Each test job runs flakehound with `mode: collect`, which only uploads its record-only file. One final job with `mode: report` reads the history once, merges all records, writes one summary and one comment, and uploads one artifact with a history file for each job key |
 
-The final job needs 18 requests per run whatever the matrix size, and each test job needs one, for its own start time. That gives the last column. `gate` comes on top of that. The matrix setup also stops matrix jobs from overwriting each other's comment, and shards no longer multiply the storage in section 8.7. The cost is one more job in the workflow file, and results that appear only when all test jobs have finished.
+The final job needs 18 requests per run, and one more for each test job, to download its record. Each test job needs one, for its own start time. That gives the last column. `gate` comes on top of that. The matrix setup also stops matrix jobs from overwriting each other's comment, and shards no longer multiply the storage in section 8.7. The cost is one more job in the workflow file, and results that appear only when all test jobs have finished.
 
 **`gate` stays in each test job,** because it needs that job's own result. It needs `.flakehound/` from the commit that section 9.6 names:
 
 1. If the checkout contains that commit, it reads the files from git. This costs no request.
 2. Otherwise it uses the API, with 2 requests per job.
 
-`gate` asks only when a test failed. If every failure is quarantined, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, that makes 114 requests per run, or 8 runs per hour. With the base commit in the checkout it is 66 requests, or 15 runs per hour.
+`gate` asks only when a test failed. If every failure is quarantined, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, that makes 138 requests per run, or 7 runs per hour. With the base commit in the checkout it is 90 requests, or 11 runs per hour.
 
 `gate` uses the commit id from the pull request event and not the name `origin/<base>`. Tests that ran earlier in the same job can move a branch name in the checkout, but with `GIT_NO_REPLACE_OBJECTS=1` they can't change what a commit id shows. `actions/checkout` fetches [only one commit by default](https://github.com/actions/checkout#readme), so the docs page shows how to fetch the base commit too.
 
@@ -1863,7 +1864,7 @@ These are accepted, and the user documentation lists them:
 
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakehound gate -- <test command>` does not have this gap and is recommended.
-* **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 8 runs per hour on pull requests, or 15 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
+* **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 7 runs per hour on pull requests, or 11 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
 * **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
 * **Git LFS set up only in the repository** (`git lfs install --local`). When flakehound asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
 

@@ -17,7 +17,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { githubApi } from './api.js';
 import { artifactName, fileName, keyName } from './artifacts.js';
 import type { Context } from './context.js';
-import { type Found, historyMessages, type Saving, saveRun, searchHistories } from './history.js';
+import { type Found, historyMessages, type Saving, saveRuns, searchHistories } from './history.js';
 import { type FakeArtifact, type FakeRun, fakeGitHub, HEAD, type Repo } from './testing.js';
 
 const temp = mkdtempSync(join(tmpdir(), 'flakehound-'));
@@ -341,6 +341,7 @@ async function write(repo: Repo, change: Partial<Context> = {}, settings = readS
     aliases: [],
     retentionDays: 14,
     recordId: '11111111-1111-4111-8111-111111111111',
+    name: key,
     async upload(name, [file = ''], folder) {
       expect(basename(file)).toBe(fileName(jobKey));
       expect(file.startsWith(folder)).toBe(true);
@@ -349,25 +350,22 @@ async function write(repo: Repo, change: Partial<Context> = {}, settings = readS
       uploads.push({ name, history: read.history });
     },
   };
-  const result = await saveRun(
-    { found: found.found, search: found.result },
-    await record(9000),
-    options,
-  );
+  const item = { found: found.found, records: [await record(9000)] };
+  const result = await saveRuns([item], found.result, options);
   const runs = uploads[0]?.history.records.map((r) => Number(r.key.runId));
   return { ...result, uploads, runs, options, found };
 }
 
 describe('writing', () => {
   test('a trusted run merges, adds itself and uploads a full history', async () => {
-    const { state, uploads, runs, size } = await write({ runs: [await saved(1), await saved(2)] });
+    const { state, uploads, runs, sizes } = await write({ runs: [await saved(1), await saved(2)] });
     expect(state).toBe('saved');
     expect(uploads[0]?.name).toBe(
       `flakehound-history-${key}-1-11111111-1111-4111-8111-111111111111`,
     );
     expect(uploads[0]?.history.kind).toBe('full');
     expect(runs?.sort()).toEqual([1, 2, 9000]);
-    expect(size?.runs).toBe(3);
+    expect(sizes.map((s) => s.runs)).toEqual([3]);
   });
 
   test('the first run starts a history', async () => {
@@ -416,11 +414,8 @@ describe('writing', () => {
         throw new Error('storage is full');
       },
     };
-    const result = await saveRun(
-      { found: found.found, search: found.result },
-      await record(9000),
-      failing,
-    );
+    const item = { found: found.found, records: [await record(9000)] };
+    const result = await saveRuns([item], found.result, failing);
     expect(result.state).toBe('not-saved');
     expect(result.messages).toEqual(['history was not saved: storage is full']);
   });

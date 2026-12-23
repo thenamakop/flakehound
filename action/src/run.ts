@@ -1,6 +1,7 @@
 // One step of the Action. Everything that reaches outside is in `deps`.
 import { UsageError } from '@flakehound/node';
 import { type Inputs, readInputs } from './inputs.js';
+import { collect, full, report, startStep } from './steps.js';
 
 export interface Deps {
   io: {
@@ -44,6 +45,13 @@ export async function run(env: NodeJS.ProcessEnv, deps: Deps): Promise<number> {
     // Ticket 40. Until then a gate step must stay red.
     io.error('mode gate is not ready yet, so the result can not be checked');
     return 1;
+  }
+  try {
+    const step = startStep(env, inputs, deps);
+    await { full, collect, report }[inputs.mode](step);
+  } catch (error) {
+    // Reporting never turns a green run red (design 11.1).
+    io.warn(`flakehound failed: ${(error as Error).message}`);
   }
   return 0;
 }

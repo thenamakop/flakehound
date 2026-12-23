@@ -1,0 +1,276 @@
+// The three modes, from report files to summary, outputs and artifacts. What one run uploads, the
+// next one finds in the fake GitHub.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { run } from './run.js';
+import { type FakeRun, fakeGitHub, fakeRunner, HEAD, type Repo } from './testing.js';
+
+const PASS = '<testcase classname="c" name="adds"/>';
+const FAIL = '<testcase classname="c" name="checkout"><failure message="boom"/></testcase>';
+const suite = (...cases: string[]) => `<testsuite name="s">${cases.join('')}</testsuite>`;
+const TOKEN = 'secret-token-0123';
+
+let folder: string;
+let before: string;
+let runs: FakeRun[];
+
+beforeEach(() => {
+  before = process.cwd();
+  folder = mkdtempSync(join(tmpdir(), 'flakehound-'));
+  process.chdir(folder);
+  writeFileSync('report.xml', suite(PASS, FAIL));
+  vi.stubEnv('GITHUB_SHA', HEAD);
+  runs = [];
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  process.chdir(before);
+  rmSync(folder, { recursive: true, force: true });
+});
+
+interface Options {
+  id?: number;
+  attempt?: number;
+  inputs?: Record<string, string>;
+  env?: NodeJS.ProcessEnv;
+  event?: object;
+  repo?: Repo;
+  sha?: string;
+}
+
+async function step(options: Options = {}) {
+  const { id = 1, attempt = 1, inputs, env, event, repo, sha = HEAD } = options;
+  vi.stubEnv('GITHUB_SHA', sha);
+  writeFileSync(
+    'event.json',
+    JSON.stringify({ repository: { default_branch: 'master' }, ...event }),
+  );
+  const existing = runs.find((r) => r.id === id)?.artifacts;
+  const artifacts = existing ?? [];
+  if (!existing) runs.push({ id, head_sha: sha, artifacts });
+  const commits = runs.map((r) => r.head_sha ?? HEAD);
+  const github = fakeGitHub({
+    commits,
+    runs,
+    job: { started_at: '2026-12-24T11:55:00Z' },
+    ...repo,
+  });
+  const runner = fakeRunner(
+    { reports: 'report.xml', 'github-token': TOKEN, 'job-context': '77 success', ...inputs },
+    {
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_WORKFLOW_REF: 'o/r/.github/workflows/ci.yml@refs/heads/master',
+      GITHUB_REF: 'refs/heads/master',
+      GITHUB_SHA: sha,
+      GITHUB_RUN_ID: String(id),
+      GITHUB_RUN_ATTEMPT: String(attempt),
+      GITHUB_JOB: 'test',
+      GITHUB_EVENT_PATH: join(folder, 'event.json'),
+      GITHUB_API_URL: 'https://api.test',
+      RUNNER_TEMP: folder,
+      RUNNER_OS: 'Linux',
+      RUNNER_ARCH: 'X64',
+      ...env,
+    },
+  );
+  const upload = runner.deps.upload;
+  runner.deps.fetch = github.fetch;
+  runner.deps.upload = async (name, files, root, days) => {
+    await upload(name, files, root, days);
+    const sent = runner.uploads.at(-1);
+    artifacts.push({ name, files: sent?.files ?? {}, createdAt: '2026-12-24T12:00:00Z' });
+  };
+  const code = await run(runner.env, runner.deps);
+  const said = [...runner.warnings, ...runner.infos, ...runner.errors].join('\n');
+  return { ...runner, code, said, asked: github.requests, summary: runner.summary() };
+}
+
+const names = (uploads: { name: string }[]) =>
+  uploads.map((u) => u.name.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/, 'ID'));
+
+describe('mode: full', () => {
+  test('the first run: a summary, a history, and no count that was not read', async () => {
+    const { code, outputs, uploads, summary, said } = await step();
+    expect(code).toBe(0);
+    expect(outputs).toEqual({ 'failed-tests': '1', history: 'saved' });
+    expect(names(uploads)).toEqual([expect.stringMatching(/^flakehound-history-\w+\.\w+-1-ID$/)]);
+    expect(uploads[0]?.retentionDays).toBe(14);
+    expect(summary).toContain('## flakehound');
+    expect(summary).toMatch(/history: under 0.1 of 15 MB, 1 run/);
+    expect(summary).toContain('checkout');
+    expect(said).toContain('no history yet');
+  });
+
+  test('the next run reads it, and then a count of 0 is a count', async () => {
+    await step();
+    const { outputs, summary } = await step({ id: 2 });
+    expect(Object.keys(outputs).sort()).toEqual([
+      'broken-tests',
+      'failed-tests',
+      'flaky-tests',
+      'history',
+      'suspect-tests',
+    ]);
+    expect(summary).toMatch(/history: 1 run/);
+  });
+
+  test('a pull request uploads only its own record', async () => {
+    const pull = { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } };
+    const { code, outputs, uploads } = await step({
+      env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+      event: { pull_request: pull },
+    });
+    expect([code, outputs.history]).toEqual([0, 'record-only']);
+    expect(names(uploads)[0]).toMatch(/^flakehound-run-/);
+  });
+
+  test('when GitHub does not answer, the run is saved and nothing is counted', async () => {
+    const { code, outputs, said, uploads } = await step({
+      repo: { fail: () => new Response('', { status: 502 }) },
+    });
+    expect(code).toBe(0);
+    expect(outputs).toEqual({ 'failed-tests': '1', history: 'record-only' });
+    expect(said).toContain('history unavailable: GitHub answered 502');
+    expect(uploads).toHaveLength(1);
+  });
+
+  test('a failed upload is a warning', async () => {
+    const runner = await step({ env: { RUNNER_TEMP: join(folder, 'not-there') } });
+    expect([runner.code, runner.outputs.history]).toEqual([0, 'not-saved']);
+    expect(runner.said).toContain('history was not saved: ');
+  });
+
+  test('no report file: a warning, and no count of failed tests', async () => {
+    const { code, outputs, said, summary } = await step({ inputs: { reports: 'none-*.xml' } });
+    expect(code).toBe(0);
+    expect(outputs['failed-tests']).toBeUndefined();
+    expect(said).toContain('no test results found (looked for none-*.xml)');
+    expect(summary).toContain('no test results found');
+  });
+
+  test('a named file that is missing keeps the run out of history', async () => {
+    const { outputs, uploads, said } = await step({ inputs: { reports: 'report.xml\ngone.xml' } });
+    expect(outputs.history).toBe('not-saved');
+    expect(outputs['failed-tests']).toBeUndefined();
+    expect(uploads).toEqual([]);
+    expect(said).toContain('no such file: gone.xml');
+  });
+
+  test('a rejected file is named, and the others are still shown', async () => {
+    writeFileSync('bad.xml', '<!DOCTYPE x><testsuite/>');
+    const { code, outputs, summary, said } = await step({ inputs: { reports: '*.xml' } });
+    expect(code).toBe(0);
+    expect(outputs['failed-tests']).toBeUndefined();
+    expect(said).toContain('bad.xml');
+    expect(summary).toContain('checkout');
+  });
+
+  test('a damaged config keeps the run out of history', async () => {
+    mkdirSync('.flakehound');
+    writeFileSync('.flakehound/config.json', '{');
+    const { outputs, uploads, said } = await step();
+    expect([outputs.history, uploads]).toEqual(['not-saved', []]);
+    expect(said).toContain('.flakehound/config.json');
+  });
+
+  test('the token is in nothing that is shown or uploaded', async () => {
+    await step();
+    const failing = await step({
+      id: 2,
+      repo: { fail: () => new Response(`{"message":"no"}`, { status: 403 }) },
+    });
+    const shown = JSON.stringify([failing.said, failing.summary, failing.outputs, failing.uploads]);
+    expect(shown).not.toContain(TOKEN);
+  });
+});
+
+const collect = (node: string, options: Options = {}) =>
+  step({
+    ...options,
+    inputs: { mode: 'collect', environment: `{"node":"${node}"}`, ...options.inputs },
+  });
+const report = (options: Options = {}) =>
+  step({
+    ...options,
+    env: { GITHUB_JOB: 'report', ...options.env },
+    inputs: { mode: 'report', reports: '', ...options.inputs },
+  });
+
+describe('mode: collect and mode: report', () => {
+  test('a test job uploads its results and reads no history', async () => {
+    const { code, outputs, uploads, asked, summary } = await collect('22');
+    expect(code).toBe(0);
+    expect(outputs).toEqual({ 'failed-tests': '1', history: 'record-only' });
+    expect(names(uploads)).toEqual([expect.stringMatching(/^flakehound-run-.*-1-ID-passed$/)]);
+    expect(asked).toEqual(['actions/jobs/77']);
+    expect(summary).toBe('');
+  });
+
+  test('a job that had not passed says so by leaving the mark out', async () => {
+    const { uploads } = await collect('22', { inputs: { 'job-context': '77 failure' } });
+    expect(names(uploads)[0]).toMatch(/-1-ID$/);
+  });
+
+  test('the report job reads each record once, and saves one artifact', async () => {
+    await collect('22');
+    await collect('24');
+    const { code, outputs, uploads, summary, said } = await report();
+    expect(code).toBe(0);
+    expect(names(uploads)).toEqual(['flakehound-history-all-1-ID']);
+    expect(Object.keys(uploads[0]?.files ?? {})).toHaveLength(2);
+    expect(outputs).toMatchObject({ 'failed-tests': '1', history: 'saved' });
+    expect(summary.match(/^## flakehound$/gm)).toHaveLength(1);
+    expect(summary).toContain('{"node":"22"}');
+    expect(summary).toContain('{"node":"24"}');
+    expect(summary).toContain('these reports: 2 tests, 1 failed, 0 skipped');
+    expect(summary).toContain('results from 2 test jobs');
+    expect(said).toContain('no history yet');
+
+    const next = await step({ id: 2, inputs: { environment: '{"node":"22"}' } });
+    expect(next.summary).toMatch(/history: 1 run/);
+    expect(next.outputs['flaky-tests']).toBeDefined();
+  });
+
+  test('a test that fails in one environment of the matrix only is shown as such', async () => {
+    let summary = '';
+    for (const id of [1, 2, 3, 4]) {
+      const sha = String(id).repeat(40);
+      writeFileSync('report.xml', suite(PASS, FAIL));
+      await collect('22', { id, sha });
+      writeFileSync('report.xml', suite(PASS, '<testcase classname="c" name="checkout"/>'));
+      await collect('24', { id, sha });
+      ({ summary } = await report({ id, sha }));
+    }
+    expect(summary).toContain('### Environments');
+  });
+
+  test('after a re-run of one job, its latest record counts', async () => {
+    await collect('22');
+    await collect('24');
+    writeFileSync('report.xml', suite(PASS, '<testcase classname="c" name="checkout"/>'));
+    await collect('24', { attempt: 2 });
+    const { summary, outputs } = await report({ attempt: 2 });
+    expect(summary).toContain('results from 2 test jobs');
+    // Node 22 still fails. Node 24 passed this time, after it had failed: that is flaky.
+    expect(outputs['failed-tests']).toBe('1');
+    expect(summary).toContain('flaky');
+  });
+
+  test('no records: what to do about it', async () => {
+    const { code, outputs, summary } = await report();
+    expect(code).toBe(0);
+    expect(outputs).toEqual({});
+    expect(summary).toContain('no results from test jobs');
+  });
+
+  test('a report job that can not list artifacts says which permission', async () => {
+    const { code, said } = await report({
+      repo: { fail: () => new Response('{"message":"no"}', { status: 403 }) },
+    });
+    expect(code).toBe(0);
+    expect(said).toContain('actions: read');
+  });
+});

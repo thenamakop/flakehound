@@ -396,49 +396,129 @@ export interface Saving {
   aliases: readonly Alias[];
   retentionDays: number;
   recordId: string;
+  /** The artifact is for one job key, or for `all` of them. */
+  name: string;
+  /** The job had passed when this was uploaded. */
+  passed?: boolean;
 }
 
 export interface Merged extends Saved {
-  /** The size of the history that was saved, or that was too large. */
-  size: { bytes: number; runs: number } | null;
+  /** The sizes of the histories that were saved, or that were too large. */
+  sizes: { bytes: number; runs: number }[];
 }
 
-/** A full history from a trusted run that could read it; else only the record of this run. */
-export async function saveRun(
-  { found, search }: { found: Found; search: Search | null },
-  record: NewRecord,
+/** The records of this run for one job key, and what was found for it. */
+export interface Item {
+  found: Found;
+  records: NewRecord[];
+}
+
+/** A full history from a trusted run that could read it; else only the records of this run. */
+export async function saveRuns(
+  items: readonly Item[],
+  search: Search | null,
   options: Saving,
 ): Promise<Merged> {
   const { upload, context, generation, settings, aliases, retentionDays, recordId } = options;
   const messages: string[] = [];
+  const sizes: Merged['sizes'] = [];
   const trusted = trustedWriter(context);
-  if (trusted && record.record.commit?.sha !== context.sha) {
-    messages.push('this run was not added to history, because it tested another commit');
-    return { state: 'not-saved', messages, size: null };
-  }
-  const own = recordOnly(record, generation);
+  const files = new Map<string, string>();
   let kind: Kind = 'run';
-  let content = writeHistory(own);
-  let size: Merged['size'] = null;
-  if (trusted && search && mayReplace(search, found)) {
-    const compacted = compactHistory(mergeHistories([own, ...found.histories]), {
-      settings,
-      aliases,
-    });
-    messages.push(...compacted.messages);
-    size = { bytes: compacted.bytes, runs: compacted.runs };
-    if (compacted.content !== null) {
-      kind = 'history';
-      content = compacted.content;
+  let leftOut = false;
+  for (const { found, records } of items) {
+    const tested = records.filter((r) => !trusted || r.record.commit?.sha === context.sha);
+    leftOut ||= tested.length < records.length;
+    const [first, ...rest] = tested.map((record) => recordOnly(record, generation));
+    if (!first) continue;
+    const own = mergeHistories([first, ...rest]);
+    let content = writeHistory(own);
+    if (trusted && search && mayReplace(search, found)) {
+      const compacted = compactHistory(mergeHistories([own, ...found.histories]), {
+        settings,
+        aliases,
+      });
+      messages.push(...compacted.messages);
+      sizes.push({ bytes: compacted.bytes, runs: compacted.runs });
+      if (compacted.content !== null) {
+        kind = 'history';
+        content = compacted.content;
+      }
     }
+    files.set(fileName(found.jobKey), content);
   }
-  const name = artifactName(kind, keyName(found.jobKey), context.runAttempt, recordId);
+  if (leftOut) {
+    messages.push('this run was not added to history, because it tested another commit');
+  }
+  if (files.size === 0) return { state: 'not-saved', messages, sizes };
+  const name = artifactName(
+    kind,
+    options.name,
+    context.runAttempt,
+    recordId,
+    kind === 'run' && options.passed,
+  );
   try {
-    const file = new Map([[fileName(found.jobKey), content]]);
-    await uploadFiles(upload, context.temp, name, file, retentionDays);
+    await uploadFiles(upload, context.temp, name, files, retentionDays);
   } catch (error) {
     messages.push(`history was not saved: ${(error as Error).message}`);
-    return { state: 'not-saved', messages, size };
+    return { state: 'not-saved', messages, sizes };
   }
-  return { state: kind === 'history' ? 'saved' : 'record-only', messages, size };
+  return { state: kind === 'history' ? 'saved' : 'record-only', messages, sizes };
+}
+
+/** What a test job of this run sent to the report job. */
+export interface Sent {
+  record: NewRecord;
+  jobKey: JobKey;
+  passed: boolean;
+}
+
+/**
+ * The records that the test jobs of this run uploaded: of each job key and shard, those of the
+ * latest attempt. Earlier attempts are read with the history.
+ */
+export async function sentRecords(
+  api: Api,
+  context: Context,
+  { generation, maxBytes }: SearchOptions,
+): Promise<{ sent: Sent[]; warnings: string[] }> {
+  const sent: (Sent & { attempt: number })[] = [];
+  const warnings: string[] = [];
+  for (const artifact of await listArtifacts(api, context, context.runId)) {
+    const name = parseName(artifact.name);
+    if (!name || name.kind !== 'run' || name.key === 'all' || artifact.expired) continue;
+    if (name.attempt > context.runAttempt) continue;
+    try {
+      const zip = await api.download(
+        `/repos/${context.repository}/actions/artifacts/${artifact.id}/zip`,
+        4 * maxBytes,
+      );
+      const content = readZip(zip, (file) => file === `${name.key}.ndjson`, 4 * maxBytes);
+      const read = readHistory(content.get(`${name.key}.ndjson`) ?? '', { generation });
+      if (!('history' in read) || keyName(read.history.jobKey) !== name.key) {
+        throw new Error('skipped' in read ? read.skipped : 'it is of another job');
+      }
+      const { jobKey, records, lists } = read.history;
+      for (const record of records) {
+        if (record.key.runId !== context.runId || record.source !== 'ci') continue;
+        const list = record.tests.kind === 'none' ? [] : lists.get(record.tests.testList);
+        sent.push({
+          record: { record, list: list as string[] },
+          jobKey,
+          passed: name.passed,
+          attempt: record.key.runAttempt,
+        });
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.kind !== 'other') throw error;
+      warnings.push(`the results of a test job were skipped: ${(error as Error).message}`);
+    }
+  }
+  const place = ({ jobKey, record }: Sent) => `${keyName(jobKey)} ${record.record.key.shard}`;
+  const latest = new Map<string, number>();
+  for (const one of sent) {
+    latest.set(place(one), Math.max(one.attempt, latest.get(place(one)) ?? 0));
+  }
+  return { sent: sent.filter((one) => one.attempt === latest.get(place(one))), warnings };
 }

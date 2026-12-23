@@ -13,13 +13,26 @@ export const fileName = (jobKey: JobKey): string => `${keyName(jobKey)}.ndjson`;
 
 export type Kind = 'history' | 'run';
 
-/** `key` is a key name, or `all` for the artifact of a report job. */
-export const artifactName = (kind: Kind, key: string, attempt: number, id: string): string =>
-  `flakehound-${kind}-${key}-${attempt}-${id}`;
+/**
+ * `key` is a key name, or `all` for the artifact of a report job. `passed` marks the records of a
+ * job that had passed, which the report job can't see otherwise.
+ */
+export const artifactName = (
+  kind: Kind,
+  key: string,
+  attempt: number,
+  id: string,
+  passed = false,
+): string => `flakehound-${kind}-${key}-${attempt}-${id}${passed ? '-passed' : ''}`;
 
-const NAME = /^flakehound-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-[0-9a-f-]+$/;
+const NAME =
+  /^flakehound-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-[0-9a-f-]+?(-passed)?$/;
 
-export function parseName(name: string): { kind: Kind; key: string; attempt: number } | null {
-  const [, kind, key, attempt] = NAME.exec(name) ?? [];
-  return kind && key && attempt ? { kind: kind as Kind, key, attempt: Number(attempt) } : null;
+export function parseName(
+  name: string,
+): { kind: Kind; key: string; attempt: number; passed: boolean } | null {
+  const [, kind, key, attempt, passed] = NAME.exec(name) ?? [];
+  return kind && key && attempt
+    ? { kind: kind as Kind, key, attempt: Number(attempt), passed: passed !== undefined }
+    : null;
 }
