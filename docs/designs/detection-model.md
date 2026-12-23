@@ -572,7 +572,7 @@ A mass failure is **unsettled**, **transient** or **confirmed**. Each failed tes
 
 **A failed runner retry is not a second failure.** It runs seconds later, while the outage may still be going on. Only another record counts. The result can change when a new record arrives: if a re-run during the outage fails too and a third attempt passes, the failures become transient.
 
-**A later failure confirms a break only if the test did not pass in between.** Otherwise any failure months later would turn an old outage into a confirmed failure. If one outage spans several commits and nobody re-runs them, the tests do show `broken` until they pass again. A commit that really breaks many tests looks exactly the same, and hiding that would be the worse mistake.
+**A later failure confirms a break only if the test did not pass in between.** Otherwise any failure months later would turn an old outage into a confirmed failure. The same holds the other way round: a failure from before a pass confirms no failure after it. If one outage spans several commits and nobody re-runs them, the tests do show `broken` until they pass again. A commit that really breaks many tests looks exactly the same, and hiding that would be the worse mistake.
 
 Settling each test separately handles mixed cases. If an outage hits a run that also has a real regression, the regression fails again and counts, while the other tests are cleared.
 

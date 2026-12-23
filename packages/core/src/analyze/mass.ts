@@ -53,15 +53,20 @@ function settle(
     const sha = record(at).commit?.sha;
     return sha === undefined ? null : `${platformKey(record(at))} ${sha}`;
   };
-  // By environment and commit: the last pass, and how many records have a failure and no pass.
+  // By environment and commit: the last pass, and how many records have failed since it.
   const lastPass = new Map<string, number>();
   const failing = new Map<string, number>();
   for (const one of seen) {
     const key = keyOf(one.at);
     if (key === null) continue;
-    if (passed(one)) lastPass.set(key, one.at);
-    // A failure that passed on a retry is no sign of a break, so it confirms nothing.
-    if (one.attempts.some(isFailure) && !passed(one)) failing.set(key, (failing.get(key) ?? 0) + 1);
+    // A pass clears the earlier failures, so they confirm nothing after it. That includes a
+    // failure that passed on a retry in its own record.
+    if (passed(one)) {
+      lastPass.set(key, one.at);
+      failing.delete(key);
+    } else if (one.attempts.some(isFailure)) {
+      failing.set(key, (failing.get(key) ?? 0) + 1);
+    }
   }
 
   const states = new Map<number, 'transient' | 'confirmed' | 'unsettled'>();
