@@ -24,6 +24,7 @@ import {
 } from '@flakehound/node';
 import { type Api, githubApi } from './api.js';
 import { keyName } from './artifacts.js';
+import { writeComment } from './comment.js';
 import { type Context, readContext } from './context.js';
 import {
   historyMessages,
@@ -38,6 +39,10 @@ import {
 import type { Inputs } from './inputs.js';
 import { type Job, readJob, runStats } from './record.js';
 import type { Deps } from './run.js';
+
+/** Results were reported, and nothing outside the tests failed. */
+const passedAll = (records: readonly NewRecord[]): boolean =>
+  records.every(({ record }) => record.tests.kind === 'reported' && record.runProblems === 0);
 
 /** For all reads of the API together (design 10.4, *tunable*). */
 const BUDGET_MS = 10_000;
@@ -194,6 +199,8 @@ async function publish(
     failed: number | null;
     problems: string[];
     notes?: string[];
+    /** The reports were read, and the runner is not known to have failed. */
+    passing: boolean;
   },
 ): Promise<void> {
   const { deps, inputs } = step;
@@ -231,8 +238,49 @@ async function publish(
     }
   }
   deps.io.output('history', saved.state);
+  const failed =
+    (extra.failed ?? 0) > 0 ||
+    judged.some(
+      ({ report }) =>
+        report.failures.length + report.unjudged.length > 0 ||
+        report.runProblems.some((problem) => problem.count > 0),
+    );
+  const unsent = await comment(step, reports, notes, failed, extra);
+  if (unsent) {
+    deps.io.warn(unsent.replaceAll('**', ''));
+    notes.unshift(unsent);
+  }
   // Last, so that whatever went wrong before it can be said at its top.
   await deps.io.summary(renderMarkdown(reports, 'summary', notes));
+}
+
+/** Writes, updates or shortens the pull request comment, as the table of design 11.6 says. */
+async function comment(
+  step: Step,
+  reports: Shown[],
+  notes: string[],
+  failed: boolean,
+  { passing, notes: own = [] }: { passing: boolean; notes?: string[] },
+): Promise<string | null> {
+  const { context, inputs, deps } = step;
+  // Without a sign of either, an old comment is left as it is.
+  if (!inputs.comment || !context.pull || (!failed && !passing)) return null;
+  const { serverUrl, repository, runId, runAttempt, pull } = context;
+  const run = `[run ${runId}](${serverUrl}/${repository}/actions/runs/${runId}/attempts/${runAttempt})`;
+  const sha = /^[0-9a-f]{40}$/.test(pull.headSha) ? pull.headSha.slice(0, 7) : 'unknown';
+  const about = `commit ${sha}, ${run}, which has the full summary`;
+  const text = failed
+    ? renderMarkdown(reports, 'comment', [about, ...notes])
+    : `## flakehound\n\nall tests passing in the latest run${own.map((n) => ` (${n})`).join('')}\n\n${about}\n`;
+  // Its own time limit: the search may have used all of the step's.
+  const api = githubApi({
+    url: context.apiUrl,
+    token: inputs.token ?? '',
+    budgetMs: BUDGET_MS,
+    fetch: deps.fetch,
+    now: deps.now,
+  });
+  return writeComment(api, context, { text, create: failed });
 }
 
 /** `mode: full`: one job does everything. */
@@ -256,6 +304,7 @@ export async function full(step: Step): Promise<void> {
     shown: () => shownWith(job.read, job.display, aliasMap(config.aliases)),
     failed: readable ? failedTests(step, [job.display]) : null,
     problems,
+    passing: readable && complete && inputs.job.status === 'success' && passedAll([job.record]),
   });
 }
 
@@ -341,6 +390,11 @@ export async function report(step: Step): Promise<void> {
     shown: (one) => ({ run: runStats(one.item.records) }),
     failed: unread ? null : failedTests(step, records),
     problems,
+    passing:
+      !configError &&
+      sent.warnings.length === 0 &&
+      sent.sent.every((one) => one.passed) &&
+      passedAll(records),
     notes: [`results from ${sent.sent.length} test ${sent.sent.length === 1 ? 'job' : 'jobs'}`],
   });
 }

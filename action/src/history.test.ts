@@ -35,6 +35,7 @@ const context: Context = {
   defaultBranch: 'master',
   workflow: jobKey.workflow,
   apiUrl: 'https://api.test',
+  graphqlUrl: 'https://api.test/graphql',
   serverUrl: 'https://github.test',
   runId: '9000',
   runAttempt: 1,

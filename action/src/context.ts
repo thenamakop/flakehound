@@ -5,6 +5,7 @@ import type { Repository } from './trust.js';
 
 export interface Context extends Repository {
   apiUrl: string;
+  graphqlUrl: string;
   serverUrl: string;
   runId: string;
   runAttempt: number;
@@ -51,6 +52,7 @@ export function readContext(env: NodeJS.ProcessEnv): Context {
     defaultBranch: text(event.repository?.default_branch),
     workflow: workflow || null,
     apiUrl: env.GITHUB_API_URL ?? 'https://api.github.com',
+    graphqlUrl: env.GITHUB_GRAPHQL_URL ?? 'https://api.github.com/graphql',
     serverUrl: env.GITHUB_SERVER_URL ?? 'https://github.com',
     runId: env.GITHUB_RUN_ID ?? '',
     runAttempt: Number(env.GITHUB_RUN_ATTEMPT) || 1,

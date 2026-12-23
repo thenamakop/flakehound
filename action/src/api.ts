@@ -47,20 +47,33 @@ export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
   /** How far GitHub's clock is ahead of the runner's. */
   let ahead = 0;
 
-  async function send(target: string, headers: Record<string, string>): Promise<Response> {
-    const response = await fetch(target, { headers, redirect: 'manual', signal: deadline });
+  async function send(
+    target: string,
+    headers: Record<string, string>,
+    write?: { method: 'POST' | 'PATCH'; body: unknown },
+  ): Promise<Response> {
+    const response = await fetch(target, {
+      headers,
+      redirect: 'manual',
+      signal: deadline,
+      ...(write ? { method: write.method, body: JSON.stringify(write.body) } : {}),
+    });
     const date = Date.parse(response.headers.get('date') ?? '');
     if (!Number.isNaN(date) && 'authorization' in headers) ahead = date - now();
     return response;
   }
 
-  const api = (path: string) =>
-    send(`${url}${path}`, {
-      accept: 'application/vnd.github+json',
-      authorization: `Bearer ${token}`,
-      'user-agent': 'flakehound',
-      'x-github-api-version': '2022-11-28',
-    });
+  const api = (target: string, write?: { method: 'POST' | 'PATCH'; body: unknown }) =>
+    send(
+      target.startsWith('/') ? `${url}${target}` : target,
+      {
+        accept: 'application/vnd.github+json',
+        authorization: `Bearer ${token}`,
+        'user-agent': 'flakehound',
+        'x-github-api-version': '2022-11-28',
+      },
+      write,
+    );
 
   async function refused(response: Response): Promise<ApiError> {
     const { status } = response;
@@ -99,6 +112,31 @@ export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
         const response = await api(path);
         if (response.status !== 200) throw await refused(response);
         return (await response.json()) as T;
+      }),
+
+    /** Changes something. */
+    write: (method: 'POST' | 'PATCH', path: string, body: unknown): Promise<void> =>
+      guarded(async () => {
+        const response = await api(path, { method, body });
+        if (!response.ok) throw await refused(response);
+      }),
+
+    /** A query of the GraphQL API, which answers 200 with errors. */
+    query: <T>(address: string, query: string, variables: Record<string, unknown>): Promise<T> =>
+      guarded(async () => {
+        const response = await api(address, { method: 'POST', body: { query, variables } });
+        if (response.status !== 200) throw await refused(response);
+        const { data, errors } = (await response.json()) as {
+          data?: T;
+          errors?: { type?: string; message?: string }[];
+        };
+        const error = errors?.[0];
+        if (error || !data) {
+          const said = String(error?.message ?? 'no data').slice(0, 200);
+          const denied = error?.type === 'FORBIDDEN' || /not accessible/i.test(said);
+          throw new ApiError(`GitHub answered: ${said}`, denied ? 'permission' : 'other');
+        }
+        return data;
       }),
 
     /** A file that the API answers with the address of. At most `most` bytes. */

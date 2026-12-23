@@ -70,6 +70,7 @@ async function step(options: Options = {}) {
       GITHUB_JOB: 'test',
       GITHUB_EVENT_PATH: join(folder, 'event.json'),
       GITHUB_API_URL: 'https://api.test',
+      GITHUB_GRAPHQL_URL: 'https://api.test/graphql',
       RUNNER_TEMP: folder,
       RUNNER_OS: 'Linux',
       RUNNER_ARCH: 'X64',

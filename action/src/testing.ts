@@ -86,13 +86,22 @@ export interface FakeRun extends Partial<Run> {
   artifacts?: FakeArtifact[];
 }
 
+export interface FakeComment {
+  id: number;
+  body: string;
+  /** Written by the account of the token. */
+  own: boolean;
+}
+
 export interface Repo {
   /** The default branch, the newest commit first. */
   commits?: string[];
   runs?: FakeRun[];
   job?: { started_at: string };
+  /** The comments of pull request 7. Writing changes them. */
+  comments?: FakeComment[];
   /** An answer of its own for the paths that match. */
-  fail?: (path: string) => Response | 'hang' | null;
+  fail?: (path: string, method?: string) => Response | 'hang' | null;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -100,7 +109,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 export const HEAD = 'ffac537e6cbbf934b08745a378932722df287a53';
 
 /** The parts of GitHub that the Action reads, for `owner/name` `o/r`. */
-export function fakeGitHub({ commits = [HEAD], runs = [], job, fail }: Repo) {
+export function fakeGitHub({ commits = [HEAD], runs = [], job, fail, comments = [] }: Repo) {
   const requests: string[] = [];
   const zips: FakeArtifact[] = [];
   const whole = (run: FakeRun): Run => ({
@@ -115,12 +124,34 @@ export function fakeGitHub({ commits = [HEAD], runs = [], job, fail }: Repo) {
     ...run,
   });
 
-  async function answer(url: URL): Promise<Response> {
+  async function answer(url: URL, init?: RequestInit): Promise<Response> {
+    const sent = init?.body ? JSON.parse(String(init.body)) : {};
+    if (url.pathname === '/graphql') {
+      // Two to a page, so that reading more than one page is tested.
+      const at = Number(sent.variables.after ?? 0);
+      const nodes = comments.slice(at, at + 2).map((c) => ({
+        fullDatabaseId: String(c.id),
+        body: c.body,
+        viewerDidAuthor: c.own,
+      }));
+      const pageInfo = { hasNextPage: at + 2 < comments.length, endCursor: String(at + 2) };
+      return json({ data: { repository: { pullRequest: { comments: { nodes, pageInfo } } } } });
+    }
     if (url.host === 'blob.test') {
       const artifact = zips[Number(url.pathname.slice(1))] as FakeArtifact;
       return new Response(new Uint8Array(await zip(artifact.files)));
     }
     const path = url.pathname.replace('/repos/o/r/', '');
+    if (path === 'issues/7/comments' && init?.method === 'POST') {
+      comments.push({ id: 100 + comments.length, body: sent.body, own: true });
+      return json({}, 201);
+    }
+    const edited = /^issues\/comments\/(\d+)$/.exec(path);
+    if (edited && init?.method === 'PATCH') {
+      const comment = comments.find((c) => c.id === Number(edited[1]));
+      if (comment) comment.body = sent.body;
+      return json({}, comment ? 200 : 404);
+    }
     const own = /^actions\/runs\/(\d+)\/artifacts$/.exec(path);
     if (own) {
       const found = runs.find((run) => run.id === Number(own[1]))?.artifacts ?? [];
@@ -152,12 +183,12 @@ export function fakeGitHub({ commits = [HEAD], runs = [], job, fail }: Repo) {
     return json({ message: 'Not Found' }, 404);
   }
 
-  const fetcher = (async (input: string | URL | Request) => {
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     requests.push(url.pathname.replace('/repos/o/r/', '') + url.search);
-    const own = fail?.(url.pathname);
+    const own = fail?.(url.pathname, init?.method);
     if (own === 'hang') return new Promise<Response>(() => {});
-    return own ?? answer(url);
+    return own ?? answer(url, init);
   }) as typeof fetch;
 
   return { fetch: fetcher, requests };

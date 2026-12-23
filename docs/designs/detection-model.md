@@ -1840,7 +1840,7 @@ History problems never change an exit code:
 | No test failed, but a retry absorbed a flaky failure | Write one | Update it |
 | Everything passed | Write nothing | Replace its text with one line: "all tests passing in the latest run" |
 
-A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is.
+A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is. With a report job the line also says how many test jobs sent results, because a job that sent nothing can't be noticed otherwise.
 
 Each comment names the commit and the run it describes. If an update fails, the old comment could be wrong, so the job summary starts with a warning: "the pull request comment could not be updated; it still describes commit ffac537".
 
