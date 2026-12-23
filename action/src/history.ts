@@ -23,12 +23,14 @@ import { readZip } from './zip.js';
 const FULL_RUNS = 5;
 /** Runs that are looked at before the search gives up on finding more. */
 const LOOKED = 20;
+/** Report jobs whose histories must have been read, among those runs, before a key counts as new. */
+const REPORTS = 5;
 const MOST_RUNS = 100;
 const OTHER_ENVIRONMENTS = 10;
 /** Compare calls of one search: more while no full history was read, so that one is not lost. */
 const COMPARES = 5;
 const COMPARES_WITHOUT_HISTORY = 20;
-/** Compare calls at the same time. */
+/** Compare calls, and downloads of earlier runs, at the same time. */
 const AT_ONCE = 5;
 const MATRIX_DOCS =
   'https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#104-time-and-requests-in-the-action';
@@ -51,6 +53,36 @@ export interface Found {
   /** Runs with a full history whose commit is no longer on the default branch. */
   removed: number;
   newer: boolean;
+  /** Runs in a row, going back in time, that do not show the key at all. */
+  absent: number;
+  /** Among those, the runs whose report job's history was read. */
+  reports: number;
+  /** A run that was looked at shows the key. */
+  appeared: boolean;
+  /** The key is new: the search does not go on for it (design 8.3). */
+  isNew: boolean;
+}
+
+export const noFound = (jobKey: JobKey): Found => ({
+  jobKey,
+  histories: [],
+  full: new Set(),
+  unreadable: 0,
+  removed: 0,
+  newer: false,
+  absent: 0,
+  reports: 0,
+  appeared: false,
+  isNew: false,
+});
+
+/** `AT_ONCE` or `size` of them at a time; the results are in the order of the items. */
+async function settled<T, R>(items: readonly T[], size: number, work: (item: T) => Promise<R>) {
+  const results: PromiseSettledResult<R>[] = [];
+  for (let next = 0; next < items.length; next += size) {
+    results.push(...(await Promise.allSettled(items.slice(next, next + size).map(work))));
+  }
+  return results;
 }
 
 export interface Search {
@@ -119,12 +151,7 @@ export async function searchHistories(
   { generation, maxBytes, read }: SearchOptions,
 ): Promise<Search> {
   const search: Search = {
-    found: new Map(
-      jobKeys.map((jobKey) => [
-        keyName(jobKey),
-        { jobKey, histories: [], full: new Set(), unreadable: 0, removed: 0, newer: false },
-      ]),
-    ),
+    found: new Map(jobKeys.map((jobKey) => [keyName(jobKey), noFound(jobKey)])),
     others: [],
     failed: null,
     looked: 0,
@@ -143,7 +170,7 @@ export async function searchHistories(
       throw error;
     });
   const most = () =>
-    [...search.found.values()].every((found) => found.full.size > 0)
+    [...search.found.values()].every((found) => found.full.size > 0 || found.isNew)
       ? COMPARES
       : COMPARES_WITHOUT_HISTORY;
   /** For what is nice to have: any doubt is no. */
@@ -213,49 +240,77 @@ export async function searchHistories(
     search.warnings.push(`a history of run ${runId} was skipped: ${problem}`);
   }
 
-  /** Reads one artifact into what was found. Only a failure of the API stops the search. */
-  async function take(artifact: Artifact, run: Run | null): Promise<void> {
-    const unread = () => {
-      if (isHistory(artifact)) for (const found of holders(artifact)) found.unreadable++;
-    };
-    try {
-      const own = (key: string) => jobs.has(key.split('.')[0]);
-      for (const [key, content] of await files(artifact, own)) {
-        const found = search.found.get(key);
-        if (found) add(found, content, artifact, run);
-        else if (!others.has(key)) {
-          const read = readHistory(content, { generation });
-          if ('history' in read && run && read.history.kind === 'full') {
-            const usable = counted(read.history, artifact, run);
-            if (usable) others.set(key, usable);
-          }
+  const wantedFiles = (artifact: Artifact) => files(artifact, (key) => jobs.has(key.split('.')[0]));
+  type Download = PromiseSettledResult<Map<string, string>>;
+  const download = (artifacts: readonly Artifact[]) => settled(artifacts, AT_ONCE, wantedFiles);
+
+  /** Histories that were listed and are not read yet. */
+  const pending = new Set<Artifact>();
+  /** A history that could not be read or checked. It does not count against a key that is new. */
+  const block = (keys: Iterable<Found>) => {
+    for (const found of keys) if (!found.isNew) found.unreadable++;
+  };
+
+  /** Puts one download into what was found. A failure of the API comes back, to stop the search. */
+  function take(artifact: Artifact, run: Run | null, result: Download): ApiError | null {
+    pending.delete(artifact);
+    if (result.status === 'rejected') {
+      const error = result.reason as Error;
+      // A history that ran out of time was not read either.
+      if (isHistory(artifact)) block(holders(artifact));
+      if (error instanceof ApiError && error.kind !== 'other') return error;
+      search.warnings.push(
+        `a history of run ${run?.id ?? context.runId} was skipped: ${error.message}`,
+      );
+      return null;
+    }
+    for (const [key, content] of result.value) {
+      const found = search.found.get(key);
+      if (found) add(found, content, artifact, run);
+      else if (!others.has(key)) {
+        const read = readHistory(content, { generation });
+        if ('history' in read && run && read.history.kind === 'full') {
+          const usable = counted(read.history, artifact, run);
+          if (usable) others.set(key, usable);
         }
       }
-    } catch (error) {
-      // A history that ran out of time was not read either.
-      unread();
-      if (error instanceof ApiError && error.kind !== 'other') throw error;
-      search.warnings.push(
-        `a history of run ${run?.id ?? context.runId} was skipped: ${(error as Error).message}`,
-      );
     }
+    return null;
   }
 
   const enough = () => {
     const all = [...search.found.values()];
-    if (all.every((found) => found.full.size >= FULL_RUNS)) return true;
-    if (search.looked >= LOOKED && all.every((found) => found.full.size > 0)) return true;
+    if (all.every((found) => found.full.size >= FULL_RUNS || found.isNew)) return true;
+    if (search.looked >= LOOKED && all.every((found) => found.full.size > 0 || found.isNew)) {
+      return true;
+    }
     // A new project: nothing of flakeverdict in the newest finished runs.
     return finished >= LOOKED && !seen;
   };
 
+  /** One run of a group, as it was listed. */
+  interface Listed {
+    run: Run;
+    /** The artifacts that are asked for. */
+    relevant: Artifact[];
+    /** The job keys that the names of its artifacts show. */
+    named: Set<string>;
+    trusted: boolean;
+    /** What the check of its commit said, where it was not yes. */
+    refused: 'no' | string | null;
+    /** The downloads of its histories. */
+    histories: [Artifact, Download][];
+  }
+
   /** The artifacts of a run that are asked for. The others are noted for later. */
-  function relevantOf(run: Run, artifacts: readonly Artifact[]): Artifact[] {
+  function listed(run: Run, artifacts: readonly Artifact[]): Listed {
     const relevant: Artifact[] = [];
+    const named = new Set<string>();
     for (const artifact of artifacts) {
       const name = parseName(artifact.name);
       if (!name) continue;
       seen = true;
+      named.add(name.key);
       if (artifact.expired) search.expired = true;
       else if (name.key === 'all' || search.found.has(name.key)) relevant.push(artifact);
       else if (name.kind === 'history') {
@@ -263,7 +318,8 @@ export async function searchHistories(
         else if (!environments.has(name.key)) environments.set(name.key, { artifact, run });
       }
     }
-    return relevant;
+    for (const artifact of relevant.filter(isHistory)) pending.add(artifact);
+    return { run, relevant, named, trusted: false, refused: null, histories: [] };
   }
 
   /** The records of runs on the branch, read once it is known which of them a history holds. */
@@ -275,20 +331,121 @@ export async function searchHistories(
         .filter((history) => history.kind === 'full')
         .flatMap((history) => history.records.map((record) => record.recordId)),
     );
-    for (const { artifact, run } of later.splice(0)) {
-      if (!held.has(parseName(artifact.name)?.id ?? '')) await take(artifact, run);
+    const wanted = later
+      .splice(0)
+      .filter((one) => !held.has(parseName(one.artifact.name)?.id ?? ''));
+    const results = await download(wanted.map((one) => one.artifact));
+    let failed: ApiError | null = null;
+    for (const [i, { artifact, run }] of wanted.entries()) {
+      failed = take(artifact, run, results[i] as Download) ?? failed;
     }
+    if (failed) throw failed;
   }
 
   /** Starts the compare calls of the next runs that need one, so that several run at once. */
-  async function askAhead(listed: readonly { run: Run; relevant: Artifact[] }[]) {
+  async function askAhead(next: readonly Listed[]) {
     let started = 0;
-    for (const { run, relevant } of listed) {
+    for (const { run, relevant } of next) {
       if (started === AT_ONCE) return;
       if (!relevant.some(isHistory) || (await recent(run.head_sha))) continue;
       if (!commits.compare(run.head_sha, most())) return;
       started++;
     }
+  }
+
+  /** Whether the run is trusted: its commit, and for one with a history also by a compare. */
+  async function check(item: Listed, after: readonly Listed[]): Promise<void> {
+    const { run, relevant } = item;
+    item.trusted = relevant.length > 0 && (await recent(run.head_sha));
+    // Only a run with a full history is worth a compare call.
+    if (item.trusted || !relevant.some(isHistory)) return;
+    await askAhead(after);
+    const answer = await commits.compare(run.head_sha, most());
+    item.trusted = answer?.on === 'yes';
+    if (answer?.on === 'no') item.refused = 'no';
+    else if (answer?.on === 'unknown') item.refused = answer.why;
+  }
+
+  /**
+   * The next runs of a group, until as many of them have a history as are still missing to 5. Their
+   * histories are downloaded together.
+   */
+  async function round(group: readonly Listed[], from: number): Promise<Listed[]> {
+    const missing = Math.max(
+      1,
+      ...[...search.found.values()]
+        .filter((found) => !found.isNew)
+        .map((found) => FULL_RUNS - found.full.size),
+    );
+    const items: Listed[] = [];
+    const wanted: [Listed, Artifact][] = [];
+    let withHistory = 0;
+    for (let i = from; i < group.length && withHistory < missing; i++) {
+      const item = group[i] as Listed;
+      await check(item, group.slice(i));
+      items.push(item);
+      const histories = item.trusted ? item.relevant.filter(isHistory) : [];
+      if (histories.length > 0) withHistory++;
+      wanted.push(...histories.map((artifact): [Listed, Artifact] => [item, artifact]));
+    }
+    const results = await download(wanted.map(([, artifact]) => artifact));
+    for (const [i, [item, artifact]] of wanted.entries()) {
+      item.histories.push([artifact, results[i] as Download]);
+    }
+    return items;
+  }
+
+  /** Counts, for each key, the runs in a row that do not show it (design 8.3). */
+  function count(item: Listed, shown: ReadonlySet<string>, report: boolean): void {
+    for (const [key, found] of search.found) {
+      if (found.isNew) continue;
+      if (item.named.has(key) || shown.has(key)) {
+        found.appeared = true;
+        found.absent = 0;
+        found.reports = 0;
+        continue;
+      }
+      found.absent++;
+      if (report) found.reports++;
+      found.isNew =
+        found.absent >= LOOKED &&
+        found.reports >= REPORTS &&
+        found.full.size === 0 &&
+        found.unreadable === 0;
+    }
+  }
+
+  /** One run, in its place: what it holds, what could not be read, and what that means. */
+  function apply(item: Listed): ApiError | null {
+    const { run, relevant, refused } = item;
+    if (refused !== null) {
+      const concerned = new Set(relevant.filter(isHistory).flatMap(holders));
+      if (refused === 'no') for (const found of concerned) found.removed++;
+      else {
+        block(concerned);
+        search.warnings.push(
+          `a history of run ${run.id} was skipped: its commit could not be checked: ${refused}`,
+        );
+      }
+    }
+    let failed: ApiError | null = null;
+    const shown = new Set<string>();
+    let report = false;
+    for (const [artifact, result] of item.histories) {
+      failed = take(artifact, run, result) ?? failed;
+      if (result.status !== 'fulfilled') continue;
+      for (const key of result.value.keys()) shown.add(key);
+      report ||= parseName(artifact.name)?.key === 'all';
+    }
+    // Refused or not trusted: nothing of it is left to read.
+    for (const artifact of relevant) pending.delete(artifact);
+    for (const artifact of item.trusted ? relevant : []) {
+      if (!isHistory(artifact)) later.push({ artifact, run });
+    }
+    count(item, shown, report);
+    search.looked++;
+    if (run.status === 'completed' && run.conclusion !== 'cancelled') finished++;
+    return failed;
   }
 
   try {
@@ -297,7 +454,10 @@ export async function searchHistories(
       for (const artifact of await listArtifacts(api, context, context.runId)) {
         const name = parseName(artifact.name);
         if (!name || artifact.expired || name.attempt >= context.runAttempt) continue;
-        if (name.key === 'all' || search.found.has(name.key)) await take(artifact, null);
+        if (name.key !== 'all' && !search.found.has(name.key)) continue;
+        const [result] = await download([artifact]);
+        const failed = take(artifact, null, result as Download);
+        if (failed) throw failed;
       }
     }
     const { repository, defaultBranch, workflow } = context;
@@ -322,34 +482,16 @@ export async function searchHistories(
         const artifacts = await Promise.all(
           batch.map((run) => listArtifacts(api, context, run.id)),
         );
-        const listed = batch.map((run, i) => ({
-          run,
-          relevant: relevantOf(run, artifacts[i] ?? []),
-        }));
-        for (const [i, { run, relevant }] of listed.entries()) {
-          if (enough()) break;
-          const full = relevant.filter(isHistory);
-          let trusted = relevant.length > 0 && (await recent(run.head_sha));
-          // Only a run with a full history is worth a compare call.
-          if (!trusted && full.length > 0) {
-            await askAhead(listed.slice(i));
-            const answer = await commits.compare(run.head_sha, most());
-            trusted = answer?.on === 'yes';
-            const concerned = new Set(full.flatMap(holders));
-            if (answer?.on === 'no') for (const found of concerned) found.removed++;
-            if (answer?.on === 'unknown') {
-              for (const found of concerned) found.unreadable++;
-              search.warnings.push(
-                `a history of run ${run.id} was skipped: its commit could not be checked: ${answer.why}`,
-              );
-            }
+        const group = batch.map((run, i) => listed(run, artifacts[i] ?? []));
+        for (let at = 0; at < group.length && !enough(); ) {
+          const items = await round(group, at);
+          at += items.length;
+          let failed: ApiError | null = null;
+          for (const item of items) {
+            if (enough()) break;
+            failed = apply(item) ?? failed;
           }
-          for (const artifact of trusted ? relevant : []) {
-            if (isHistory(artifact)) await take(artifact, run);
-            else later.push({ artifact, run });
-          }
-          search.looked++;
-          if (run.status === 'completed' && run.conclusion !== 'cancelled') finished++;
+          if (failed) throw failed;
         }
         // Without a full history there is nothing to leave out, and the time could run out.
         if (most() === COMPARES_WITHOUT_HISTORY) await readLater();
@@ -358,6 +500,8 @@ export async function searchHistories(
     }
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
+    // Listed and not reached is not read: nothing may be written over it.
+    for (const artifact of pending) block(holders(artifact));
     search.failed = {
       reason: error.message,
       kind: error.kind,
@@ -368,7 +512,9 @@ export async function searchHistories(
   // What is nice to have: a failure here changes nothing but a comparison or a message.
   try {
     for (const { artifact, run } of [...environments.values()].slice(0, OTHER_ENVIRONMENTS)) {
-      if (!search.failed && (await onBranch(run.head_sha))) await take(artifact, run);
+      if (search.failed || !(await onBranch(run.head_sha))) continue;
+      const [result] = await download([artifact]);
+      take(artifact, run, result as Download);
     }
     const none = [...search.found.values()].some((found) => found.histories.length === 0);
     if (none && stranger && !search.failed && (await onBranch(stranger.run.head_sha))) {
@@ -395,8 +541,21 @@ export function historyMessages(search: Search, found: Found, retentionDays: num
     ? 'This run was saved and will be added later'
     : 'The results of this run count for re-runs of this run only';
   const anew = writes ? ', starting a new one' : '';
+  // What is read of a key without a full history: it goes into the new one.
+  const earlier = new Set(found.histories.flatMap((h) => h.records.map((r) => r.recordId))).size;
+  const withRecords =
+    writes && earlier > 0 ? ` with ${earlier} earlier record${earlier === 1 ? '' : 's'}` : '';
+  if (found.isNew && found.full.size === 0 && !found.newer) {
+    return [
+      !found.appeared && earlier === 0
+        ? `job ${named(found.jobKey)} is in none of the last ${LOOKED} runs${anew}`
+        : `no full history of job ${named(found.jobKey)}${anew}${withRecords}`,
+    ];
+  }
   if (startsAnew(search, found)) {
-    return [`no full history found in the ${search.looked} runs that could be read in time${anew}`];
+    return [
+      `no full history found in the ${search.looked} runs that could be read in time${anew}${withRecords}`,
+    ];
   }
   if (failed?.need) messages.push(`add ${failed.need} to use history`);
   else if (failed) {
@@ -438,15 +597,15 @@ export function historyMessages(search: Search, found: Found, retentionDays: num
 /** May this run write a history over the ones that were found (design 8.7 and 8.8)? */
 export function mayReplace(search: Search, found: Found): boolean {
   if (found.newer) return false;
-  if (found.full.size > 0) return true;
+  if (found.full.size > 0 || found.isNew) return true;
   if (search.failed) return startsAnew(search, found);
   return found.unreadable === 0;
 }
 
-/** A search that ran out of time after 20 runs found none to lose (design 8.3). */
+/** A search that ran out of time after 20 runs without the key found none to lose (design 8.3). */
 const startsAnew = (search: Search, found: Found): boolean =>
   search.failed?.kind === 'timeout' &&
-  search.looked >= LOOKED &&
+  found.absent >= LOOKED &&
   found.full.size === 0 &&
   found.unreadable === 0;
 
@@ -639,17 +798,14 @@ export async function sentRecords(
   const warnings = new Set<string>();
   let unread = 0;
   let denied = false;
-  for (let next = 0; next < artifacts.length; next += DOWNLOADS) {
-    const batch = await Promise.allSettled(artifacts.slice(next, next + DOWNLOADS).map(read));
-    for (const result of batch) {
-      if (result.status === 'fulfilled') {
-        sent.push(...result.value);
-        continue;
-      }
-      unread++;
-      denied ||= result.reason instanceof ApiError && result.reason.kind === 'permission';
-      warnings.add(`the results of a test job were skipped: ${(result.reason as Error).message}`);
+  for (const result of await settled(artifacts, DOWNLOADS, read)) {
+    if (result.status === 'fulfilled') {
+      sent.push(...result.value);
+      continue;
     }
+    unread++;
+    denied ||= result.reason instanceof ApiError && result.reason.kind === 'permission';
+    warnings.add(`the results of a test job were skipped: ${(result.reason as Error).message}`);
   }
   const place = ({ jobKey, record }: Sent) => `${keyName(jobKey)} ${record.record.key.shard}`;
   const latest = new Map<string, number>();

@@ -30,6 +30,7 @@ import {
   historyMessages,
   type Item,
   type Merged,
+  noFound,
   type Saving,
   type Search,
   type SentRecords,
@@ -325,10 +326,8 @@ export async function collect(step: Step): Promise<void> {
 
 function collectUpload(step: Step, { record }: Job): Promise<Merged> {
   const { jobKey } = record.record.key;
-  const full = new Set<string>();
-  const found = { jobKey, histories: [], full, unreadable: 0, removed: 0, newer: false };
   return saveRuns(
-    [{ found, records: [record] }],
+    [{ found: noFound(jobKey), records: [record] }],
     null,
     saving(step, record.record.recordId, keyName(jobKey), step.inputs.job.status === 'success'),
   );

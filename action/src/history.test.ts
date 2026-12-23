@@ -60,12 +60,12 @@ const context: Context = {
 /** A record of one passing test, from run `n`. */
 async function record(
   n: number,
-  { sha = HEAD, startedAt = '2026-12-01T00:00:00Z', source = 'ci', of = jobKey } = {},
+  { sha = HEAD, startedAt = '2026-12-01T00:00:00Z', source = 'ci', of = jobKey, id = n } = {},
 ): Promise<NewRecord> {
   const xml = '<testsuite name="s"><testcase classname="c" name="adds"/></testsuite>';
   const job = await parseJUnit([{ name: 'r.xml', data: [Buffer.from(xml)] }], {});
   return toRecord(job, {
-    recordId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    recordId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
     key: { runId: String(n), runAttempt: 1, jobKey: of, shard: null },
     source: source as 'ci',
     commit: { sha, from: 'checkout' },
@@ -105,13 +105,28 @@ const saved = async (n: number, change: Partial<FakeRun> = {}): Promise<FakeRun>
   ...change,
 });
 
-async function search(repo: Repo, change: Partial<Context> = {}, keys = [jobKey], budgetMs = 5000) {
+async function search(
+  repo: Repo,
+  change: Partial<Context> = {},
+  keys = [jobKey],
+  budgetMs = 5000,
+  delayMs = 0,
+) {
   const github = fakeGitHub(repo);
+  let open = 0;
+  let mostZips = 0;
+  const slow = (async (input: string, init?: RequestInit) => {
+    const zipped = input.endsWith('/zip');
+    if (zipped) mostZips = Math.max(mostZips, ++open);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (zipped) open--;
+    return github.fetch(input, init);
+  }) as typeof fetch;
   const api = githubApi({
     url: 'https://api.test',
     token: 't',
     budgetMs,
-    fetch: github.fetch,
+    fetch: slow,
     now: Date.now,
   });
   const result = await searchHistories(api, { ...context, ...change }, keys, {
@@ -125,15 +140,18 @@ async function search(repo: Repo, change: Partial<Context> = {}, keys = [jobKey]
     requests: github.requests,
     runs: found.histories.flatMap((h) => h.records.map((r) => Number(r.key.runId))),
     messages: historyMessages(result, found, 14),
+    zips: github.requests.filter((r) => r.endsWith('/zip')).length,
+    mostZips,
   };
 }
 
 describe('which histories are read', () => {
   test('stops after 5 runs with a full history, newest first', async () => {
     const runs = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((n) => saved(n)));
-    const { runs: read, messages } = await search({ runs });
+    const { runs: read, messages, zips, mostZips } = await search({ runs }, {}, [jobKey], 5000, 5);
     expect(read).toEqual([8, 7, 6, 5, 4]);
     expect(messages).toEqual([]);
+    expect([zips, mostZips]).toEqual([5, 5]);
   });
 
   test('asks once for each of the three trusted events, on the default branch', async () => {
@@ -494,25 +512,39 @@ test('a record that a full history does not hold is read, with no second compare
   expect(compares(requests)).toHaveLength(1);
 });
 
-test('a new history after a time limit needs every full history that was seen to be readable', async () => {
-  const damaged = {
-    name: artifactName('history', key, 1, 'ab'),
-    files: { [fileName(jobKey)]: '{' },
+/** Runs that show nothing of the key: their only artifact has expired, of another environment. */
+const without = async (first: number, count: number) => {
+  const other = { ...jobKey, environment: '{"node":"18"}' };
+  const gone = { ...artifact(recordOnly(await record(1, { of: other }), 1)), expired: true };
+  return Array.from({ length: count }, (_, i) => ({ id: first + i, artifacts: [gone] }));
+};
+const listingHangs = (run: number) => (p: string) =>
+  p.endsWith(`/actions/runs/${run}/artifacts`) ? ('hang' as const) : null;
+
+describe('a new history after a time limit', () => {
+  const timedOut = async (runs: FakeRun[]) => {
+    const { result, found } = await search({ runs, fail: listingHangs(1) }, {}, [jobKey], 2000);
+    expect([result.failed?.kind, result.looked >= 20]).toEqual(['timeout', true]);
+    return mayReplace(result, found);
   };
-  const { result, found } = await search(
-    {
-      runs: [...(await recordsOnly(1, 29, HEAD)), { id: 30, artifacts: [damaged] }],
-      fail: (p) => (p.endsWith('/actions/runs/1/artifacts') ? 'hang' : null),
-    },
-    {},
-    [jobKey],
-    2000,
-  );
-  expect([result.failed?.kind, result.looked >= 20, mayReplace(result, found)]).toEqual([
-    'timeout',
-    true,
-    false,
-  ]);
+
+  test('starts when 20 runs did not show the key', async () => {
+    expect(await timedOut(await without(1, 30))).toBe(true);
+  });
+
+  test('does not start while the key still has records in the runs', async () => {
+    expect(await timedOut(await recordsOnly(1, 30, HEAD))).toBe(false);
+  });
+
+  test('needs every full history that was seen to be readable', async () => {
+    const damaged = {
+      name: artifactName('history', 'all', 1, 'ab'),
+      files: { [fileName(jobKey)]: '{' },
+    };
+    expect(await timedOut([...(await without(1, 29)), { id: 30, artifacts: [damaged] }])).toBe(
+      false,
+    );
+  });
 });
 
 test('a download of a full history that runs out of time counts as one that could not be read', async () => {
@@ -553,6 +585,193 @@ describe('a run that can not write the history', () => {
     const { messages } = await search({ commits: COMMITS, runs: await removed(1, 2) }, pull);
     expect(messages).toEqual(['the commits of 2 runs with a history are no longer on master']);
   });
+});
+
+const added: JobKey = { ...jobKey, environment: '{"os":"windows"}' };
+const third: JobKey = { ...jobKey, environment: '{"os":"macos"}' };
+const addedName = `job 'test' ({"os":"windows"})`;
+/** A report job's history that can not be read at all, so it may hold any key. */
+const unreadableAll = () => ({
+  name: artifactName('history', 'all', 1, 'ab'),
+  files: { [fileName(jobKey)]: 'x'.repeat(500_000) },
+});
+
+/** The artifact of a report job: a history file for each job key. */
+function allOf(histories: History[]): FakeArtifact {
+  const kind = histories.some((history) => history.kind === 'full') ? 'history' : 'run';
+  return {
+    name: artifactName(kind, 'all', 1, histories[0]?.records[0]?.recordId ?? 'ab'),
+    files: Object.fromEntries(histories.map((h) => [fileName(h.jobKey), writeHistory(h)])),
+  };
+}
+
+/** A run of a matrix with a report job: each test job's record, and what the report job saved. */
+async function matrixRun(
+  n: number,
+  { full: kept = [] as JobKey[], only = [] as JobKey[] },
+): Promise<FakeRun> {
+  const each = await Promise.all(
+    [...kept, ...only].map(async (of) => {
+      const id = n * 10 + [jobKey, added, third].indexOf(of);
+      return { of, one: await record(n, { of, id }) };
+    }),
+  );
+  const saved = each.map(({ of, one }) => (kept.includes(of) ? full(one) : recordOnly(one, 1)));
+  return {
+    id: n,
+    artifacts: [...each.map(({ one }) => artifact(recordOnly(one, 1))), allOf(saved)],
+  };
+}
+/** Runs `first` to `last`. */
+const matrixRuns = (first: number, last: number, keys: Parameters<typeof matrixRun>[1]) =>
+  Promise.all(Array.from({ length: last - first + 1 }, (_, i) => matrixRun(first + i, keys)));
+
+/** A search for the old key and the new one, and what it found for `of`. */
+async function matrix(repo: Repo, { delayMs = 0, budgetMs = 10_000, keys = [jobKey, added] } = {}) {
+  const searched = await search(repo, {}, keys, budgetMs, delayMs);
+  const of = (key: JobKey) => {
+    const found = searched.result.found.get(keyName(key)) as Found;
+    const records = found.histories.flatMap((h) => h.records.map((r) => Number(r.key.runId)));
+    return {
+      replace: mayReplace(searched.result, found),
+      runs: [...new Set(records)].sort((a, b) => b - a),
+      full: [...found.full].map(Number),
+      messages: historyMessages(searched.result, found, 14),
+    };
+  };
+  return { ...searched, old: of(jobKey), new: of(added), of };
+}
+
+describe('a job key that is new, with a report job', () => {
+  test('is new after 20 runs that do not show it, and the search stops there', async () => {
+    const found = await matrix({ runs: await matrixRuns(1, 40, { full: [jobKey] }) });
+    expect(found.result.looked).toBe(20);
+    expect(found.new.replace).toBe(true);
+    expect(found.new.messages).toEqual([
+      `${addedName} is in none of the last 20 runs, starting a new one`,
+    ]);
+    expect(found.zips).toBeLessThanOrEqual(20);
+    expect(found.mostZips).toBeGreaterThan(1);
+    expect(found.mostZips).toBeLessThanOrEqual(5);
+  });
+
+  test.each([100, 220])(
+    'gets a history after 3 runs that were blocked, with those 3 records, at %i ms a request',
+    async (delayMs) => {
+      const runs = [
+        ...(await matrixRuns(1, 60, { full: [jobKey] })),
+        ...(await matrixRuns(61, 63, { full: [jobKey], only: [added] })),
+      ];
+      const start = performance.now();
+      const found = await matrix({ runs }, { delayMs });
+      const took = ((performance.now() - start) / 1000).toFixed(1);
+      console.log(`blocked key at ${delayMs} ms: ${took} s, ${found.zips} downloads`);
+      expect([found.new.replace, found.new.runs]).toEqual([true, [63, 62, 61]]);
+      expect(found.new.messages).toEqual([
+        `no full history of ${addedName}, starting a new one with 3 earlier records`,
+      ]);
+    },
+    60_000,
+  );
+
+  test('an old key with 25 record-only runs in front of its full history keeps it', async () => {
+    const runs = [
+      ...(await matrixRuns(1, 1, { full: [jobKey, added] })),
+      ...(await matrixRuns(2, 26, { full: [jobKey], only: [added] })),
+    ];
+    const found = await matrix({ runs }, { delayMs: 220 });
+    expect(found.new.full).toEqual([1]);
+    expect(found.new.replace).toBe(true);
+  }, 60_000);
+
+  test('an old key that was absent for 10 runs in the middle keeps its history', async () => {
+    const runs = [
+      ...(await matrixRuns(1, 1, { full: [jobKey, added] })),
+      ...(await matrixRuns(2, 11, { full: [jobKey] })),
+      ...(await matrixRuns(12, 26, { full: [jobKey], only: [added] })),
+    ];
+    const found = await matrix({ runs }, { delayMs: 220 });
+    expect(found.new.full).toEqual([1]);
+  }, 60_000);
+
+  test('every appearance starts the count of 20 again', async () => {
+    const runs = [
+      ...(await matrixRuns(1, 1, { full: [jobKey, added] })),
+      ...(await matrixRuns(2, 11, { full: [jobKey] })),
+      ...(await matrixRuns(12, 12, { full: [jobKey], only: [added] })),
+      ...(await matrixRuns(13, 22, { full: [jobKey] })),
+    ];
+    expect((await matrix({ runs })).new.full).toEqual([1]);
+  });
+
+  test('an unreadable history within the 20 runs blocks it', async () => {
+    const runs = await matrixRuns(1, 30, { full: [jobKey] });
+    runs[24] = { id: 25, artifacts: [unreadableAll()] };
+    expect((await matrix({ runs })).new.replace).toBe(false);
+  });
+
+  test('a commit that can not be checked within the 20 runs blocks it', async () => {
+    const runs = await matrixRuns(1, 30, { full: [jobKey] });
+    runs[24] = { ...(runs[24] as FakeRun), head_sha: 'c150' };
+    const found = await matrix({
+      commits: [HEAD, ...COMMITS],
+      runs,
+      fail: answers(502, 'c150'),
+    });
+    expect(found.new.replace).toBe(false);
+  });
+
+  // The oldest run holds the old key's only full history, so the search for it goes that far.
+  const deep = async () => [...(await matrixRuns(2, 31, { full: [third], only: [jobKey] }))];
+  const keys = [jobKey, added, third];
+
+  test('a failure after the 20 runs does not count against it', async () => {
+    const runs = [...(await matrixRuns(1, 1, { full: [jobKey] })), ...(await deep())];
+    const found = await matrix({ runs, fail: listingHangs(1) }, { keys, budgetMs: 2000 });
+    expect(found.result.failed?.kind).toBe('timeout');
+    expect([found.new.replace, found.old.replace]).toEqual([true, false]);
+    expect(found.new.messages).toEqual([
+      `${addedName} is in none of the last 20 runs, starting a new one`,
+    ]);
+  });
+
+  test('nor does an unreadable history after them', async () => {
+    const runs = [{ id: 1, artifacts: [unreadableAll()] }, ...(await deep())];
+    const found = await matrix({ runs }, { keys });
+    expect([found.new.replace, found.old.replace]).toEqual([true, false]);
+  });
+
+  test('a history that is found for it further back is still used', async () => {
+    const runs = [...(await matrixRuns(1, 1, { full: [jobKey, added] })), ...(await deep())];
+    expect((await matrix({ runs }, { keys })).new.full).toEqual([1]);
+  });
+
+  test('a run that can not write it does not say that a history starts', async () => {
+    const { result } = await search(
+      { runs: await matrixRuns(1, 20, { full: [jobKey] }) },
+      { event: 'pull_request', ref: 'refs/pull/1/merge' },
+      [jobKey, added],
+    );
+    expect(historyMessages(result, result.found.get(keyName(added)) as Found, 14)).toEqual([
+      `${addedName} is in none of the last 20 runs`,
+    ]);
+  });
+});
+
+// Histories of separate jobs, listed in the same group of runs.
+test('a history that was listed and not reached when the time ran out is not replaced', async () => {
+  const other = full(await record(5, { of: added }));
+  const runs = [
+    { id: 5, artifacts: [artifact(other)] },
+    ...(await Promise.all([6, 7, 8, 9, 10].map((n) => saved(n)))),
+    ...(await without(11, 20)),
+  ];
+  const found = await matrix(
+    { runs, fail: (p) => (p.endsWith('/zip') ? 'hang' : null) },
+    { budgetMs: 2000 },
+  );
+  expect([found.result.failed?.kind, found.result.looked >= 20]).toEqual(['timeout', true]);
+  expect([found.new.replace, found.old.replace]).toEqual([false, false]);
 });
 
 /** Writes this run over what a search found, and gives back what was uploaded. */

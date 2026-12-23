@@ -3,6 +3,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readHistory } from '@flakeverdict/core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { run } from './run.js';
 import { type FakeRun, fakeGitHub, fakeRunner, HEAD, type Repo } from './testing.js';
@@ -348,6 +349,26 @@ describe('the results of a large matrix', () => {
     },
     60_000,
   );
+
+  test('a new matrix value gets a history in its first run, after 60 runs at 100 ms', async () => {
+    for (let id = 1; id <= 60; id++) {
+      await collect('22', { id });
+      await report({ id });
+    }
+    await collect('22', { id: 61 });
+    await collect('24', { id: 61 });
+    const { outputs, uploads, summary } = await report({ id: 61, delayMs: 100 });
+    expect(outputs.history).toBe('saved');
+    const saved = Object.values(uploads[0]?.files ?? {}).map((file) => {
+      const read = readHistory(file);
+      return 'history' in read ? [read.history.kind, read.history.records.length] : null;
+    });
+    expect(saved.sort()).toEqual([
+      ['full', 1],
+      ['full', 61],
+    ]);
+    expect(summary).toContain('is in none of the last 20 runs, starting a new one');
+  }, 120_000);
 
   test('what can not be read is counted, and no count of failed tests is given', async () => {
     writeFileSync('report.xml', suite(PASS));
