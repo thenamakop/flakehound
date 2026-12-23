@@ -1,5 +1,5 @@
 // What the raw window says about each test (design 4.1), with the results that are left out.
-import { comparePositions, type History, positionOf } from '../history/format.js';
+import { type History, inRecordOrder } from '../history/format.js';
 import { type Alias, aliasMap, collisions } from '../history/merge.js';
 import type { Row, RunRecord, StoredAttempt } from '../history/record.js';
 
@@ -27,19 +27,17 @@ const PASSED: readonly StoredAttempt[] = [
   { outcome: 'passed', fingerprint: null, durationMs: null },
 ];
 
-const attemptOf = (record: RunRecord): string => `${record.key.runId} ${record.key.runAttempt}`;
+const runAttemptKey = (record: RunRecord): string => `${record.key.runId} ${record.key.runAttempt}`;
 
 export function observe(history: History, aliases: readonly Alias[] = []): Observed {
   const current = aliasMap(aliases);
-  const records = [...history.records].sort((a, b) =>
-    comparePositions(positionOf(a), positionOf(b)),
-  );
+  const records = inRecordOrder(history.records);
   const warnings = collisions(records);
   const tests = new Map<string, Seen[]>();
   const ambiguous = new Set<string>();
 
   const sharing = new Map<string, number>();
-  for (const r of records) sharing.set(attemptOf(r), (sharing.get(attemptOf(r)) ?? 0) + 1);
+  for (const r of records) sharing.set(runAttemptKey(r), (sharing.get(runAttemptKey(r)) ?? 0) + 1);
   const found = new Map<string, Set<string>>();
 
   records.forEach((record, at) => {
@@ -49,10 +47,10 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
     const rows = new Map<number, Row>(record.tests.rows.map((row) => [row.test, row]));
     // One id twice in a run attempt is possible only across shards, or through an alias.
     // Colliding records follow their own rule instead.
-    const several = (sharing.get(attemptOf(record)) ?? 0) > 1 && warnings.length === 0;
+    const several = (sharing.get(runAttemptKey(record)) ?? 0) > 1 && warnings.length === 0;
     const check = several || aliases.length > 0;
-    const inRun = check ? (found.get(attemptOf(record)) ?? new Set<string>()) : null;
-    if (inRun) found.set(attemptOf(record), inRun);
+    const inRun = check ? (found.get(runAttemptKey(record)) ?? new Set<string>()) : null;
+    if (inRun) found.set(runAttemptKey(record), inRun);
 
     list.forEach((stored, position) => {
       const id = current(stored);

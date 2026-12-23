@@ -1217,7 +1217,7 @@ Each test on a compacted list has one line of old counts:
 | --- | --- |
 | `passed`, `failed` | Results in the sample (section 4.1) |
 | `firstSeen` | Date of the first result |
-| `evidence` | The latest definitive evidence that has not expired: commit, date, failure fingerprint, and passes in a row since then. Usually empty |
+| `evidence` | The latest definitive evidence that has not expired: commit, date, failure fingerprint with the version of its rules, and passes in a row since then. Usually empty |
 
 * **Statuses use the raw window.** Old counts are used for two things only: facts such as "failed 12 of 1,340 runs since June", and evidence that has not expired yet.
 * **Evidence outlives the window** when a test runs rarely. It still expires after *N* passes in a row, counting the passes in both parts.

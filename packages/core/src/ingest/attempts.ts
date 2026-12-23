@@ -45,9 +45,9 @@ export function readAttempts({ results, durationMs }: RawCase): Reading {
     }
   }
   // Something is not `skipped` here. The attempt keeps that element's type, design 3.4.
-  const [any] = [...main, ...flaky, ...reruns] as [RawResult, ...RawResult[]];
+  const [kept] = [...main, ...flaky, ...reruns] as [RawResult, ...RawResult[]];
   return {
-    attempts: [failed(any, durationMs)],
+    attempts: [failed(kept, durationMs)],
     reported: 'failed',
     warning: `unexpected mix of ${[...new Set(results.map((r) => r.tag))].join(', ')}`,
   };

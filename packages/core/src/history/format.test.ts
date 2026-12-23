@@ -40,7 +40,7 @@ const full: History = {
         passed: 6,
         failed: 1,
         firstSeen: '2026-06-01',
-        evidence: { commit: 'abc', date: '2026-07-01', fingerprint: null, passes: 3 },
+        evidence: { commit: 'abc', date: '2026-07-01', fingerprint: null, rules: 1, passes: 3 },
       },
     ],
   ]),
@@ -99,6 +99,7 @@ describe('a file that can not be used is skipped with a reason', () => {
     ['counts for a test that is not there', replace(6, '"old":0', '"old":4')],
     ['a negative count', replace(6, '"passed":6', '"passed":-1')],
     ['an unknown outcome', replace(7, '"outcome":"error"', '"outcome":"crashed"')],
+    ['an attempts row without a failure', replace(7, '"outcome":"failed"', '"outcome":"skipped"')],
     ['a row beyond the list', replace(7, '{"test":3,', '{"test":4,')],
     ['two rows for one test', replace(7, '{"test":3,', '{"test":2,')],
     ['a missing list', replace(7, `"testList":"${listName(IDS)}"`, '"testList":"x"')],
@@ -109,6 +110,11 @@ describe('a file that can not be used is skipped with a reason', () => {
   ])('%s', (_case, text) => {
     const result = readHistory(text);
     expect(result).toEqual({ skipped: expect.stringMatching(/^damaged history, line \d+: ./) });
+  });
+
+  test('a long field name is cut in the reason', () => {
+    const result = readHistory(replace(0, '"kind"', `"${'x'.repeat(10_000)}":1,"kind"`));
+    expect('skipped' in result && result.skipped.length).toBeLessThan(150);
   });
 
   test('a newer format', () => {

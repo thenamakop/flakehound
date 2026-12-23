@@ -1,6 +1,6 @@
 // The history file of design 8.2: one item per line, each checked before it is used (design 9.2).
 import { compare } from '../ingest/normalize.js';
-import { type JobKey, listName, type Row, type RunRecord } from './record.js';
+import { isFailure, isObject, type JobKey, listName, type Row, type RunRecord } from './record.js';
 
 const VERSION = 1;
 
@@ -17,6 +17,8 @@ export interface OldEvidence {
   commit: string;
   date: string;
   fingerprint: string | null;
+  /** The version of the rules that made the fingerprint. */
+  rules: number;
   /** Passes in a row since then. */
   passes: number;
 }
@@ -57,10 +59,11 @@ export const comparePositions = (a: Position, b: Position): number =>
   compare(a.shard ?? '', b.shard ?? '') ||
   compare(a.recordId, b.recordId);
 
+export const inRecordOrder = (records: Iterable<RunRecord>): RunRecord[] =>
+  [...records].sort((a, b) => comparePositions(positionOf(a), positionOf(b)));
+
 export function writeHistory(history: History): string {
-  const records = [...history.records].sort((a, b) =>
-    comparePositions(positionOf(a), positionOf(b)),
-  );
+  const records = inRecordOrder(history.records);
   const used = new Set(records.flatMap((r) => (r.tests.kind === 'none' ? [] : r.tests.testList)));
   const lists = [...used].sort(compare).map((name) => {
     const ids = history.lists.get(name);
@@ -122,16 +125,14 @@ const array =
       ? v.map((item, i) => read(item, `${at}[${i}]`))
       : wrong(at, 'is not a list, or is empty');
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** Exactly these fields, no more. */
 const object =
   <S extends Record<string, Read<unknown>>>(shape: S): Read<{ [K in keyof S]: ReturnType<S[K]> }> =>
   (v, at) => {
     if (!isObject(v)) return wrong(at, 'is not an object');
     const unknown = Object.keys(v).find((key) => !Object.hasOwn(shape, key));
-    if (unknown !== undefined) wrong(at, `has the unknown field "${unknown}"`);
+    if (unknown !== undefined)
+      wrong(at, `has the unknown field ${JSON.stringify(unknown.slice(0, 40))}`);
     return Object.fromEntries(
       Object.entries(shape).map(([key, read]) => [key, read(v[key], `${at}.${key}`)]),
     ) as { [K in keyof S]: ReturnType<S[K]> };
@@ -197,7 +198,7 @@ const oldLine = object({
   failed: count,
   firstSeen: day,
   evidence: nullable(
-    object({ commit: text, date: day, fingerprint: nullable(text), passes: count }),
+    object({ commit: text, date: day, fingerprint: nullable(text), rules: count, passes: count }),
   ),
 });
 
@@ -284,6 +285,10 @@ export function readHistory(content: string, options: { generation?: number } = 
           if (!listed) wrong('the record', 'names a list that is not there');
           const tests = read.tests.rows.map((r) => r.test);
           if (new Set(tests).size !== tests.length) wrong('the record', 'has two rows for a test');
+          const empty = read.tests.rows.some(
+            (r) => r.kind === 'attempts' && !r.attempts.some(isFailure),
+          );
+          if (empty) wrong('the record', 'has an attempts row without a failure');
           if (tests.some((n) => n >= (listed?.length ?? 0))) {
             wrong('the record', 'has a row beyond its list');
           }

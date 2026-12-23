@@ -1,7 +1,7 @@
 // One failure to one short code, design 7.2 and 7.3.
 import { createHash } from 'node:crypto';
 import type { Failure } from '../ingest/model.js';
-import { TEMP_PATH, WINDOWS_TEMP_PATH } from '../ingest/normalize.js';
+import { compare, TEMP_PATH, WINDOWS_TEMP_PATH } from '../ingest/normalize.js';
 
 /** Fingerprints made with different versions are never compared. */
 export const FINGERPRINT_RULES = 1;
@@ -136,13 +136,13 @@ export function fingerprint(failure: Failure, options: FingerprintOptions = {}):
 }
 
 /** One stored fingerprint with the version of the rules that made it. */
-export interface Print {
+export interface StoredFingerprint {
   fingerprint: string | null;
   rules: number;
 }
 
 /** Unknown never counts as the same (design 7.2). */
-export const sameFailure = (a: Print, b: Print): boolean =>
+export const sameFailure = (a: StoredFingerprint, b: StoredFingerprint): boolean =>
   a.fingerprint !== null && a.fingerprint === b.fingerprint && a.rules === b.rules;
 
 export interface Group<T> {
@@ -164,5 +164,5 @@ export function groupByFingerprint<T>(
   return [...groups]
     .filter(([, tests]) => tests.length > 1)
     .map(([print, tests]) => ({ fingerprint: print, tests }))
-    .sort((a, b) => b.tests.length - a.tests.length || (a.fingerprint < b.fingerprint ? -1 : 1));
+    .sort((a, b) => b.tests.length - a.tests.length || compare(a.fingerprint, b.fingerprint));
 }

@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { SettingsError } from '../analyze/settings.js';
 import { compare } from '../ingest/normalize.js';
-import { comparePositions, type History, positionOf } from './format.js';
+import { comparePositions, type History, inRecordOrder, positionOf } from './format.js';
 import type { NewRecord, RunRecord } from './record.js';
 
 /** The records of one run, without any history (design 8.1). */
@@ -49,9 +49,7 @@ export function mergeHistories(histories: readonly [History, ...History[]]): His
     if (copy && compare(JSON.stringify(copy), JSON.stringify(record)) <= 0) continue;
     records.set(record.recordId, record);
   }
-  const sorted = [...records.values()].sort((a, b) =>
-    comparePositions(positionOf(a), positionOf(b)),
-  );
+  const sorted = inRecordOrder(records.values());
   const lists = new Map<string, string[]>();
   for (const record of sorted) {
     if (record.tests.kind === 'none') continue;
@@ -76,14 +74,14 @@ export function mergeHistories(histories: readonly [History, ...History[]]): His
  * is enough to stop every comparison in the raw window.
  */
 export function collisions(records: readonly RunRecord[]): string[] {
-  const attempts = new Map<string, Map<string, RunRecord>>();
+  const runAttempts = new Map<string, Map<string, RunRecord>>();
   for (const record of records) {
     const { runId, runAttempt, jobKey } = record.key;
     const key = JSON.stringify([runId, runAttempt, jobKey]);
-    const found = attempts.get(key) ?? new Map<string, RunRecord>();
-    attempts.set(key, found.set(record.recordId, record));
+    const found = runAttempts.get(key) ?? new Map<string, RunRecord>();
+    runAttempts.set(key, found.set(record.recordId, record));
   }
-  return [...attempts.values()].flatMap((found) => {
+  return [...runAttempts.values()].flatMap((found) => {
     const group = [...found.values()];
     const shards = new Map<string | null, number>();
     for (const { key } of group) shards.set(key.shard, (shards.get(key.shard) ?? 0) + 1);

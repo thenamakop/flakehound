@@ -61,6 +61,9 @@ export interface NewRecord {
   list: string[];
 }
 
+export const isFailure = ({ outcome }: { outcome: Outcome }): boolean =>
+  outcome === 'failed' || outcome === 'error';
+
 export const listName = (ids: readonly string[]): string =>
   createHash('sha256').update(ids.join('\n')).digest('hex').slice(0, 16);
 
@@ -73,7 +76,7 @@ const SHARD_KEYS = new Set([
   'node_index',
 ]);
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const sorted = (value: unknown): unknown => {
@@ -119,12 +122,12 @@ const milliseconds = (value: number | null): number | null =>
   value === null ? null : Math.round(value);
 
 function store(attempt: Attempt, testName: string, checkoutDir?: string): StoredAttempt {
-  const failed = attempt.outcome === 'failed' || attempt.outcome === 'error';
   return {
     outcome: attempt.outcome,
-    fingerprint: failed
-      ? fingerprint(attempt.failure, { testName, ...(checkoutDir && { checkoutDir }) })
-      : null,
+    fingerprint:
+      'failure' in attempt
+        ? fingerprint(attempt.failure, { testName, ...(checkoutDir && { checkoutDir }) })
+        : null,
     durationMs: attempt.outcome === 'skipped' ? null : milliseconds(attempt.durationMs),
   };
 }
@@ -135,7 +138,7 @@ const attemptsOf = (test: TestResult): Attempt[] =>
 function rowOf(test: TestResult, position: number, checkoutDir?: string): Row | null {
   const attempts = attemptsOf(test).map((a) => store(a, test.id.name, checkoutDir));
   if (test.kind === 'ambiguous') return { test: position, kind: 'ambiguous', outcomes: attempts };
-  if (attempts.some((a) => a.outcome === 'failed' || a.outcome === 'error')) {
+  if (attempts.some(isFailure)) {
     return { test: position, kind: 'attempts', attempts, reported: test.reported };
   }
   return attempts.every((a) => a.outcome === 'skipped')

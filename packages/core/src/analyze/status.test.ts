@@ -136,7 +136,7 @@ test('the numbers behind a status', () => {
   expect(of(retried).evidence).toEqual({
     commit: 'same',
     date: '2026-12-01T01:01:00.000Z',
-    fingerprints: ['fp-F'],
+    fingerprints: [{ fingerprint: 'fp-F', rules: 1 }],
     passesSince: 20,
   });
 });
@@ -203,6 +203,24 @@ describe('evidence expires (design 4.2)', () => {
     expect(of([...interrupted, 'P']).status).toBe('stable');
   });
 
+  // A repository without pushes: scheduled runs test one commit again and again.
+  const nightly = (r: string): Run => ({ r, commit: 'idle' });
+  const nights = (n: number) => passes(n).map(nightly);
+
+  test('further passes on the failing commit let it expire', () => {
+    expect(of([nightly('F'), ...nights(150)])).toMatchObject({ status: 'stable', evidence: null });
+    expect(of([nightly('P'), nightly('F'), ...nights(149)])).toMatchObject({ status: 'stable' });
+  });
+
+  test('a later pass on that commit does not bring it back', () => {
+    const later = [nightly('F'), nightly('P'), ...passes(149), nightly('P')];
+    expect(of(later)).toMatchObject({ status: 'stable', evidence: null });
+  });
+
+  test('a new failure on that commit is new evidence', () => {
+    expect(of([nightly('P'), nightly('F'), ...nights(149), nightly('F')]).status).toBe('flaky');
+  });
+
   test('expired evidence does not come back with a failure', () => {
     expect(of(['FP', ...passes(149), 'F']).status).toBe('insufficient data');
   });
@@ -218,7 +236,13 @@ describe('evidence expires (design 4.2)', () => {
             passed: 200,
             failed: 1,
             firstSeen: '2026-06-01',
-            evidence: { commit: 'old', date: '2026-07-01', fingerprint: 'fp-F', passes: passed },
+            evidence: {
+              commit: 'old',
+              date: '2026-07-01',
+              fingerprint: 'fp-F',
+              rules: 1,
+              passes: passed,
+            },
           },
         ],
       ]),
@@ -275,6 +299,8 @@ describe('results that are left out (design 4.1)', () => {
         passes: 0,
         failures: 0,
         evidence: null,
+        // The failures are still there to show (design 2.6).
+        failedResults: 2,
       }),
     ]);
   });
