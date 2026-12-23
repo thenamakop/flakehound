@@ -26,13 +26,14 @@ export const artifactName = (
 ): string => `flakeverdict-${kind}-${key}-${attempt}-${id}${passed ? '-passed' : ''}`;
 
 const NAME =
-  /^flakeverdict-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-[0-9a-f-]+?(-passed)?$/;
+  /^flakeverdict-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-([0-9a-f-]+?)(-passed)?$/;
 
+/** `id` is the record id, for the records of a test job. */
 export function parseName(
   name: string,
-): { kind: Kind; key: string; attempt: number; passed: boolean } | null {
-  const [, kind, key, attempt, passed] = NAME.exec(name) ?? [];
-  return kind && key && attempt
-    ? { kind: kind as Kind, key, attempt: Number(attempt), passed: passed !== undefined }
+): { kind: Kind; key: string; attempt: number; id: string; passed: boolean } | null {
+  const [, kind, key, attempt, id, passed] = NAME.exec(name) ?? [];
+  return kind && key && attempt && id
+    ? { kind: kind as Kind, key, attempt: Number(attempt), id, passed: passed !== undefined }
     : null;
 }

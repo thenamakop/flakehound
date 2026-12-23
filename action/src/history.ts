@@ -259,6 +259,20 @@ export async function searchHistories(
     return relevant;
   }
 
+  /** The records of runs on the branch, read once it is known which of them a history holds. */
+  const later: { artifact: Artifact; run: Run }[] = [];
+  async function readLater(): Promise<void> {
+    const held = new Set(
+      [...search.found.values()]
+        .flatMap((found) => found.histories)
+        .filter((history) => history.kind === 'full')
+        .flatMap((history) => history.records.map((record) => record.recordId)),
+    );
+    for (const { artifact, run } of later.splice(0)) {
+      if (!held.has(parseName(artifact.name)?.id ?? '')) await take(artifact, run);
+    }
+  }
+
   /** Starts the compare calls of the next runs that need one, so that several run at once. */
   async function askAhead(listed: readonly { run: Run; relevant: Artifact[] }[]) {
     let started = 0;
@@ -323,11 +337,17 @@ export async function searchHistories(
               );
             }
           }
-          if (trusted) for (const artifact of relevant) await take(artifact, run);
+          for (const artifact of trusted ? relevant : []) {
+            if (isHistory(artifact)) await take(artifact, run);
+            else later.push({ artifact, run });
+          }
           search.looked++;
           if (run.status === 'completed' && run.conclusion !== 'cancelled') finished++;
         }
+        // Without a full history there is nothing to leave out, and the time could run out.
+        if (most() === COMPARES_WITHOUT_HISTORY) await readLater();
       }
+      await readLater();
     }
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;

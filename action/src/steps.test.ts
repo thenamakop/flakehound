@@ -275,3 +275,58 @@ describe('mode: collect and mode: report', () => {
     expect(said).toContain('actions: read');
   });
 });
+
+// Design 10.4: the API requests of a job in a pull request, after 5 runs on the default branch.
+describe('the requests of a job', () => {
+  const pull = { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } };
+  const inPull: Options = {
+    id: 6,
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+    event: { pull_request: pull },
+  };
+  /** Without the address that a download is redirected to, which is not of the API. */
+  const count = (asked: string[]) => asked.filter((path) => !/^\/\d/.test(path)).length;
+  const jobs = (environments: number, shards: number) =>
+    Array.from({ length: environments * shards }, (_, i) => String(Math.floor(i / shards)));
+  // No git: the folder is no repository, and hundreds of jobs would each start it several times.
+  beforeEach(() => vi.stubEnv('PATH', ''));
+
+  test.each([
+    { environments: 1, shards: 1, requests: 17 },
+    { environments: 1, shards: 4, requests: 32 },
+    { environments: 6, shards: 1, requests: 22 },
+    { environments: 6, shards: 4, requests: 37 },
+  ])(
+    '$environments environments x $shards shards, every job in full mode',
+    async ({ environments, shards, requests }) => {
+      const job = (node: string, options: Options) =>
+        step({ ...options, inputs: { environment: `{"node":"${node}"}` } });
+      for (let id = 1; id <= 5; id++) {
+        for (const node of jobs(environments, shards)) await job(node, { id });
+      }
+      expect(count((await job('0', inPull)).asked)).toBe(requests);
+    },
+    60_000,
+  );
+
+  test.each([
+    { environments: 1, shards: 1, requests: 18 },
+    { environments: 1, shards: 4, requests: 21 },
+    { environments: 6, shards: 1, requests: 23 },
+    { environments: 6, shards: 4, requests: 41 },
+  ])(
+    '$environments environments x $shards shards, the report job',
+    async ({ environments, shards, requests }) => {
+      const tests = async (options: Options) => {
+        for (const node of jobs(environments, shards)) await collect(node, options);
+      };
+      for (let id = 1; id <= 5; id++) {
+        await tests({ id });
+        await report({ id });
+      }
+      await tests(inPull);
+      expect(count((await report(inPull)).asked)).toBe(requests);
+    },
+    60_000,
+  );
+});

@@ -479,6 +479,20 @@ describe('which commits are compared', () => {
   });
 });
 
+test('a record that a full history does not hold is read, with no second compare', async () => {
+  const at = { sha: 'c150' };
+  const history = full(await record(1, at));
+  const held = artifact(recordOnly(await record(1, at), 1));
+  const missing = artifact(recordOnly(await record(2, at), 1));
+  const { runs, requests } = await search({
+    commits: COMMITS,
+    runs: [{ id: 1, head_sha: 'c150', artifacts: [artifact(history), held, missing] }],
+  });
+  expect(runs.sort()).toEqual([1, 2]);
+  expect(requests.filter((r) => r.endsWith('/zip'))).toHaveLength(2);
+  expect(compares(requests)).toHaveLength(1);
+});
+
 test('a new history after a time limit needs every full history that was seen to be readable', async () => {
   const damaged = {
     name: artifactName('history', key, 1, 'ab'),
