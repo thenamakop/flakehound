@@ -1736,7 +1736,7 @@ The table below refers to four rules:
 | Rule 3: the runner's result was not given, and a failure is reported | The failures, and "add --runner-exit so that quarantine can apply" | 1 | Only by adding red |
 | Rule 3: the runner's result was not given, and only quarantined tests failed | "quarantine is shown as advice only, because the runner's result was not given" | 1 | Only by adding red |
 | Rule 3: the runner's result was not given, and nothing failed | "no failures reported; the runner's result was not given" | 0 | No |
-| Rule 4: the runner failed, and every reported failure is quarantined | "result changed to pass: all N reported failures are quarantined. Any other failure cause in this step is hidden." | 0 | **Yes, red to green** |
+| Rule 4: the runner failed, and every reported failure is quarantined | "result changed to pass: all N reported failures are quarantined. Report files read: M. Any other failure cause in this step is hidden." | 0 | **Yes, red to green** |
 | Rule 4, known gap: as above, and the runner also failed for a reason that is not in the report | The same message. `gate` can't see the second reason | 0 | **Yes, red to green, wrongly** (11.3) |
 | Rule 4: the runner's exit code means something other than "tests failed", or the command was killed | "the runner reported a problem other than failed tests, so quarantine does not apply" | 1 | No, stays red |
 | Action: `test-outcome` is empty or not a known value | "test-outcome is missing, so the test result can't be proven. Check the step id in steps.<id>.outcome" | 2 | Only by adding red |
@@ -1774,7 +1774,7 @@ If a quarantined test fails and the runner also fails for a reason that is not i
 
 1. From one exit code, `gate` can't tell the two causes apart, and the documentation says so plainly.
 2. The quickstart and the docs put coverage, lint and other limits in separate steps from the test command. The `gate` docs explain why.
-3. Whenever `gate` changes a result to pass, it prints the message from the table and writes it to the job summary.
+3. Whenever `gate` changes a result to pass, it prints the message from the table and writes it to the job summary. The message says how many report files were read.
 4. Where a runner's exit codes separate the causes, `gate` turns a result green only for the "tests failed" code. In the Action this needs the `test-exit-code` input. The codes seen in real runs:
 
 | Runner | Failed tests | Other problems | Can `gate` tell them apart? |
@@ -1786,6 +1786,8 @@ If a quarantined test fails and the runner also fails for a reason that is not i
 | Go (gotestsum) | 1 | 1 for build errors and unknown packages | No |
 | Maven Surefire | 1 | 1 for compile errors and `failOnFlakeCount` | No |
 | Playwright | 1 | 1 for load errors, global setup, usage | No |
+
+**A report pattern can't show that a report is missing.** In a monorepo, `packages/*/junit.xml` still matches when one package crashes before it writes its report. If the other reports hold only quarantined failures, the build turns green and the crash is hidden. Name each report file: a named file that is missing keeps quarantine out. The documentation and `gate --help` say so.
 
 ### 11.4 Reports and results
 
@@ -1860,6 +1862,7 @@ These are accepted, and the user documentation lists them:
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakehound gate -- <test command>` does not have this gap and is recommended.
 * **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 11 runs per hour on pull requests, or 23 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
 * **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
+* **Git LFS set up only in the repository** (`git lfs install --local`). When flakehound asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
 
 ## 12. Scope
 

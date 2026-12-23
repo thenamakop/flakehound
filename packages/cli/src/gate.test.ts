@@ -56,7 +56,7 @@ describe('gate with a command', () => {
   test('turns red green when every failure is quarantined, and says so', () => {
     const { code, stdout } = run(1, ['a=fail', 'b=pass']);
     expect(stdout).toContain(
-      'result changed to pass: all 1 reported failures are quarantined. Any other failure cause in this step is hidden.',
+      'result changed to pass: all 1 reported failures are quarantined. Report files read: 1. Any other failure cause in this step is hidden.',
     );
     expect(code).toBe(0);
   });
@@ -367,6 +367,28 @@ describe('gate with --runner-exit, or with no result', () => {
     const { code, stdout } = cli(['gate', 'r.xml', 'npm', 'test'], { cwd });
     expect(code).toBe(3);
     expect(stdout).toContain("no test command was run; in PowerShell write '--'");
+  });
+});
+
+// `pkg/b` crashes before it writes its report, and `pkg/a` has one quarantined failure.
+describe('a package of a monorepo that wrote no report', () => {
+  const gate = (...reports: string[]) => {
+    const { cwd, commit } = repository(quarantine(entry('a')));
+    const command = [process.execPath, REPORT, 'pkg/a/junit.xml', '1', 'a=fail'];
+    return cli(['gate', ...reports, '--base', commit, '--', ...command], { cwd });
+  };
+
+  test('stays red when each report is named', () => {
+    const { code, stdout } = gate('pkg/a/junit.xml', 'pkg/b/junit.xml');
+    expect(stdout).toContain('no report matches pkg/b/junit.xml. Quarantine does not apply');
+    expect(code).toBe(1);
+  });
+
+  // The known gap of design 11.3: the count is what gives it away.
+  test('turns green with a pattern, which says how many reports it read', () => {
+    const { code, stdout } = gate('pkg/*/junit.xml');
+    expect(stdout).toContain('Report files read: 1.');
+    expect(code).toBe(0);
   });
 });
 

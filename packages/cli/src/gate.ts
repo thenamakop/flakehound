@@ -140,7 +140,10 @@ async function gather(
   return { state: startedAt === null ? 'unproven' : 'fresh', read, lines };
 }
 
-function headline({ reason }: Decision, failures: number, flaky: readonly string[]): Span[][] {
+function headline(
+  { reason }: Decision,
+  { failures, files, flaky }: { failures: number; files: number; flaky: readonly string[] },
+): Span[][] {
   const one = (text: string): Span[][] => [[text]];
   switch (reason) {
     case 'tests-passed':
@@ -150,8 +153,9 @@ function headline({ reason }: Decision, failures: number, flaky: readonly string
         `the runner passed, but the report has ${failures} failure${failures === 1 ? '' : 's'}; is it an old file?`,
       );
     case 'quarantined':
+      // The count gives away a pattern that matched fewer reports than there should be.
       return one(
-        `result changed to pass: all ${failures} reported failures are quarantined. Any other failure cause in this step is hidden.`,
+        `result changed to pass: all ${failures} reported failures are quarantined. Report files read: ${files}. Any other failure cause in this step is hidden.`,
       );
     case 'new-flaky':
       return flaky.map((id) => [
@@ -385,7 +389,11 @@ export async function gateCommand(args: string[]): Promise<number> {
   } else if (base === null && red) {
     lines.push(['quarantine was not applied; add --base <commit>']);
   }
-  const main = headline(decision, matched.length + problems.length, flaky);
+  const main = headline(decision, {
+    failures: matched.length + problems.length,
+    files: read?.job.reports.length ?? 0,
+    flaky,
+  });
   lines.push(...main);
 
   if (decision.reason === 'quarantined') toSummary(main, matched);

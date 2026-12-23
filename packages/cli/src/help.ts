@@ -46,6 +46,8 @@ gate:
   --fail-on-new-flaky   Fail when this run shows a flaky test that is not quarantined
   --history <file>      Read it, to say whether a failure is new
   --dialect, --max-tests, --out  As for analyze
+  Name each report file, as a/junit.xml b/junit.xml. A named file that is missing keeps
+  quarantine out. A pattern, such as packages/*/junit.xml, can't show that one is missing.
   gate exits with the codes below. 0: the build may pass. 1: it must stay or become red.
   If flakehound itself fails, gate exits with the exit code of the test command.
 
