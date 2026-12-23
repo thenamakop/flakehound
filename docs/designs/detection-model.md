@@ -1743,7 +1743,7 @@ The table below refers to four rules:
 | Action: `test-outcome` is `cancelled` or `skipped` | "the test step did not finish, so there is no result to check" | 1 | Only by adding red |
 | Rejected report | "report.xml was rejected: <reason>. Quarantine does not apply". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | Old report | "report.xml is older than this test run, so it was rejected". Same order | 0, 1, 3 | No. Only by adding red if not given |
-| Several reports, and one is old, was rejected, or was named and is not there | Results from the others, and that file by name. Quarantine does not apply. The code is for no other failure, in the same order | 0, 1, 3 | No. Only by adding red if not given |
+| Several reports, and one is old or was rejected, or one name or pattern matches no file | Results from the others, and that file by name. Quarantine does not apply. The code is for no other failure, in the same order | 0, 1, 3 | No. Only by adding red if not given |
 | The report's age is unknown, and every reported failure is quarantined | "quarantine is shown as advice only, because the report could be from an earlier run; use `flakehound gate -- <command>` or --started-at" | 1 | No, stays red |
 | No report found | "no report matches reports/*.xml". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | The runner passed, but the report shows a failure | "the runner passed, but the report has N failures; is it an old file?" | 0 | No, stays green |

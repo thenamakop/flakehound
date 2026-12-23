@@ -4,7 +4,7 @@ import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatQuarantine, type QuarantineEntry } from '@flakehound/core';
 import { describe, expect, test } from 'vitest';
-import { BUNDLE, cli, FIXTURES, folder, git, repository, write } from './testing.js';
+import { BUNDLE, cli, environment, FIXTURES, folder, git, repository, write } from './testing.js';
 
 const FILE = '.flakehound/quarantine.json';
 const REPORT = join(FIXTURES, 'report.mjs');
@@ -350,7 +350,15 @@ describe('gate with --runner-exit, or with no result', () => {
     const args = ['gate', 'r.xml', 'gone.xml', '--base', commit, '--runner-exit', '1'];
     const { code, stdout } = cli([...args, '--started-at', past], { cwd });
     expect(code).toBe(1);
-    expect(stdout).toContain('gone.xml is not there. Quarantine does not apply');
+    expect(stdout).toContain('no report matches gone.xml. Quarantine does not apply');
+  });
+
+  test('a pattern that matches no report keeps quarantine out', () => {
+    const { cwd, commit } = written(['a=fail']);
+    const args = ['gate', '*.xml', 'e2e/*.xml', '--base', commit, '--runner-exit', '1'];
+    const { code, stdout } = cli([...args, '--started-at', past], { cwd });
+    expect(code).toBe(1);
+    expect(stdout).toContain('no report matches e2e/*.xml. Quarantine does not apply');
   });
 
   // The npm script for PowerShell takes a bare -- away, so the command arrives as reports.
@@ -360,6 +368,48 @@ describe('gate with --runner-exit, or with no result', () => {
     expect(code).toBe(3);
     expect(stdout).toContain("no test command was run; in PowerShell write '--'");
   });
+});
+
+test.each(['', '   '])('a command of only %j is a usage error', (command) => {
+  const { cwd } = written(['a=pass']);
+  const { code, stderr } = cli(['gate', 'r.xml', '--', command], { cwd });
+  expect(code).toBe(2);
+  expect(stderr).toContain('put the test command after --');
+});
+
+// Design 9.3: a part of a secret would not be masked.
+test('a long message is cut at a space', () => {
+  const { cwd, commit } = written(['a=pass']);
+  const message = `${'word '.repeat(37)}token=ghp_0123456789abcdefghij`;
+  const problem = `<testcase classname="Test suite failed to run" name=" Test execution failure: x"><failure message="${message}"/></testcase>`;
+  write(cwd, { 'r.xml': `<testsuites><testsuite name="s">${problem}</testsuite></testsuites>` });
+  const args = ['gate', 'r.xml', '--base', commit, '--dialect', 'jest', '--runner-exit', '1'];
+  const { stdout } = cli(args, { cwd });
+  expect(stdout).toContain('word word');
+  expect(stdout).not.toContain('token=');
+});
+
+test('a reader that stops reading does not end gate before the tests', async () => {
+  const { cwd, commit } = repository();
+  // A --base that is not the event's makes gate write to stderr before it runs the tests.
+  write(cwd, {
+    'event.json': JSON.stringify({ pull_request: { base: { sha: commit } } }),
+    'slow.mjs': 'setTimeout(() => process.exit(1), 1500);',
+  });
+  const command = `"${process.execPath}" slow.mjs`;
+  const child = spawn(
+    process.execPath,
+    [BUNDLE, 'gate', 'r.xml', '--base', 'f'.repeat(40), '--', command],
+    {
+      cwd,
+      env: environment({ GITHUB_ACTIONS: 'true', GITHUB_EVENT_PATH: join(cwd, 'event.json') }),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  child.stderr.destroy();
+  child.stdout.resume();
+  const code = await new Promise((done) => child.on('exit', done));
+  expect(code).toBe(1);
 });
 
 describe('--fail-on-new-flaky', () => {

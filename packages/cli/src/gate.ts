@@ -8,6 +8,7 @@ import {
   aliasMap,
   analyze,
   codeSpan,
+  cutText,
   type Decision,
   type FailureState,
   gate,
@@ -110,14 +111,13 @@ async function gather(
   options: Parameters<typeof readReports>[1],
 ): Promise<Reports> {
   const files = findReports(patterns);
-  // A report that was named and never written may be where the failure is.
-  const gone: Span[][] = missingFiles(patterns).map((name) => [
-    { name },
-    ' is not there. Quarantine does not apply',
-  ]);
+  // A report that was asked for and never written may be where the failure is.
+  const gone: Span[][] = patterns
+    .filter((p) => findReports([p]).length === 0)
+    .map((name) => ['no report matches ', { name }, '. Quarantine does not apply']);
   if (files.length === 0) {
     const line = ['no report matches ', { name: patterns.join(' ') }];
-    return { state: 'missing', read: null, lines: [line, ...gone] };
+    return { state: 'missing', read: null, lines: [line] };
   }
   const fresh = files.filter((file) => startedAt === null || statSync(file).mtimeMs >= startedAt);
   const older: Span[][] = files
@@ -237,7 +237,9 @@ export async function gateCommand(args: string[]): Promise<number> {
   if (given !== undefined && !/^-?\d+$/.test(given)) {
     throw new UsageError('--runner-exit must be the exit code of the test command, such as 1');
   }
-  if (words && words.length === 0) throw new UsageError('put the test command after --');
+  if (words?.every((word) => word.trim() === '')) {
+    throw new UsageError('put the test command after --');
+  }
   if (words && (given !== undefined || values['started-at'] !== undefined)) {
     throw new UsageError('--runner-exit and --started-at are for results that gate did not run');
   }
@@ -362,7 +364,8 @@ export async function gateCommand(args: string[]): Promise<number> {
       'problem outside any test: ',
       { name: `${suite} ${name}`.trim() },
       message ? ': ' : '',
-      { name: message.split('\n')[0]?.slice(0, 200) ?? '' },
+      // A part of a secret would not be masked (design 9.3).
+      { name: cutText(message.split('\n')[0] ?? '', 200).text },
     ]);
   }
   const red = matched.length + problems.length > 0;

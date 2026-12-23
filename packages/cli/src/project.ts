@@ -1,7 +1,7 @@
 // What the command line reads from the project: the config file, git and the history file.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   type Alias,
@@ -20,16 +20,26 @@ import {
 } from '@flakehound/core';
 import { InputError, UsageError } from './errors.js';
 
+/**
+ * A repository can name programs that git then runs: in the config of a copied `.git` folder, or of
+ * a bare repository made up of tracked files.
+ */
+const SAFE = [
+  'core.fsmonitor=false',
+  'core.hooksPath=/dev/null',
+  'safe.bareRepository=explicit',
+].flatMap((setting) => ['-c', setting]);
+
 export function git(
   args: readonly string[],
   cwd = process.cwd(),
   env: NodeJS.ProcessEnv = {},
 ): string | null {
   try {
-    // `core.fsmonitor` names a program, and a copied `.git` folder can set it.
-    return execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], {
+    return execFileSync('git', [...SAFE, ...args], {
       cwd,
-      env: { ...process.env, ...env },
+      // A lazy fetch can run the program that reaches the remote.
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1', ...env },
       stdio: ['ignore', 'pipe', 'ignore'],
       maxBuffer: 256 * 2 ** 20,
     })
@@ -60,12 +70,60 @@ export function commitOf(flag: string | undefined): RunRecord['commit'] {
     : null;
 }
 
+const nulList = (output: string | null): string[] => output?.split('\0').filter(Boolean) ?? [];
+
+/** The filter settings that the config of this repository, or of one inside it, holds. */
+function filterKeys(root: string, yours: Map<string, string>): string[] {
+  const settings = nulList(
+    git(['config', '-z', '--show-scope', '--get-regexp', '^filter\\.'], root),
+  );
+  const keys: string[] = [];
+  // The pairs are a scope, then a key and its value on two lines.
+  for (let at = 0; at + 1 < settings.length; at += 2) {
+    const [key = '', ...value] = (settings[at + 1] as string).split('\n');
+    if (settings[at] === 'local' || settings[at] === 'worktree') keys.push(key);
+    else yours.set(key, value.join('\n'));
+  }
+  for (const entry of nulList(git(['ls-files', '--stage', '-z'], root))) {
+    const inner = join(root, entry.slice(entry.indexOf('\t') + 1));
+    if (entry.startsWith('160000 ') && existsSync(join(inner, '.git'))) {
+      keys.push(...filterKeys(inner, yours));
+    }
+  }
+  return keys;
+}
+
+/**
+ * `status` and `diff` run filters. This gives each filter setting of a repository what your own
+ * config says for it, or nothing. Keys that the repository does not set are left alone: an empty
+ * `process` would switch off your `clean`. The variables also reach the git that looks into a
+ * submodule, and take any name.
+ */
+function yourFiltersOnly(): NodeJS.ProcessEnv {
+  const yours = new Map<string, string>();
+  const root = git(['rev-parse', '--show-toplevel']);
+  const keys = root === null ? [] : [...new Set(filterKeys(root, yours))];
+  const from = Number(process.env.GIT_CONFIG_COUNT) || 0;
+  return Object.fromEntries([
+    ['GIT_CONFIG_COUNT', String(from + keys.length)],
+    ...keys.flatMap((key, at) => [
+      [`GIT_CONFIG_KEY_${from + at}`, key],
+      [
+        `GIT_CONFIG_VALUE_${from + at}`,
+        yours.get(key) ?? (key.endsWith('.required') ? 'false' : ''),
+      ],
+    ]),
+  ]);
+}
+
 /** What differs from the commit in tracked files, or null for a clean tree. */
 export function localChanges(): RunRecord['localChanges'] {
-  const dirty = git(['status', '--porcelain', '-uno']);
+  const env = yourFiltersOnly();
+  const run = (...args: string[]) => git(args, process.cwd(), env);
+  const dirty = run('status', '--porcelain', '-uno');
   return dirty
     ? {
-        diffHash: sha256(git(['diff', '--no-ext-diff', '--no-textconv', 'HEAD']) ?? dirty).slice(
+        diffHash: sha256(run('diff', '--no-ext-diff', '--no-textconv', 'HEAD') ?? dirty).slice(
           0,
           16,
         ),

@@ -66,13 +66,15 @@ function failed(error: unknown): number {
   return 5;
 }
 
-const crashed = (error: unknown): void => {
-  // Output piped into a program that stopped reading is not a failure.
-  if ((error as NodeJS.ErrnoException).code === 'EPIPE') process.exit(process.exitCode ?? 0);
-  process.exit(failed(error));
-};
+const crashed = (error: unknown): void => process.exit(failed(error));
 process.on('uncaughtException', crashed);
 process.on('unhandledRejection', crashed);
-process.stdout.on('error', crashed);
+// Output piped into a program that stopped reading is not a failure, and the command goes on: it
+// may still be running the tests, and only its end says what the exit code is.
+const unread = (error: NodeJS.ErrnoException): void => {
+  if (error.code !== 'EPIPE') crashed(error);
+};
+process.stdout.on('error', unread);
+process.stderr.on('error', unread);
 
 process.exitCode = await main(process.argv.slice(2));
