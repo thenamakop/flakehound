@@ -1,8 +1,9 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readHistory } from '@flakehound/core';
 import { describe, expect, test } from 'vitest';
-import { cli, folder, REPORTS } from './testing.js';
+import { cli, environment, folder, REPORTS } from './testing.js';
 
 const passing = `<testsuites><testsuite name="s"><testcase classname="c" name="a"/></testsuite></testsuites>`;
 const failing = (name: string) =>
@@ -264,7 +265,14 @@ test('an error of flakehound itself ends with 5, not with 1', () => {
 });
 
 // Windows looks for a program in the working folder before PATH.
-test.skipIf(process.platform !== 'win32')('a git.exe in the project is not run', () => {
+test
+  .skipIf(process.platform !== 'win32')
+  .each([
+    [['analyze', 'a.xml']],
+    [['gate', 'a.xml', '--runner-exit', '0', '--base', 'f'.repeat(40)]],
+    [['quarantine', 'list']],
+    [['doctor', 'a.xml']],
+  ])('a git.exe in the project is not run by %j', (args) => {
   // The planted program is a copy of Node. It leaves a mark however it is called.
   const mark =
     "if (/git\\.exe$/i.test(process.execPath)) require('node:fs').writeFileSync('ran.txt', 'ran');";
@@ -274,7 +282,13 @@ test.skipIf(process.platform !== 'win32')('a git.exe in the project is not run',
     NoDefaultCurrentDirectoryInExePath: undefined,
     NODE_OPTIONS: `--require="${join(cwd, 'mark.cjs').replaceAll('\\', '/')}"`,
   };
-  expect(cli(['analyze', 'a.xml'], { cwd, env })).toMatchObject({ code: 0 });
+  // First, that the planted program would run: without this, the test could never fail.
+  const control = "require('node:child_process').execFileSync('git', ['-c', 'a.b=c'])";
+  spawnSync(process.execPath, ['-e', control], { cwd, env: environment(env), stdio: 'ignore' });
+  expect(existsSync(join(cwd, 'ran.txt'))).toBe(true);
+  rmSync(join(cwd, 'ran.txt'));
+
+  expect(cli(args, { cwd, env })).toMatchObject({ code: 0 });
   expect(existsSync(join(cwd, 'ran.txt'))).toBe(false);
 });
 

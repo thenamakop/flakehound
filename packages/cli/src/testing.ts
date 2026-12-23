@@ -15,20 +15,35 @@ export const VITEST = at('../../../node_modules/vitest/vitest.mjs');
 /** An empty folder, so that no repository, config or history of this one is picked up. */
 export const folder = (): string => mkdtempSync(join(tmpdir(), 'flakehound-test-'));
 
+/**
+ * The environment of a test, with these changes. A value of `undefined` takes the variable away,
+ * however it is written: names ignore case on Windows, and a test runner can pass them on in
+ * capitals.
+ */
+export function environment(changes: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = {
+    ...process.env,
+    // The CI that runs these tests must not change what they see.
+    GITHUB_ACTIONS: '',
+    GITHUB_EVENT_PATH: '',
+    GITHUB_STEP_SUMMARY: '',
+    ...changes,
+  };
+  const gone = Object.entries(changes)
+    .filter(([, value]) => value === undefined)
+    .map(([name]) => name.toUpperCase());
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => !gone.includes(name.toUpperCase())),
+  );
+}
+
 export function cli(args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}) {
   const { cwd = folder(), env = {} } = options;
   const done = spawnSync(process.execPath, [BUNDLE, ...args], {
     cwd,
     encoding: 'utf8',
     maxBuffer: 64 * 2 ** 20,
-    // The CI that runs these tests must not change what they see.
-    env: {
-      ...process.env,
-      GITHUB_ACTIONS: '',
-      GITHUB_EVENT_PATH: '',
-      GITHUB_STEP_SUMMARY: '',
-      ...env,
-    },
+    env: environment(env),
   });
   return { code: done.status, stdout: done.stdout, stderr: done.stderr, cwd };
 }
