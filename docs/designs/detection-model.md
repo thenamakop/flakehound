@@ -1820,6 +1820,7 @@ These are accepted, and the user documentation lists them:
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakehound gate -- <test command>` does not have this gap and is recommended.
 * **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 11 runs per hour on pull requests, or 23 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
+* **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
 
 ## 12. Scope
 

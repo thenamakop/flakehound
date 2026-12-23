@@ -141,6 +141,25 @@ test('the numbers behind a status', () => {
   });
 });
 
+// A second guard behind the merge, which already refuses two job keys (design 2.5).
+test.each([
+  ['F', 'P'],
+  ['P', 'F'],
+])('%s, then %s on one commit in two jobs is no flaky evidence', (first, second) => {
+  const both = history([
+    { r: first, commit: 'same' },
+    { r: second, commit: 'same' },
+  ]);
+  const lint = (record: RunRecord): RunRecord => ({
+    ...record,
+    key: { ...record.key, jobKey: { ...record.key.jobKey, job: 'lint' } },
+  });
+  const [a, b] = both.records as [RunRecord, RunRecord];
+  const status = (records: RunRecord[]) => analyzed({ ...both, records }).tests[0];
+  expect(status([a, b])).toMatchObject({ status: 'flaky' });
+  expect(status([a, lint(b)])).toMatchObject({ status: 'insufficient data', evidence: null });
+});
+
 describe('broken (design 4.4)', () => {
   const failing = ['P', 'F', 'F', 'F'];
 
