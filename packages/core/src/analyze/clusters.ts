@@ -34,31 +34,54 @@ export interface Links {
 export function clusterStarts(
   starts: ReadonlyMap<string, ReadonlySet<string>>,
   { clusterRuns, clusterSimilarity }: Settings,
+  /** False only in the test that shows the shortcut changes nothing. */
+  shortcutAlike = true,
 ): Links {
   const ids = [...starts.keys()].sort(compare);
-  const count = ids.length;
-  const sets = ids.map((id) => starts.get(id) as ReadonlySet<string>);
-  const startsOf = (i: number) => sets[i] as ReadonlySet<string>;
+  // Tests with exactly the same start runs have the same links, so they are linked as one "class"
+  // (design 7.4). Classes are in the order of their first test, so links keep their order. With
+  // fewer starts than `clusterRuns` a test can have no link at all.
+  const classes: { runs: ReadonlySet<string>; tests: number[] }[] = [];
+  const classOf = new Int32Array(ids.length);
+  const known = new Map<string, number>();
+  ids.forEach((id, i) => {
+    const runs = starts.get(id) as ReadonlySet<string>;
+    if (runs.size < clusterRuns) return;
+    const key = shortcutAlike ? JSON.stringify([...runs].sort()) : id;
+    let found = known.get(key);
+    if (found === undefined) {
+      found = classes.push({ runs, tests: [] }) - 1;
+      known.set(key, found);
+    }
+    (classes[found] as (typeof classes)[number]).tests.push(i);
+    classOf[i] = found;
+  });
+  const count = classes.length;
+  const testsOf = (c: number) => (classes[c] as (typeof classes)[number]).tests;
+  const runsOf = (c: number) => (classes[c] as (typeof classes)[number]).runs;
   const byRun = new Map<string, number[]>();
-  for (let i = 0; i < count; i++) {
-    for (const run of startsOf(i)) {
+  for (let c = 0; c < count; c++) {
+    for (const run of runsOf(c)) {
       const found = byRun.get(run);
-      if (found) found.push(i);
-      else byRun.set(run, [i]);
+      if (found) found.push(c);
+      else byRun.set(run, [c]);
     }
   }
-  const shared = new Map<number, number>(); // by pair, as one number
-  for (const tests of byRun.values()) {
-    for (let a = 0; a < tests.length; a++) {
-      for (let b = a + 1; b < tests.length; b++) {
-        const pair = (tests[a] as number) * count + (tests[b] as number);
+  const shared = new Map<number, number>(); // by pair of classes, as one number
+  for (const found of byRun.values()) {
+    for (let a = 0; a < found.length; a++) {
+      for (let b = a + 1; b < found.length; b++) {
+        const pair = (found[a] as number) * count + (found[b] as number);
         shared.set(pair, (shared.get(pair) ?? 0) + 1);
       }
     }
   }
+  const sharedBy = (a: number, b: number) =>
+    shared.get(Math.min(a, b) * count + Math.max(a, b)) ?? 0;
   const similarity = (a: number, b: number): number => {
-    const both = shared.get(Math.min(a, b) * count + Math.max(a, b)) ?? 0;
-    return both / (startsOf(a).size + startsOf(b).size - both);
+    if (a === b) return 1;
+    const both = sharedBy(a, b);
+    return both / (runsOf(a).size + runsOf(b).size - both);
   };
   // A link is its pair, as one number. There can be millions, so they are kept by similarity and
   // sorted as plain numbers.
@@ -77,10 +100,11 @@ export function clusterStarts(
     .flatMap(([, pairs]) => Array.from(Float64Array.from(pairs).sort()));
   const ends = (pair: number): [number, number] => [Math.floor(pair / count), pair % count];
 
-  const group = ids.map((_, i) => i);
-  const members = ids.map((_, i) => [i]);
-  /** For two groups: how many pairs between them are linked, and their strongest link. */
-  const between = ids.map(() => new Map<number, { linked: number; first: number }>());
+  const group = classes.map((_, c) => c);
+  const members = classes.map((_, c) => [c]);
+  const sizes = classes.map(({ tests }) => tests.length); // in tests
+  /** For two groups: how many pairs of tests between them are linked, and their strongest link. */
+  const between = classes.map(() => new Map<number, { linked: number; first: number }>());
   const add = (a: number, b: number, linked: number, first: number) => {
     for (const [x, y] of [
       [a, b],
@@ -95,17 +119,19 @@ export function clusterStarts(
     }
   };
   links.forEach((pair, i) => {
-    add(...ends(pair), 1, i);
+    const [a, b] = ends(pair);
+    add(a, b, testsOf(a).length * testsOf(b).length, i);
   });
-  const size = (g: number) => (members[g] as number[]).length;
+  const size = (g: number) => sizes[g] as number;
   // A test joins only if it is linked to more than half of them.
   const joins = (p: number, q: number) => 2 * (between[p]?.get(q)?.linked ?? 0) > size(p) * size(q);
   const merge = (p: number, q: number) => {
-    for (const i of members[q] as number[]) {
-      group[i] = p;
-      (members[p] as number[]).push(i);
+    for (const c of members[q] as number[]) {
+      group[c] = p;
+      (members[p] as number[]).push(c);
     }
     members[q] = [];
+    sizes[p] = size(p) + size(q);
     between[p]?.delete(q);
     for (const [other, { linked, first }] of between[q] ?? []) {
       between[other]?.delete(q);
@@ -136,14 +162,16 @@ export function clusterStarts(
   });
 
   const clusters = members
-    .filter((m) => m.length > 1)
-    .map((m) => {
-      const sorted = [...m].sort((a, b) => a - b);
+    .map((m) => m.flatMap(testsOf).sort((a, b) => a - b))
+    .filter((sorted) => sorted.length > 1)
+    .map((sorted) => {
       let sum = 0;
       const runs = new Map<string, number>();
       sorted.forEach((a, i) => {
-        for (const b of sorted.slice(i + 1)) sum += similarity(a, b);
-        for (const run of startsOf(a)) runs.set(run, (runs.get(run) ?? 0) + 1);
+        for (const b of sorted.slice(i + 1)) {
+          sum += similarity(classOf[a] as number, classOf[b] as number);
+        }
+        for (const run of runsOf(classOf[a] as number)) runs.set(run, (runs.get(run) ?? 0) + 1);
       });
       return {
         id: ids[sorted[0] as number] as string,
@@ -155,21 +183,21 @@ export function clusterStarts(
     .sort((a, b) => compare(a.id, b.id));
 
   const also = new Map<string, Partner[]>();
+  const partner = (of: number, other: number, runs: number) => {
+    const id = ids[of] as string;
+    const found = also.get(id);
+    if (found) found.push({ id: ids[other] as string, runs });
+    else also.set(id, [{ id: ids[other] as string, runs }]);
+  };
+  // Tests of one class are always in one cluster, so partners are only across classes.
   for (const pair of links) {
     const [a, b] = ends(pair);
     if (group[a] === group[b]) continue;
-    for (const [one, other] of [
-      [a, b],
-      [b, a],
-    ] as const) {
-      const id = ids[one] as string;
-      const partner = {
-        id: ids[other] as string,
-        runs: shared.get(Math.min(a, b) * count + Math.max(a, b)) as number,
-      };
-      const found = also.get(id);
-      if (found) found.push(partner);
-      else also.set(id, [partner]);
+    for (const x of testsOf(a)) {
+      for (const y of testsOf(b)) {
+        partner(x, y, sharedBy(a, b));
+        partner(y, x, sharedBy(a, b));
+      }
     }
   }
   for (const partners of also.values()) partners.sort((a, b) => compare(a.id, b.id));

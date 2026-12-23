@@ -18,6 +18,8 @@ interface Run {
   source?: 'local';
   changes?: Partial<RunRecord>;
   list?: string[];
+  /** In place of those that `r` gives. */
+  rows?: Row[];
 }
 
 const stored = (letter: string): StoredAttempt => ({
@@ -46,7 +48,7 @@ function history(runs: (string | Run)[]): History {
       source: run.source ?? 'ci',
       ...run.changes,
     };
-    return recordOnly(madeRecord(n, changes, rows(run.r), run.list ?? [ID]), 1);
+    return recordOnly(madeRecord(n, changes, run.rows ?? rows(run.r), run.list ?? [ID]), 1);
   });
   return mergeHistories(records as [History, ...History[]]);
 }
@@ -353,6 +355,56 @@ describe('results that are left out (design 4.1)', () => {
   test('a test skipped in one shard is not', () => {
     const shard = (r: string, name: string): Run => ({ r, runId: 1, commit: 'c', shard: name });
     expect(analyzed(history([shard('S', 's1'), shard('P', 's2')])).ambiguous).toEqual([]);
+  });
+
+  // Both of these were one test to the reader, and a false `flaky` (design 1.5).
+  const shard = (r: string, runId: number, name: string, id = ID): Run => ({
+    r,
+    runId,
+    commit: 'c',
+    shard: name,
+    list: [id],
+  });
+
+  test('two tests with one id, each skipped by the other shard, give no evidence', () => {
+    const result = of([
+      shard('P', 1, 's1'),
+      shard('S', 1, 's2'),
+      shard('S', 2, 's1'),
+      shard('F', 2, 's2'),
+    ]);
+    // The results still count.
+    expect(result).toMatchObject({
+      status: 'insufficient data',
+      evidence: null,
+      passes: 1,
+      failures: 1,
+    });
+  });
+
+  test('nor does a retry in such a run attempt', () => {
+    expect(of([shard('FP', 1, 's1'), shard('S', 1, 's2')])).toMatchObject({ evidence: null });
+  });
+
+  test('an alias whose old test still exists as skipped gives none either', () => {
+    const [old, renamed] = [IDS[1] as string, ID];
+    const list = [renamed, old];
+    const skippedOld: Row = { test: 1, kind: 'skipped' };
+    const one = (r: string): Run => ({ r, commit: 'c', list, rows: [...rows(r), skippedOld] });
+    const input = history([
+      one('P'),
+      one('F'),
+      shard('F', 9, 's1', old),
+      shard('S', 9, 's2', renamed),
+    ]);
+    const result = statuses(input, {
+      settings: DEFAULT_SETTINGS,
+      aliases: [{ from: JSON.parse(old), to: JSON.parse(renamed) }],
+    });
+    expect(result.ambiguous).toEqual([]);
+    expect(result.tests).toEqual([
+      expect.objectContaining({ id: renamed, evidence: null, passes: 1, failures: 2 }),
+    ]);
   });
 
   test('colliding records stop every comparison and add to no status', () => {

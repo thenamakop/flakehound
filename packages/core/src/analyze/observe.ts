@@ -8,6 +8,11 @@ export interface Seen {
   /** The position of the record in the window. */
   at: number;
   attempts: readonly StoredAttempt[];
+  /**
+   * The id was also skipped in this run attempt, so the two may be different tests. These results
+   * give no definitive evidence (design 1.5).
+   */
+  skippedToo?: true;
 }
 
 export interface Observed {
@@ -49,6 +54,9 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
         ),
   );
   const found = new Map<string, Set<string>>();
+  // By run attempt: the ids with a skip, where one can stand next to a result.
+  const skips = new Map<string, Set<string>>();
+  const scopes: string[] = [];
 
   records.forEach((record, at) => {
     if (record.tests.kind === 'none') return;
@@ -61,6 +69,7 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
     const scope = colliding.has(runAttemptKey(record)) ? record.recordId : runAttemptKey(record);
     const inRun = several || aliases.length > 0 ? (found.get(scope) ?? new Set<string>()) : null;
     if (inRun) found.set(scope, inRun);
+    scopes[at] = scope;
 
     list.forEach((stored, position) => {
       const id = current(stored);
@@ -70,12 +79,22 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
         tests.set(id, seen);
       }
       const row = rows.get(position);
-      if (row?.kind === 'skipped') return;
+      if (row?.kind === 'skipped') {
+        if (inRun) skips.set(scope, (skips.get(scope) ?? new Set<string>()).add(id));
+        return;
+      }
       if (row?.kind === 'ambiguous' || inRun?.has(id)) ambiguous.add(id);
       inRun?.add(id);
       if (row?.kind !== 'ambiguous') seen.push({ at, attempts: row?.attempts ?? PASSED });
     });
   });
+  if (skips.size > 0) {
+    for (const [id, seen] of tests) {
+      for (const one of seen) {
+        if (skips.get(scopes[one.at] as string)?.has(id)) one.skippedToo = true;
+      }
+    }
+  }
   const firstOf = new Map<string, number>();
   records.forEach((record, at) => {
     const sha = record.commit?.sha;

@@ -94,6 +94,8 @@ A dialect may treat repeated entries as retries only if the runner documents tha
 
 An id is **ambiguous** when it appears more than once in the same run id, attempt and job key without the evidence above. All report files and all shards of that job count together.
 
+**A skip next to a result.** A skip is not an appearance: many sharded suites list the tests that a shard did not select as skipped. It can still hide two tests under one id, when each shard skips the other one's, or when an alias (section 1.7) joins a test to one that still exists and is skipped. So in a run attempt where an id has a skip in one place and a result in another, that attempt gives **no definitive evidence** for the id, not even from a retry. Its results still count for status and the sample.
+
 Once an id is ambiguous in any run in the raw window, it is ambiguous for the whole window in that environment. The current run counts, so a test that is ambiguous in it gets no status in its report. Checking only the affected run is not enough. Suppose tests A and B share an id, a filter runs only A in one run, and only B in the next run of the same commit. If A passes and B fails, the pair looks like one flaky test.
 
 For an ambiguous id:
@@ -891,13 +893,13 @@ A failed run is **lost to flakiness** when both of these hold:
 * the runner reported at least one test as failed (`reported`, section 2.2);
 * every test it reported as failed is now `flaky` or `suspect`, and there are no run problems.
 
-A failure is **absorbed** when the test passed on a runner retry in a run that was not lost. A retry stops at the first pass, so a test with a result after its first pass was repeated on purpose (section 3.5), and nothing was absorbed. The job did not have to run again, but the failed attempt still took time. The row also shows "8 failures absorbed by retries".
+A failure is **absorbed** when the test passed on a runner retry in a run that was not lost, or in a shard of a lost run in which nothing failed: that shard's job did not have to run again. A retry stops at the first pass, so a test with a result after its first pass was repeated on purpose (section 3.5), and nothing was absorbed. The job did not have to run again, but the failed attempt still took time. The row also shows "8 failures absorbed by retries".
 
 A run that also had a real failure would have been red anyway, so no test is charged its job time. The time of the retries in it still counts: it was spent whatever else failed, and nothing is counted twice.
 
 A record with a transient or unsettled mass failure costs nothing. An outage is not the test's fault.
 
-Shards of one run attempt are judged together: a real failure, a run problem or no results at all in any of them means that none was lost to flakiness. In a lost run, the job of each shard that failed is charged.
+Shards of one run attempt are judged together: a real failure, a run problem or no results at all in any of them means that none was lost to flakiness. In a lost run, the job of each shard that failed is charged, and the retries in the shards that passed are absorbed.
 
 ### 6.3 Formula
 
@@ -923,7 +925,8 @@ For a single flaky test that always fails alone, both formulas give the same num
 | D | Fails in 5 runs, 3 of them next to a real failure | 15 | 6 |
 | E | Fails in 8 runs, always passes on a runner retry (45 s each) | 24 | 1.5 |
 | F | Fails in 4 runs next to a real failure, always passes on a runner retry (60 s each) | 12 | 1 |
-| Total | Really lost: 38.5 | 99 | 38.5 |
+| G | In the 4 runs of A, passes on a runner retry (60 s) in another shard, which passed | 12 | 1 |
+| Total | Really lost: 39.5 | 111 | 39.5 |
 
 With this formula the scores add up to the time that was really lost. Tests in a cluster (section 7) are ranked as one entry with the sum of their scores, so sharing the cost does not push a large cluster down the list.
 
@@ -1084,6 +1087,8 @@ A and B merge first. C is linked to one of the two, which is not more than half,
 | 0.30 | 1.75% | 0.28% | 0.00% | 0.00% |
 
 With a short history and very flaky tests, some links will be accidental. With 200 runs they practically never are.
+
+**Tests with the same start runs** have the same links to every other test, and are all linked to each other. So they are linked as one, with their number as its weight. This changes no cluster; it only keeps a large group of tests that always fail together from costing one link for every pair.
 
 **What is shown.** The tests, how often they failed together, and what they have in common: the same fingerprint, file, suite or environment. The wording is "these tests tend to fail together and may share a cause". flakehound does not name the cause.
 
@@ -1498,7 +1503,7 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 | Budget (plan section 8) | Value | Node | Kind | Fits? |
 | --- | --- | --- | --- | --- |
 | 100 MB JUnit file read with flat memory; speed published | 0.63 s and 110 MB of memory for 10,000 tests | 24.21 | Measured, reader | Yes, with the new wording in 10.3 |
-| 1,000,000 results analyzed in under 5 s | 0.54 s and 364 MB; 0.98 s and 507 MB for the full window of 2,000,000 | 24.21 | Measured, product | Yes, except in the extreme case below |
+| 1,000,000 results analyzed in under 5 s | 0.54 s and 364 MB; 0.98 s and 507 MB for the full window of 2,000,000 | 24.21 | Measured, product | Yes |
 | Under 15 s added to a job with 10,000 tests | 0.83 s of local work, leaving about 14 s for the network | 24.24 | Local part measured. Network: not measured yet, Phase 5 | Likely (10.4) |
 | HTML report under 2 MB for 10,000 tests × 100 runs | 0.06 MB of data for 158 listed tests, and at most 1 MB of messages | 24.24 | Measured, data only | Yes, with the limits in 10.5 |
 | No console errors in the HTML report | | | Phase 6 | Not a size or speed |
@@ -1516,11 +1521,11 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 | 2,000 | 2 groups of 1,000 | 11,339,243 | 1.59 s | 2.52 s | 837 MB |
 | 4,500 | each on its own | 8.7 million | | 3.10 s | 966 MB |
 | 5,500 | each on its own; 5,289 clustered | 13.0 million | | 3.93 s | 971 MB |
-| 3,940 | 2 groups of 1,970, each always all together, in 3 runs | 11.6 million | | 6.71 s | 1,725 MB |
+| 3,940 | 2 groups of 1,970, each always all together, in 3 runs | 11.6 million | | 1.96 s | 514 MB |
 
 **The limit is 12,500,000 pair counts,** so that the case of 2,000 tests in 2 groups is clustered in full. Past the limit, only the tests with the highest impact are clustered, and the report says so: "clustered 500 of 2,000 flaky tests".
 
-**One extreme shape misses the 5 s.** When thousands of tests only ever fail together, in just enough runs to be linked, millions of pairs are linked. With 1,000,000 results it took 6.09 s, and 5.04 s with a limit of 10,000,000, which also leaves tests out. It is not fixed. Treating tests that started to fail in exactly the same runs as one while linking them would remove most of the work in this case.
+**Tests that always fail together are cheap to cluster** (section 7.4). In the last row above they are linked as two, and the case with 1,000,000 results takes 1.12 s. When every one of them was linked on its own, it took 9.87 s. The pair counts are still counted per test, so the limit leaves the same tests out.
 
 ### 10.3 Memory while reading reports
 

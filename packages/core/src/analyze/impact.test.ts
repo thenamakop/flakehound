@@ -8,7 +8,9 @@ import { compareImpact, impact, type Scored } from './impact.js';
 import type { Status } from './status.js';
 
 const DAY = 86_400_000;
-const LIST = ['A', 'B', 'C', 'D', 'E', 'F', 'R'].map((name) => JSON.stringify(['s', 'c', name]));
+const LIST = ['A', 'B', 'C', 'D', 'E', 'F', 'R', 'G'].map((name) =>
+  JSON.stringify(['s', 'c', name]),
+);
 const at = (name: string) => LIST.findIndex((id) => id.includes(`"${name}"`));
 const ID = (name: string) => LIST[at(name)] as string;
 
@@ -88,28 +90,42 @@ describe('the table of design 6.3', () => {
     ...times(8, [absorbed('E')]),
     ...times(4, [absorbed('F', [failed(60_000), passed()]), red('R')]),
   ];
-  const result = impact([
-    scored([...runs, ...clean(200 - runs.length)], {
-      ...flaky('A', 'B', 'C', 'D', 'E', 'F'),
-      R: 'broken',
+  const one = scored([...runs, ...clean(200 - runs.length)], {
+    ...flaky('A', 'B', 'C', 'D', 'E', 'F', 'G'),
+    R: 'broken',
+  });
+  // In the 4 runs that A lost, a second shard passed: G failed there and passed on a retry.
+  const second = one.history.records.slice(0, 4).map(
+    (record): RunRecord => ({
+      ...record,
+      recordId: `${record.recordId}-2`,
+      key: { ...record.key, shard: '2' },
+      tests: {
+        ...(record.tests as Extract<RunRecord['tests'], { rows: Row[] }>),
+        rows: [absorbed('G', [failed(60_000), passed()])],
+      },
     }),
-  ]);
+  );
+  const records = [...one.history.records, ...second];
+  const result = impact([{ ...one, history: { ...one.history, records } }]);
 
   test('each score, in CI minutes per week', () => {
-    expect(['A', 'B', 'C', 'D', 'E', 'F'].map((name) => minutes(result, name))).toEqual([
-      12, 9, 9, 6, 1.5, 1,
+    expect(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => minutes(result, name))).toEqual([
+      12, 9, 9, 6, 1.5, 1, 1,
     ]);
     expect(result.has(ID('R'))).toBe(false);
   });
 
   test('the scores add up to the time that was really lost', () => {
     const total = [...result.values()].reduce((sum, one) => sum + (one.minutesPerWeek ?? 0), 0);
-    expect(total).toBe(38.5);
+    expect(total).toBe(39.5);
   });
 
   test('lost runs and absorbed failures are counted', () => {
     expect(result.get(ID('A'))).toMatchObject({ lostRuns: 4, absorbed: 0, notes: [] });
     expect(result.get(ID('E'))).toMatchObject({ lostRuns: 0, absorbed: 8 });
+    // A shard that passed did not run again, even though another shard lost the run.
+    expect(result.get(ID('G'))).toMatchObject({ lostRuns: 0, absorbed: 4, minutesPerWeek: 1 });
   });
 
   test('next to a real failure the retry time counts and the job time does not', () => {
@@ -125,6 +141,7 @@ describe('the table of design 6.3', () => {
       'D',
       'E',
       'F',
+      'G',
     ]);
   });
 });

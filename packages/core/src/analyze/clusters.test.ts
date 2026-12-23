@@ -211,3 +211,23 @@ test('the default limit cannot overflow the pair counts', () => {
 test('the default limit keeps the 2-group case of design 10.2 in full', () => {
   expect(DEFAULT_SETTINGS.clusterPairs).toBeGreaterThanOrEqual(11_339_243);
 });
+
+test('linking tests with the same start runs as one changes nothing', async () => {
+  // A few run sets shared out among many tests, so that most tests have a twin.
+  const settings = readSettings({ clusterRuns: 2, clusterSimilarity: 0.3 });
+  const run = fc.subarray([1, 2, 3, 4, 5, 6], { minLength: 1 });
+  const inputs = fc
+    .array(run, { minLength: 1, maxLength: 5 })
+    .chain((pool) => fc.array(fc.constantFrom(...pool), { minLength: 2, maxLength: 14 }));
+  await fc.assert(
+    fc.property(inputs, (runs) => {
+      const all = starts(
+        Object.fromEntries(runs.map((list, i) => [`t${String(i).padStart(2, '0')}`, list])),
+      );
+      const found = clusterStarts(all, settings);
+      expect(found).toEqual(clusterStarts(all, settings, false));
+      expect(found.clusters.map((c) => c.tests)).toEqual(byRestarting(all, settings));
+    }),
+    { numRuns: 3000, seed: 1 },
+  );
+});

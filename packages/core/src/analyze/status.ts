@@ -186,10 +186,10 @@ export function statusOf(
 
     // A pass and a failure that may be compared: in this record, or with an earlier one.
     const found: StoredFingerprint[] = [];
-    let paired = mine.length > 0 && hasPass;
+    let paired = !one.skippedToo && mine.length > 0 && hasPass;
     // A retry inside one record ran on one machine.
     let driftChecked = paired;
-    const group = groupOf(record);
+    const group = one.skippedToo ? null : groupOf(record);
     if (group !== null) {
       const before = groups.get(group) ?? { passes: [], fails: [] };
       groups.set(group, before);

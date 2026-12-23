@@ -109,8 +109,9 @@ function costs(
     for (const { record, list, failed, out } of shards) {
       // It still says whether something else failed, and costs nothing itself.
       if (out) continue;
-      if (lost) {
-        // The job of this shard had to run again, if it failed.
+      // A shard that passed did not have to run again, so its retries are still absorbed (6.2).
+      if (lost && failed.length > 0) {
+        // The job of this shard had to run again.
         const job = record.jobDurationMs ?? usual;
         const duration = job ?? record.testTimeMs;
         for (const id of failed) {
