@@ -94,7 +94,7 @@ A dialect may treat repeated entries as retries only if the runner documents tha
 
 An id is **ambiguous** when it appears more than once in the same run id, attempt and job key without the evidence above. All report files and all shards of that job count together.
 
-Once an id is ambiguous in any run in the raw window, it is ambiguous for the whole window in that environment. Checking only the affected run is not enough. Suppose tests A and B share an id, a filter runs only A in one run, and only B in the next run of the same commit. If A passes and B fails, the pair looks like one flaky test.
+Once an id is ambiguous in any run in the raw window, it is ambiguous for the whole window in that environment. The current run counts, so a test that is ambiguous in it gets no status in its report. Checking only the affected run is not enough. Suppose tests A and B share an id, a filter runs only A in one run, and only B in the next run of the same commit. If A passes and B fails, the pair looks like one flaky test.
 
 For an ambiguous id:
 
