@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
-const FOLDERS = ['ingest', 'analyze', 'history', 'report'];
+const FOLDERS = ['ingest', 'analyze', 'history', 'report', 'quarantine'];
 const FORBIDDEN =
   /from 'node:(?!crypto')|Date\.now|new Date\(\)|Math\.random|randomUUID|randomBytes|performance\.|process\.|fetch\(/;
 

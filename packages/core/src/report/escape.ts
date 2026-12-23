@@ -2,7 +2,8 @@
 
 // Characters that hide or reorder text: format characters, line and paragraph separators, lone
 // surrogates, everything Unicode says is not drawn, and the blank Braille pattern.
-const HIDDEN = /[\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+/** Characters that change or hide the text around them. */
+export const HIDDEN = /[\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 const CONTROL = /\p{Cc}/gu;
 
 const hex = (char: string): string => (char.codePointAt(0) as number).toString(16).toUpperCase();
