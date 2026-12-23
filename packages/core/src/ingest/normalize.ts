@@ -27,9 +27,9 @@ export interface NormalizeOptions {
 }
 
 // Neither path may start right after ">", so that replacing an address first creates no new match.
-const TEMP_PATH =
+export const TEMP_PATH =
   /(?<![\w./\\>-])(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)\/[^\s"'<>|,;)\]:]*/g;
-const WINDOWS_TEMP_PATH =
+export const WINDOWS_TEMP_PATH =
   /(?<![\w>])[a-z]:[\\/](?:[^\\/:*?"<>|\n]+[\\/])*?temp[\\/][^\s"'<>|,;)\]:]*/gi;
 const ADDRESS = /\b0x[0-9a-f]{9,16}\b/gi;
 

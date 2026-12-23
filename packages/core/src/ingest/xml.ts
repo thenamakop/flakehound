@@ -196,7 +196,8 @@ export async function readReport(
     if (!result) return;
     const { type, message, body } = result;
     const room = textLength - type.length - message.length - body.length;
-    if (room > 0) result.body += text.slice(0, room);
+    // Space before the body does not count, so that a smaller limit keeps a prefix of the same text.
+    if (room > 0) result.body += (body === '' ? text.trimStart() : text).slice(0, room);
   };
 
   // Listen for text only where it is kept, so that logs are not collected (ADR 0014).

@@ -979,6 +979,7 @@ More than one line is needed because the first line can say very little. A Jest 
 | Rule, in this order | Becomes |
 | --- | --- |
 | The checkout directory at the start of a path | removed |
+| The thread number in a Rust panic message, `thread 'name' (753)`, which differs in every run | `(<n>)` |
 | UUID | `<uuid>` |
 | Date with a time, or a time of day | `<time>` |
 | Temporary path | `<tmp>` |
