@@ -87,7 +87,19 @@ const isXmlChar = (code: number): boolean =>
 class Parser extends SaxesParser {
   /** Forbidden characters that were replaced with U+FFFD. */
   replaced = 0;
+  /** The longest name a processing instruction may have. */
+  maxName = 0;
 }
+
+// The check between pieces never sees a name that ends inside one piece, so it is checked here too.
+// saxes calls `piHandler` if there is one. It is on the prototype because one more handler set with
+// `on` makes parsing several times slower (ADR 0014).
+// ponytail: names a private property; a parser with size limits would replace it.
+Object.defineProperty(Parser.prototype, 'piHandler', {
+  value(this: Parser, { target }: { target: string }): void {
+    if (target.length > this.maxName) this.fail(longName(this.maxName));
+  },
+});
 
 // saxes declares this method private, so a subclass cannot override it in TypeScript. That is why
 // saxes is pinned to an exact version.
@@ -150,6 +162,7 @@ export interface ReadResult {
 }
 
 const count = (n: number): string => n.toLocaleString('en-US');
+const longName = (max: number): string => `a name is longer than ${count(max)} characters`;
 
 export async function readReport(
   source: ReportSource,
@@ -220,8 +233,8 @@ export async function readReport(
   });
   const tooManyAttributes = (): never =>
     fail(`an element has more than ${count(limits.maxAttributes)} attributes`);
-  const nameTooLong = (): never =>
-    fail(`a name is longer than ${count(limits.maxAttributeLength)} characters`);
+  const nameTooLong = (): never => fail(longName(limits.maxAttributeLength));
+  parser.maxName = limits.maxAttributeLength;
   const isLongName = (name: string): boolean => name.length > limits.maxAttributeLength;
   parser.on('opentag', (tag: SaxesTagPlain) => {
     const attributes = tag.attributes;

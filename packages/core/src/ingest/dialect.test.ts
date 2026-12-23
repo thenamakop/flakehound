@@ -38,6 +38,8 @@ describe('vitest', () => {
       'vitest/projects-default.xml',
       'vitest/projects-named.xml',
       'vitest/coverage.xml',
+      'vitest/same-title.xml',
+      'vitest/nested-hook.xml',
     ],
     / name="vitest tests"/,
   );
@@ -89,6 +91,26 @@ describe('vitest', () => {
       ['broken teardown', 'failed'],
     ]);
     expect(names(job)).toEqual(['broken setup > never runs', 'broken teardown > runs first']);
+  });
+
+  test('a failed test named like a describe block is a test if a clean one follows it', async () => {
+    const job = await parseFixture('vitest/same-title.xml');
+    const named = job.tests.filter((t) => ['cart', 'total'].includes(t.id.name));
+    expect(named.map((t) => [t.id.suite, t.id.name, outcomes(t)])).toEqual([
+      ['same-title/order.test.js', 'cart', ['failed']],
+      ['same-title/order.test.js', 'total', ['failed']],
+    ]);
+    // Last in its file, a test and a failed afterAll look the same.
+    expect(problems(job)).toEqual([
+      ['cart', 'failed'],
+      ['cart', 'failed'],
+    ]);
+  });
+
+  test('the unclear entries can be read as tests instead', async () => {
+    const job = await parseFixture('vitest/same-title.xml', { unclearVitestEntry: 'failed-test' });
+    expect(job.problems).toEqual([]);
+    expect(job.tests.filter((t) => t.id.name === 'cart')).toHaveLength(3);
   });
 
   test('the generic dialect has none of these exceptions', async () => {
@@ -296,6 +318,11 @@ describe('gotestsum', () => {
   });
 });
 
+const PASSED_SETUP_SCRIPT = (report: string) => ({
+  report,
+  message: 'ignored 1 entry that is not a test and has no failure or error',
+});
+
 describe('nextest', () => {
   signs(
     'nextest',
@@ -317,7 +344,7 @@ describe('nextest', () => {
     const t = find(job, name);
     expect(outcomes(t)).toEqual(attempts);
     expect(t).toMatchObject({ reported });
-    expect(job.warnings).toEqual([]);
+    expect(job.warnings).toEqual([PASSED_SETUP_SCRIPT('nextest/main.xml')]);
   });
 
   test('a test that could not be started has an error in every attempt', async () => {
@@ -329,6 +356,7 @@ describe('nextest', () => {
     const passed = await parseFixture('nextest/passed.xml');
     expect(names(passed)).not.toContain('prepare');
     expect(passed.problems).toEqual([]);
+    expect(passed.warnings).toEqual([PASSED_SETUP_SCRIPT('nextest/passed.xml')]);
     const failed = await parseFixture('nextest/setup-failure.xml');
     expect(problems(failed)).toEqual([['broken', 'failed']]);
     expect(failed.tests).toEqual([]);

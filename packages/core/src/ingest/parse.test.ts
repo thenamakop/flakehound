@@ -32,14 +32,19 @@ describe('attempts: every row of design 3.4', () => {
   });
 
   test.each([
-    ['skipped and failure', `<skipped/>${F}`],
-    ['rerun without a main failure', rerun],
-    ['flaky and rerun', flaky + rerun],
-    ['error and flaky', E + flaky],
-  ])('any other mix is one failed attempt with a warning: %s', async (_row, children) => {
+    ['skipped and failure', `<skipped/>${F}`, 'failed'],
+    ['skipped and error', `<skipped/>${E}`, 'error'],
+    ['rerun failure without a main failure', rerun, 'failed'],
+    ['rerun error without a main failure', rerunE, 'error'],
+    ['flaky and rerun', flaky + rerun, 'failed'],
+    ['flaky error and rerun', flakyE + rerun, 'error'],
+    ['error and flaky', E + flaky, 'error'],
+  ])('any other mix is one attempt of the written type, with a warning: %s', async (...row) => {
+    const [, children, outcome] = row;
     const job = await parse(testcase(children));
     const t = find(job, 't');
-    expect(outcomes(t)).toHaveLength(1);
+    expect(outcomes(t)).toEqual([outcome]);
+    // Design 3.4 writes `failed` in the `reported` column for every failing row.
     expect(t).toMatchObject({ reported: 'failed' });
     expect(job.warnings).toHaveLength(1);
   });
@@ -142,6 +147,20 @@ describe('entries outside a test case', () => {
     const job = await parse(suite('<testcase name="t"/><error message="class failed"/>'));
     expect(job.problems).toMatchObject([{ suite: 's', failure: { message: 'class failed' } }]);
     expect(job.tests).toHaveLength(1);
+  });
+
+  test('an entry that is not a test and has no failure is counted in a warning', async () => {
+    const entries =
+      '<testcase classname="c" name="prepare"/><testcase classname="c" name="clean"><skipped/></testcase><skipped/>';
+    const job = await parse(suite(entries, '@setup-script:db'), { dialect: 'nextest' });
+    expect(job.tests).toEqual([]);
+    expect(job.problems).toEqual([]);
+    expect(job.warnings).toEqual([
+      {
+        report: 'report.xml',
+        message: 'ignored 3 entries that are not tests and have no failure or error',
+      },
+    ]);
   });
 
   test('a test case inside a test case rejects the report', async () => {

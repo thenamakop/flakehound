@@ -71,6 +71,11 @@ async function readFile(
   const entries: FileResult['entries'] = new Map();
   const problems: RunProblem[] = [];
   const warnings: Warning[] = [];
+  let ignored = 0; // entries that are not tests and have nothing to show
+  // Vitest writes a failed hook after every test of its file, so a failed entry is surely a test if a
+  // clean one follows it.
+  let unsure: Entry[] = [];
+  const surelyTests = new Set<Entry>();
   let choice: { dialect: Dialect; reason: string } | undefined;
   const choose = (signs: Signs) => {
     choice ??= chooseDialect(signs, options.dialect);
@@ -133,7 +138,8 @@ async function readFile(
     stray(result, suites) {
       count(1);
       const inner = suites.at(-1);
-      if (result.tag !== 'skipped') problem(result, chain(suites), inner ? ownName(inner) : '');
+      if (result.tag === 'skipped') ignored++;
+      else problem(result, chain(suites), inner ? ownName(inner) : '');
     },
     testcase(testcase, signs) {
       count(testcase.results.length || 1);
@@ -144,7 +150,7 @@ async function readFile(
         if (result) {
           const name = normalizePart(testcase.name, false, nameOptions);
           problem(result, chain(testcase.suites), name);
-        }
+        } else ignored++;
         return;
       }
       const identity = identify(dialect, testcase);
@@ -169,15 +175,29 @@ async function readFile(
           : cutLong(normalizePath(identity.file, options.checkoutDir), limits.maxIdLength);
       const suite = testcase.suites.at(-1)?.seq ?? -1;
       const entry: Entry = { id, file, attempts, reported, suite };
+      if (dialect === 'vitest') {
+        if (unsure[0]?.suite !== suite) unsure = [];
+        if (testcase.results.every((r) => r.tag === 'skipped')) {
+          for (const earlier of unsure) surelyTests.add(earlier);
+          unsure = [];
+        } else unsure.push(entry);
+      }
       const key = keyOf(id);
       const same = entries.get(key);
       if (same) same.push(entry);
       else entries.set(key, [entry]);
     },
   });
+  if (ignored > 0) {
+    const what =
+      ignored === 1 ? 'entry that is not a test and has' : 'entries that are not tests and have';
+    notes.push(`ignored ${ignored.toLocaleString('en-US')} ${what} no failure or error`);
+  }
   for (const message of notes) warnings.push({ report: source.name, message });
   const { dialect, reason } = choose(signs);
-  if (dialect === 'vitest') moveBlockHooks(source.name, entries, problems);
+  if (dialect === 'vitest' && options.unclearVitestEntry !== 'failed-test') {
+    moveBlockHooks(source.name, entries, problems, surelyTests);
+  }
   return { dialect, reason, entries, problems, warnings, tests };
 }
 
@@ -185,6 +205,7 @@ function moveBlockHooks(
   report: string,
   entries: FileResult['entries'],
   problems: RunProblem[],
+  surelyTests: Set<Entry>,
 ): void {
   const isBlock = findBlockNames(Array.from(entries.values(), ([e]) => e.id));
   for (const [key, same] of entries) {
@@ -194,8 +215,9 @@ function moveBlockHooks(
     const tests: Entry[] = [];
     for (const entry of same) {
       const [first] = entry.attempts;
-      if (first.outcome !== 'failed' && first.outcome !== 'error') tests.push(entry);
-      else {
+      if (surelyTests.has(entry) || (first.outcome !== 'failed' && first.outcome !== 'error')) {
+        tests.push(entry);
+      } else {
         const { outcome, failure } = first;
         problems.push({ report, suite: id.suite, name: id.name, outcome, failure });
       }
@@ -224,16 +246,21 @@ function combine(dialect: Dialect, entries: [Entry, ...Entry[]]): TestResult {
   };
 }
 
-/** The same id in a second report is never a retry. */
+/**
+ * The same id in a second report is never a retry. `a` is added to, not copied, so that one id in
+ * many reports costs linear time.
+ */
 function addAmbiguous(a: TestResult, b: TestResult): TestResult {
   const files = (t: TestResult) => (t.kind === 'ambiguous' ? t.files : t.file ? [t.file] : []);
   const results = (t: TestResult) => (t.kind === 'ambiguous' ? t.results : t.attempts);
-  return {
-    kind: 'ambiguous',
-    id: a.id,
-    files: [...files(a), ...files(b)],
-    results: [...results(a), ...results(b)],
-  };
+  const sum: TestResult =
+    a.kind === 'ambiguous'
+      ? a
+      : { kind: 'ambiguous', id: a.id, files: files(a), results: [...a.attempts] };
+  // One by one: spreading a long array into `push` overflows the stack.
+  for (const file of files(b)) sum.files.push(file);
+  for (const result of results(b)) sum.results.push(result);
+  return sum;
 }
 
 export async function parseJUnit(

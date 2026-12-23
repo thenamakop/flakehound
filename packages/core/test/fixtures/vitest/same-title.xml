@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="9" failures="4" errors="0" time="0.0198116">
+    <testsuite name="same-title/last-hook.test.js" timestamp="2026-12-23T05:45:06.897Z" hostname="fixture" tests="2" failures="1" errors="0" skipped="0" time="0.0047449">
+        <testcase classname="same-title/last-hook.test.js" name="cart &gt; adds items" time="0.0011418">
+        </testcase>
+        <testcase classname="same-title/last-hook.test.js" name="cart" time="0.0038844">
+            <failure message="teardown failed" type="Error">
+Error: teardown failed
+ ❯ same-title/last-hook.test.js:2:49
+            </failure>
+        </testcase>
+    </testsuite>
+    <testsuite name="same-title/last-test.test.js" timestamp="2026-12-23T05:45:06.902Z" hostname="fixture" tests="2" failures="1" errors="0" skipped="0" time="0.0070844">
+        <testcase classname="same-title/last-test.test.js" name="cart &gt; adds items" time="0.0011553">
+        </testcase>
+        <testcase classname="same-title/last-test.test.js" name="cart" time="0.0047151">
+            <failure message="expected 1 to be 2 // Object.is equality" type="AssertionError">
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ same-title/last-test.test.js:3:30
+            </failure>
+        </testcase>
+    </testsuite>
+    <testsuite name="same-title/order.test.js" timestamp="2026-12-23T05:45:06.906Z" hostname="fixture" tests="5" failures="2" errors="0" skipped="0" time="0.0079823">
+        <testcase classname="same-title/order.test.js" name="cart" time="0.0057282">
+            <failure message="expected 1 to be 2 // Object.is equality" type="AssertionError">
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ same-title/order.test.js:2:30
+            </failure>
+        </testcase>
+        <testcase classname="same-title/order.test.js" name="cart &gt; adds items" time="0.0001924">
+        </testcase>
+        <testcase classname="same-title/order.test.js" name="total &gt; adds up" time="0.0001139">
+        </testcase>
+        <testcase classname="same-title/order.test.js" name="total" time="0.0005531">
+            <failure message="expected 2 to be 3 // Object.is equality" type="AssertionError">
+AssertionError: expected 2 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 2
+
+ ❯ same-title/order.test.js:5:31
+            </failure>
+        </testcase>
+        <testcase classname="same-title/order.test.js" name="says goodbye" time="0.0001107">
+        </testcase>
+    </testsuite>
+</testsuites>

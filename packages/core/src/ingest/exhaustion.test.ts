@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { ParsedJob } from './model.js';
 import { parseJUnit } from './parse.js';
-import { bytes, find, parse, report, suite } from './testing.js';
+import { bytes, find, outcomes, parse, report, suite } from './testing.js';
 
 const messages = (job: ParsedJob) => job.rejected.map((e) => e.message);
 const MB = 2 ** 20;
@@ -64,6 +64,16 @@ describe('long names are handled once, not once for every test', () => {
     expect(job.tests[0]?.id.name).toHaveLength(1000);
     expect(job.tests[0]?.id.name.startsWith('a\u0316\u0301')).toBe(true);
   }, 5_000);
+});
+
+// Quadratic merging took longer than the test timeout.
+test('one id in 40,000 reports is one ambiguous result', async () => {
+  const sources = Array.from({ length: 40_000 }, (_, i) =>
+    report(`${i}.xml`, suite('<testcase name="t" file="a.ts"/>')),
+  );
+  const job = await parseJUnit(sources);
+  expect(job.tests).toMatchObject([{ kind: 'ambiguous', files: ['a.ts'] }]);
+  expect(outcomes(find(job, 't'))).toHaveLength(40_000);
 });
 
 describe('what the parser holds while it reads', () => {
@@ -204,9 +214,10 @@ test('every failed Vitest hook under one name is kept, and so is a test that pas
   const job = await parse(
     suite(
       testcase('setup &gt; never runs', '<skipped/>') +
+        testcase('setup') +
+        // Vitest writes hook entries after every test of the file.
         testcase('setup', '<failure message="one"/>') +
-        testcase('setup', '<failure message="two"/>') +
-        testcase('setup'),
+        testcase('setup', '<failure message="two"/>'),
     ),
     { dialect: 'vitest' },
   );
@@ -229,6 +240,7 @@ describe('just below and just above', () => {
   test.each([
     ['an element name', (name: string) => `<${name}/>`],
     ['an attribute name', (name: string) => `<a ${name}=""/>`],
+    ['a processing instruction name', (name: string) => `<?${name} ?>`],
   ])('%s may be as long as an attribute, not longer', async (_case, element) => {
     const limits = { limits: { maxAttributeLength: 100 } };
     expect(messages(await parse(suite(element('n'.repeat(100))), limits))).toEqual([]);

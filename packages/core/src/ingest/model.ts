@@ -90,4 +90,9 @@ export interface ParseOptions {
   checkoutDir?: string;
   rules?: readonly NormalizeRule[];
   limits?: Partial<Limits>;
+  /**
+   * A failed Vitest entry named like a `describe` block, with no clean test after it, is either that
+   * block's hook or a test of the same name (design 3.6). Default: `run-problem`.
+   */
+  unclearVitestEntry?: 'run-problem' | 'failed-test';
 }
