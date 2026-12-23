@@ -465,7 +465,7 @@ Some runners report a problem outside any test as if it were a test case:
 
 Vitest writes the entry of a failed hook after every test of its file and names it after the block: the whole title of an outermost block, and the inner title alone of a nested one. A failed entry with the title of any block in its file, at any level, is therefore treated as a hook. A title that holds ` > ` more than 7 times is not found this way. A test can have the same name. Such an entry is a test when a test that passed or was skipped comes after it. If none does, the two can't be told apart, and flakehound reads it as a failed hook: the build stays red and nothing is claimed about a test.
 
-An entry of this kind without a failure or error, such as a setup script that passed or a `skipped` element outside a test case, has nothing to show. flakehound counts these and says how many in one warning for the report.
+An entry of a kind in this table that has no failure or error, such as a setup script that passed, has nothing to show. flakehound counts these in the report's counts and does not warn about them. An entry that no row names, such as a `skipped` element outside a test case, is of an unknown kind. flakehound ignores it and says how many there were in one warning for each report file.
 
 Some failed setup hooks are not in that table, because the runner writes them as a failed test. flakehound reads them as tests:
 

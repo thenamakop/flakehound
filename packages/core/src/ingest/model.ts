@@ -57,6 +57,8 @@ export interface ParsedJob {
   /** Sorted by id. */
   tests: TestResult[];
   problems: RunProblem[];
+  /** Entries that are not tests and have no failure (design 3.6). Counted, never warned about. */
+  notTests: number;
   /** One entry for each report that was read. */
   reports: ReportInfo[];
   warnings: Warning[];

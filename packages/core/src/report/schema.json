@@ -168,9 +168,14 @@
         "noFailureSeenStable",
         "onlySkipped",
         "onlyInMassFailures",
-        "byStatus"
+        "byStatus",
+        "notTests"
       ],
       "properties": {
+        "notTests": {
+          "type": "integer",
+          "minimum": 0
+        },
         "tests": {
           "type": "integer",
           "minimum": 0

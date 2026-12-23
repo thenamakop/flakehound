@@ -149,18 +149,23 @@ describe('entries outside a test case', () => {
     expect(job.tests).toHaveLength(1);
   });
 
-  test('an entry that is not a test and has no failure is counted in a warning', async () => {
+  test('a named entry that is not a test and has no failure is counted, without a warning', async () => {
     const entries =
-      '<testcase classname="c" name="prepare"/><testcase classname="c" name="clean"><skipped/></testcase><skipped/>';
+      '<testcase classname="c" name="prepare"/><testcase classname="c" name="clean"><skipped/></testcase>';
     const job = await parse(suite(entries, '@setup-script:db'), { dialect: 'nextest' });
     expect(job.tests).toEqual([]);
     expect(job.problems).toEqual([]);
-    expect(job.warnings).toEqual([
-      {
-        report: 'report.xml',
-        message: 'ignored 3 entries that are not tests and have no failure or error',
-      },
-    ]);
+    expect(job.warnings).toEqual([]);
+    expect(job.notTests).toBe(2);
+  });
+
+  test.each([
+    ['<skipped/>', 'ignored 1 entry of an unknown kind'],
+    ['<skipped/><skipped/>', 'ignored 2 entries of an unknown kind'],
+  ])('an entry of an unknown kind gives a warning: %s', async (entries, message) => {
+    const job = await parse(suite(entries));
+    expect(job.warnings).toEqual([{ report: 'report.xml', message }]);
+    expect(job.notTests).toBe(0);
   });
 
   test('a test case inside a test case rejects the report', async () => {

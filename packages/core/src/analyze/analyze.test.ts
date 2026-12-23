@@ -189,6 +189,12 @@ test('run problems and ambiguous tests get no verdict (design 4.7)', () => {
   ]);
 });
 
+test('entries that are not tests are counted for the current run', () => {
+  const current = [{ ...made(20), notTests: 1 }, { ...made(21), notTests: 2 }, made(22)];
+  expect(report(busy(), { current }).counts.notTests).toBe(3);
+  expect(report(busy()).counts.notTests).toBe(0);
+});
+
 test('old counts of both ids of a renamed test are added up', () => {
   const counts = { passed: 3, failed: 1, firstSeen: '2026-05-01', evidence: null };
   const before = id('before');

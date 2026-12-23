@@ -337,11 +337,6 @@ describe('gotestsum', () => {
   });
 });
 
-const PASSED_SETUP_SCRIPT = (report: string) => ({
-  report,
-  message: 'ignored 1 entry that is not a test and has no failure or error',
-});
-
 describe('nextest', () => {
   signs(
     'nextest',
@@ -363,7 +358,8 @@ describe('nextest', () => {
     const t = find(job, name);
     expect(outcomes(t)).toEqual(attempts);
     expect(t).toMatchObject({ reported });
-    expect(job.warnings).toEqual([PASSED_SETUP_SCRIPT('nextest/main.xml')]);
+    expect(job.warnings).toEqual([]);
+    expect(job.notTests).toBe(1);
   });
 
   test('a test that could not be started has an error in every attempt', async () => {
@@ -375,7 +371,8 @@ describe('nextest', () => {
     const passed = await parseFixture('nextest/passed.xml');
     expect(names(passed)).not.toContain('prepare');
     expect(passed.problems).toEqual([]);
-    expect(passed.warnings).toEqual([PASSED_SETUP_SCRIPT('nextest/passed.xml')]);
+    expect(passed.warnings).toEqual([]);
+    expect(passed.notTests).toBe(1);
     const failed = await parseFixture('nextest/setup-failure.xml');
     expect(problems(failed)).toEqual([['broken', 'failed']]);
     expect(failed.tests).toEqual([]);

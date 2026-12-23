@@ -52,6 +52,8 @@ interface FileResult {
   warnings: Warning[];
   /** What counts against `maxTests`: test cases, further results of one, entries outside any. */
   tests: number;
+  /** Entries that are not tests and have no failure (design 3.6). */
+  notTests: number;
 }
 
 const compareIds = (a: TestId, b: TestId): number =>
@@ -68,7 +70,8 @@ async function readFile(
   const entries: FileResult['entries'] = new Map();
   const problems: RunProblem[] = [];
   const warnings: Warning[] = [];
-  let ignored = 0; // entries that are not tests and have nothing to show
+  let notTests = 0;
+  let unknown = 0; // entries that no row of design 3.6 names
   // Vitest writes a failed hook after every test of its file, so a failed entry is surely a test if a
   // clean one follows it.
   let unsure: Entry[] = [];
@@ -135,7 +138,7 @@ async function readFile(
     stray(result, suites) {
       count(1);
       const inner = suites.at(-1);
-      if (result.tag === 'skipped') ignored++;
+      if (result.tag === 'skipped') unknown++;
       else problem(result, chain(suites), inner ? ownName(inner) : '');
     },
     testcase(testcase, signs) {
@@ -147,7 +150,7 @@ async function readFile(
         if (result) {
           const name = normalizePart(testcase.name, false, nameOptions);
           problem(result, chain(testcase.suites), name);
-        } else ignored++;
+        } else notTests++;
         return;
       }
       const identity = identify(dialect, testcase);
@@ -185,17 +188,16 @@ async function readFile(
       else entries.set(key, [entry]);
     },
   });
-  if (ignored > 0) {
-    const what =
-      ignored === 1 ? 'entry that is not a test and has' : 'entries that are not tests and have';
-    notes.push(`ignored ${ignored.toLocaleString('en-US')} ${what} no failure or error`);
+  if (unknown > 0) {
+    const what = unknown === 1 ? 'entry' : 'entries';
+    notes.push(`ignored ${unknown.toLocaleString('en-US')} ${what} of an unknown kind`);
   }
   for (const message of notes) warnings.push({ report: source.name, message });
   const { dialect, reason } = choose(signs);
   if (dialect === 'vitest' && options.unclearVitestEntry !== 'failed-test') {
     moveBlockHooks(source.name, entries, problems, surelyTests);
   }
-  return { dialect, reason, entries, problems, warnings, tests };
+  return { dialect, reason, entries, problems, warnings, tests, notTests };
 }
 
 function moveBlockHooks(
@@ -273,7 +275,14 @@ export async function parseJUnit(
 ): Promise<ParsedJob> {
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   const tests = new Map<string, TestResult>();
-  const job: ParsedJob = { tests: [], problems: [], reports: [], warnings: [], rejected: [] };
+  const job: ParsedJob = {
+    tests: [],
+    problems: [],
+    notTests: 0,
+    reports: [],
+    warnings: [],
+    rejected: [],
+  };
 
   let testsRead = 0;
   const budget: TextBudget = { left: limits.maxTotalTextLength };
@@ -290,6 +299,7 @@ export async function parseJUnit(
       continue;
     }
     testsRead += file.tests;
+    job.notTests += file.notTests;
     job.reports.push({ report: source.name, dialect: file.dialect, reason: file.reason });
     // One by one: spreading a long array into `push` overflows the stack.
     for (const problem of file.problems) job.problems.push(problem);

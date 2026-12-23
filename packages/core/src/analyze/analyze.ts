@@ -42,7 +42,7 @@ function olderCounts(history: History, current: (id: string) => string) {
 
 /** Which tests get a row, and what is said about the others (design 4.4). */
 function listed({ tests, observed, leftOut }: Statuses) {
-  const counts: Report['counts'] = {
+  const counts: Omit<Report['counts'], 'notTests'> = {
     tests: tests.length,
     noFailureSeen: 0,
     noFailureSeenStable: 0,
@@ -170,7 +170,10 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     },
     settings,
     tests,
-    counts,
+    counts: {
+      ...counts,
+      notTests: current.reduce((sum, { notTests = 0 }) => sum + notTests, 0),
+    },
     failures: judged?.verdicts ?? [],
     unjudged: judged?.unjudged ?? [],
     failureGroups: groupByFingerprint(currentFailures(current, own.observed.current)),

@@ -28,6 +28,8 @@ export interface Counts {
   /** Their failures all belong to outages or undecided mass failures, so they have no row. */
   onlyInMassFailures: number;
   byStatus: Record<Status, number>;
+  /** Entries of the current run that are not tests and have no failure (design 3.6). */
+  notTests: number;
 }
 
 export interface ReportMassFailure {

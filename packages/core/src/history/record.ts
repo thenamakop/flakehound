@@ -61,6 +61,8 @@ export type RunInfo = Omit<
 export interface NewRecord {
   record: RunRecord;
   list: string[];
+  /** Entries that are not tests and have no failure. For this run's report; history drops it. */
+  notTests?: number;
 }
 
 export const isFailure = ({ outcome }: { outcome: Outcome }): boolean =>
@@ -201,5 +203,5 @@ export function toRecord(job: ParsedJob, info: RunInfo, checkoutDir?: string): N
     fingerprintRules: FINGERPRINT_RULES,
     tests: reason ? { kind: 'none', reason } : { kind: 'reported', testList: listName(list), rows },
   };
-  return { record, list };
+  return { record, list, notTests: job.notTests };
 }
