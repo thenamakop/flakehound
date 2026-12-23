@@ -48,6 +48,8 @@ describe('text that only looks like a path or a number', () => {
     ['got status.code:200', 'got status.code:404'],
     ['error TS2304: not found', 'error TS2322: not found'],
     ['E11000 duplicate key', 'E13000 duplicate key'],
+    ['Expected pattern: /admin/', 'Expected pattern: /guest/'],
+    ['GET /users/ returned 404', 'GET /orders/ returned 404'],
   ])('%s is not %s', (one, two) => {
     expect(print(one)).not.toBe(print(two));
   });

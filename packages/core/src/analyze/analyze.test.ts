@@ -326,3 +326,34 @@ test('colliding records are not ambiguous because an alias exists (design 1.5)',
   expect(result.warnings).toHaveLength(1);
   expect(result.ambiguous).toEqual([]);
 });
+
+test('one run attempt gets one warning, from history and current together', () => {
+  const [a, b, c] = [20, 21, 22].map((n) => made(n, { runId: 'now' }));
+  const past = mergeHistories([recordOnly(a as NewRecord, 1), recordOnly(b as NewRecord, 1)]);
+  const current = [a, b, c] as NewRecord[];
+  expect(report(past, { current }).warnings).toEqual([expect.stringMatching(/^3 result sets/)]);
+});
+
+test('which of two differing copies counts does not depend on their order', () => {
+  const one = made(20, { rows: { 6: 'F' } });
+  const other = made(20, { rows: { 7: 'F' } });
+  expect(report(busy(), { current: [one, other] })).toEqual(
+    report(busy(), { current: [other, one] }),
+  );
+});
+
+test('clusters with the same minutes go by their lost runs (design 6.4)', () => {
+  const together = (a: number, b: number, times: number, jobDurationMs: number): Run[] =>
+    Array.from({ length: times }, (): Run[] => [
+      { rows: { [a]: 'F', [b]: 'F' }, changes: { jobDurationMs } },
+      {},
+    ]).flat();
+  // Three lost runs of 80 s cost what four of 60 s cost.
+  const result = report(history([...together(5, 6, 3, 80_000), ...together(7, 8, 4, 60_000)]));
+  const [first, second] = result.clusters;
+  expect(first?.minutesPerWeek).toBe(second?.minutesPerWeek);
+  expect([first?.tests, second?.tests]).toEqual([
+    [T(7), T(8)],
+    [T(5), T(6)],
+  ]);
+});

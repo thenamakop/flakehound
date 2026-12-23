@@ -5,7 +5,7 @@ import type { Alias } from '../history/merge.js';
 import { isFailure, type NewRecord, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
 import type { Report, ReportTest } from '../report/model.js';
-import { clusters } from './clusters.js';
+import { type Cluster, clusters } from './clusters.js';
 import { environmentDependent } from './environment.js';
 import { groupByFingerprint } from './fingerprint.js';
 import { compareImpact, type Impact, impact } from './impact.js';
@@ -95,7 +95,13 @@ const inRunOrder = ({ record: a }: NewRecord, { record: b }: NewRecord): number 
 export function analyze(history: History, options: AnalyzeOptions = {}): Report {
   const { aliases = [], branch, pullRequest } = options;
   // Two records with one record id are copies of one record (design 2.6).
-  const copies = new Map((options.current ?? []).map((r) => [r.record.recordId, r]));
+  const copies = new Map<string, NewRecord>();
+  for (const one of options.current ?? []) {
+    const copy = copies.get(one.record.recordId);
+    // Copies are equal. If they are not, the choice still must not depend on the order.
+    if (copy && compare(JSON.stringify(copy), JSON.stringify(one)) <= 0) continue;
+    copies.set(one.record.recordId, one);
+  }
   const current = [...copies.values()].sort(inRunOrder);
   const settings = readSettings(options.settings);
   const judged =
@@ -158,12 +164,16 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     };
   });
 
-  const warnings = new Set([...own.collisions, ...(judged?.observed.collisions ?? [])]);
+  // The verdicts looked at history and current together, so their count is the whole one.
+  const warnings = new Set(judged?.observed.collisions ?? own.collisions);
   const { clustered, candidates } = grouped;
   if (clustered < candidates) {
     warnings.add(`clustered ${clustered} of ${candidates} flaky tests`);
   }
   const window = own.observed.records;
+  // The tests of a cluster are lost in mostly the same runs, so they are not added up.
+  const lostRuns = ({ tests }: Cluster) =>
+    Math.max(...tests.map((id) => scores.get(id)?.lostRuns ?? 0));
 
   return {
     schemaVersion: 1,
@@ -192,7 +202,12 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
         const sum = costs.reduce<number>((total, cost) => total + (cost ?? 0), 0);
         return { ...cluster, minutesPerWeek: unknown ? null : sum };
       })
-      .sort((a, b) => (b.minutesPerWeek ?? -1) - (a.minutesPerWeek ?? -1) || compare(a.id, b.id)),
+      .sort(
+        (a, b) =>
+          (b.minutesPerWeek ?? -1) - (a.minutesPerWeek ?? -1) ||
+          lostRuns(b) - lostRuns(a) ||
+          compare(a.id, b.id),
+      ),
     // Colliding records are compared for nothing (design 2.6).
     environments: (own.collisions.length > 0
       ? []
