@@ -20,6 +20,10 @@ export interface Settings {
   totalShare: number;
   /** The environment-dependent check looks at this many commits (design 4.6). */
   environmentCommits: number;
+  /** Two tests are linked when they started failing together in this many runs (design 7.4). */
+  clusterRuns: number;
+  /** And when the runs in which both did are this share of those in which either did. */
+  clusterSimilarity: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
@@ -33,6 +37,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   recurringRuns: 3,
   totalShare: 0.8,
   environmentCommits: 3,
+  clusterRuns: 3,
+  clusterSimilarity: 0.6,
 };
 
 export class SettingsError extends Error {
@@ -45,6 +51,7 @@ const SHARES: (keyof Settings)[] = [
   'rerunPassRate',
   'massShare',
   'totalShare',
+  'clusterSimilarity',
 ];
 const COUNTS: (keyof Settings)[] = [
   'brokenAfter',
@@ -52,6 +59,7 @@ const COUNTS: (keyof Settings)[] = [
   'massMinFailures',
   'recurringRuns',
   'environmentCommits',
+  'clusterRuns',
 ];
 
 /** The given settings on top of the defaults, or an error that names the one that is wrong. */

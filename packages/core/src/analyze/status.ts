@@ -6,7 +6,7 @@ import { compare } from '../ingest/normalize.js';
 import { compareRecords } from './compare.js';
 import { runsNeeded } from './confidence.js';
 import type { StoredFingerprint } from './fingerprint.js';
-import { type MassFailure, massFailures } from './mass.js';
+import { type MassFailure, type MassFailures, massFailures } from './mass.js';
 import { type Observed, observe, type Seen } from './observe.js';
 import type { Settings } from './settings.js';
 
@@ -49,12 +49,15 @@ export interface Statuses {
   ambiguous: string[];
   collisions: string[];
   massFailures: MassFailure[];
+  /** What the statuses were worked out from. */
+  observed: Observed;
+  leftOut: MassFailures['leftOut'];
 }
 
 const passed = (a: StoredAttempt) => a.outcome === 'passed';
 
 /** The result that one record adds to the sample, if any. */
-function sampleOf(record: RunRecord, attempts: readonly StoredAttempt[]) {
+export function sampleOf(record: RunRecord, attempts: readonly StoredAttempt[]) {
   // Every iteration of `flakehound rerun` is a planned repeat, so every one counts.
   if (record.source !== 'local' && record.key.runAttempt !== 1) return null;
   if (!attempts.some(isFailure)) return 'passed';
@@ -241,5 +244,7 @@ export function statuses(
     ambiguous: [...observed.ambiguous].sort(compare),
     collisions: observed.collisions,
     massFailures: mass.list,
+    observed,
+    leftOut: mass.leftOut,
   };
 }
