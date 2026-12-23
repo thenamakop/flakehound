@@ -1,5 +1,4 @@
 // `flakehound analyze`: report files, a history file or both, and what they say (design 11.4).
-import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import {
   aliasMap,
@@ -30,7 +29,7 @@ import {
   projectRoot,
   sha256,
 } from './project.js';
-import { findReports, type ReadReports, readReports, shownName } from './reports.js';
+import { findReports, missingFiles, type ReadReports, readReports, shownName } from './reports.js';
 
 /** The record of these reports, made only from what is in them and the commit: no clock. */
 export function localRecord(
@@ -146,8 +145,7 @@ export async function analyzeCommand(args: string[]): Promise<number> {
   }
   const base = stored?.history ?? emptyHistory(localJobKey(), config.generation);
 
-  // A file that was named and is not there. A pattern may well match nothing.
-  const missing = positionals.filter((p) => !/[*?[{]/.test(p) && !existsSync(p));
+  const missing = missingFiles(positionals);
 
   let read: ReadReports | null = null;
   let record: NewRecord | null = null;

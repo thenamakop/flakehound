@@ -1,6 +1,6 @@
 // Finding and reading the report files of one job.
 import { createHash } from 'node:crypto';
-import { createReadStream, globSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, globSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { type Dialect, type NormalizeRule, type ParsedJob, parseJUnit } from '@flakehound/core';
 
@@ -23,6 +23,10 @@ export function findReports(patterns: readonly string[]): string[] {
   }
   return [...found].sort();
 }
+
+/** The names that were given as files and are not there. A pattern may well match nothing. */
+export const missingFiles = (patterns: readonly string[]): string[] =>
+  patterns.filter((p) => !/[*?[{]/.test(p) && !existsSync(p));
 
 export const shownName = (path: string): string =>
   relative(process.cwd(), path).replaceAll('\\', '/');

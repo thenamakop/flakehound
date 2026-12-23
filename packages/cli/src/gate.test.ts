@@ -344,6 +344,22 @@ describe('gate with --runner-exit, or with no result', () => {
     expect(code).toBe(1);
     expect(stdout).toContain('s.xml was rejected');
   });
+
+  test('one named report that is not there keeps quarantine out', () => {
+    const { cwd, commit } = written(['a=fail']);
+    const args = ['gate', 'r.xml', 'gone.xml', '--base', commit, '--runner-exit', '1'];
+    const { code, stdout } = cli([...args, '--started-at', past], { cwd });
+    expect(code).toBe(1);
+    expect(stdout).toContain('gone.xml is not there. Quarantine does not apply');
+  });
+
+  // The npm script for PowerShell takes a bare -- away, so the command arrives as reports.
+  test('a command that lost its -- is not a pass', () => {
+    const { cwd } = written(['a=pass']);
+    const { code, stdout } = cli(['gate', 'r.xml', 'npm', 'test'], { cwd });
+    expect(code).toBe(3);
+    expect(stdout).toContain("no test command was run; in PowerShell write '--'");
+  });
 });
 
 describe('--fail-on-new-flaky', () => {

@@ -29,7 +29,7 @@ import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { fallback, UsageError } from './errors.js';
 import { asText, emit, emitJson, inMarkdown, inTerminal, note } from './output.js';
 import { emptyHistory, loadHistory, localJobKey, projectRoot } from './project.js';
-import { findReports, type ReadReports, readReports, shownName } from './reports.js';
+import { findReports, missingFiles, type ReadReports, readReports, shownName } from './reports.js';
 import { commandLine, couldNotStart, onStop, type Running, run } from './run.js';
 import { baseCommit, readQuarantine, readTrusted, type Trusted } from './trusted.js';
 
@@ -110,14 +110,20 @@ async function gather(
   options: Parameters<typeof readReports>[1],
 ): Promise<Reports> {
   const files = findReports(patterns);
+  // A report that was named and never written may be where the failure is.
+  const gone: Span[][] = missingFiles(patterns).map((name) => [
+    { name },
+    ' is not there. Quarantine does not apply',
+  ]);
   if (files.length === 0) {
     const line = ['no report matches ', { name: patterns.join(' ') }];
-    return { state: 'missing', read: null, lines: [line] };
+    return { state: 'missing', read: null, lines: [line, ...gone] };
   }
   const fresh = files.filter((file) => startedAt === null || statSync(file).mtimeMs >= startedAt);
-  const lines: Span[][] = files
+  const older: Span[][] = files
     .filter((file) => !fresh.includes(file))
     .map((file) => [{ name: shownName(file) }, ' is older than this test run, so it was rejected']);
+  const lines = [...gone, ...older];
   if (fresh.length === 0) return { state: 'stale', read: null, lines };
   const read = await readReports(fresh, options);
   const { rejected, reports } = read.job;
@@ -332,6 +338,9 @@ export async function gateCommand(args: string[]): Promise<number> {
   process.exitCode = decision.code;
 
   const lines: Span[][] = [...reports.lines];
+  if (!known && missingFiles(positionals).length > 0) {
+    lines.push(["no test command was run; in PowerShell write '--'"]);
+  }
   const verdicts = new Map<string, Verdict>(report?.failures.map((v) => [v.id, v]));
   const later = read && base !== null ? notYetMerged(root, read, trusted, today) : null;
   for (const failure of matched.slice(0, LISTED)) {
