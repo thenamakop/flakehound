@@ -1,7 +1,20 @@
 // A runner for the tests: its environment, and everything the step said, sent and uploaded.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import archiver from 'archiver';
 import type { Deps } from './run.js';
+
+/** A zip, written as a stream as `@actions/artifact` writes it. */
+export async function zip(files: Record<string, string>): Promise<Buffer> {
+  const archive = archiver('zip', { zlib: { level: 6 } });
+  const chunks: Buffer[] = [];
+  archive.on('data', (chunk: Buffer) => chunks.push(chunk));
+  const done = new Promise((resolve, reject) => archive.on('end', resolve).on('error', reject));
+  for (const [name, content] of Object.entries(files)) archive.append(content, { name });
+  await archive.finalize();
+  await done;
+  return Buffer.concat(chunks);
+}
 
 export interface Upload {
   name: string;
