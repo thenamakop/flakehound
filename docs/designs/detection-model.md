@@ -1509,7 +1509,7 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 | Under 15 s added to a job with 10,000 tests | 0.83 s of local work, leaving about 14 s for the network | 24.24 | Local part measured. Network: not measured yet, Phase 5 | Likely (10.4) |
 | HTML report under 2 MB for 10,000 tests × 100 runs | 0.06 MB of data for 158 listed tests, and at most 1 MB of messages | 24.24 | Measured, data only | Yes, with the limits in 10.5 |
 | No console errors in the HTML report | | | Phase 6 | Not a size or speed |
-| `flakehound --version` p50 published | 87 ms; an empty Node script takes 60 ms; 117 ms through the npm shim on Windows | 24.21 | Measured, installed package | No limit is set |
+| `flakehound --version` p50 published | 69 ms, median of 10; an empty Node script takes 53 ms; 105 ms through the npm shim on Windows. Runs on the same laptop differed by up to 18 ms | 24.21 | Measured, installed package | No limit is set |
 | Correctness, coverage, security, platforms | | | Phases 2 to 8 | Not affected by storage |
 
 **Why analysis is cheap.** Passes are not stored one by one (section 2.4). 2,000,000 results become 200 records with rows only for tests that did not simply pass.
