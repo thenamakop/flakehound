@@ -1158,7 +1158,15 @@ Measured with 10,000 tests and 200 runs, with 100 tests that fail 5% of the time
 4. it is a run of the same workflow;
 5. its commit is on the default branch now.
 
-For condition 5, the last 100 commits of the default branch are the fast path, with one request per search. A run that meets the other four conditions and whose commit is not among them is checked with the [compare API](https://docs.github.com/en/rest/commits/commits#compare-two-commits), which says whether the commit is an ancestor of the default branch. At most 5 runs are checked this way in one search, inside the time limit of section 10.4. A run that is not checked, or whose check fails, is not trusted.
+For condition 5, the last 100 commits of the default branch are the fast path, with one request per search. A run that meets the other four conditions and whose commit is not among them is checked with the [compare API](https://docs.github.com/en/rest/commits/commits#compare-two-commits), which says whether the commit is an ancestor of the default branch. Only a run that holds a full history is checked this way. A record-only file of a run outside the last 100 commits is left out: one lost record only makes an answer slower.
+
+A check answers yes, no or not known:
+
+* **Yes** (the branch is ahead of the commit, or the same): the run is trusted, its record-only files too.
+* **No** (behind, diverged, or GitHub has no such commit): the run is not trusted.
+* **Not known** (the request limit, a server error, no network, or no time left): the run is not trusted, and its history counts as one that could not be read.
+
+While no full history has been read, up to 20 runs are checked (*tunable*), 5 at a time. Once one has been read, the limit is 5 in one search. So after a force push that removes many commits, a new history starts, and the summary says how many runs had commits that are gone. It does not start if one check is not known.
 
 The records in the file get two more checks:
 
@@ -1176,11 +1184,12 @@ Condition 5 also covers a tag with the same name as the default branch. Whether 
 1. Ask for the last 100 runs of this workflow on the default branch, once for each of the three trusted events. That is three API calls, and it leaves out pull requests from forks, which would otherwise fill the list if their branch has the same name. Failed runs are included, because they hold the failures. Runs that have not finished are included too, because their test job may have uploaded its history already.
 2. Keep the trusted ones, newest first. When their artifacts are known, the creation time of the artifact decides the order.
 3. For each run, look for the full and record-only artifacts of this job key, from every run attempt. If the run has histories from report jobs (section 10.4), all of them are read: there is one for each attempt and each report job.
-4. Stop after 5 runs with a usable **full** history (*tunable*), or after looking at 20 runs. If those 20 have no full history, keep looking through all 100. Record-only files found on the way are used too.
+4. Stop after 5 runs with a usable **full** history (*tunable*), or after looking at 20 runs. If those 20 have no full history, keep looking through all 100.
+5. Read the full histories first. Record-only files found on the way are used too, except those whose record a full history that was read already holds. In a matrix that leaves out almost all of them.
 
 **Earlier attempts of the current run are always read,** in every kind of run and before the steps above. A failure in attempt 1 and a pass in attempt 2 is the best evidence there is, and the run list may not show it yet.
 
-**A new project starts at once.** If the newest 20 **finished** runs have no flakeverdict artifact of any kind, the search ends there and a new history starts. Cancelled runs and runs in progress don't count toward these 20, because a burst of pushes could otherwise hide an existing history. The search asks about 10 runs at a time. If it reaches the time limit (section 10.4) after at least 20 runs without finding a full history, a new one starts as well. Otherwise a large project could time out on every run and never get a history. The price is that 20 or more failed reads in a row, followed by a timeout, lose an older history. That only makes answers slower, while a search that never ends would mean no history at all.
+**A new project starts at once.** If the newest 20 **finished** runs have no flakeverdict artifact of any kind, the search ends there and a new history starts. Cancelled runs and runs in progress don't count toward these 20, because a burst of pushes could otherwise hide an existing history. The search asks about 10 runs at a time. If it reaches the time limit (section 10.4) after at least 20 runs, and it saw no full history, not even one that could not be read, a new one starts as well. Otherwise a large project could time out on every run and never get a history. The price is that a history further back than the search got is lost. That only makes answers slower, while a search that never ends would mean no history at all.
 
 **Why not one search through all artifacts?** The API can list the artifacts of a repository, but it holds the files of every workflow. On one busy public project, 300 artifacts covered only 1.7 hours, so a search would miss a history from the day before.
 
@@ -1262,7 +1271,7 @@ At 15 MB, the full window fits about 22,000 to 47,000 tests. The low number assu
 A trusted run reads, merges, adds its record, compacts and uploads at the end of the job. Doing these steps together keeps short the time in which another run can be missed.
 
 * **The artifact name** is `flakeverdict-history-<hash of the job key>-<run attempt>-<recordId>`. The random `recordId` makes it unique even when two matrix jobs look the same, so an upload can't fail because of its name (section 2.6).
-* **A trusted run that can't read the history uploads a record-only file,** named `flakeverdict-run-...`, instead of a history. This happens when the API fails or when none of the full histories it found can be read. If at least one was read, it uploads a full history as usual.
+* **A trusted run that can't read the history uploads a record-only file,** named `flakeverdict-run-...`, instead of a history. This happens when the API fails, or when none of the full histories it found can be read or checked (section 8.3). If at least one was read, it uploads a full history as usual.
 * **A record-only artifact of a job that had passed** when it was uploaded ends in `-passed`. The report job can't see the status of the test jobs, and needs it for the line "all tests passing" (section 11.6).
 * **Pull request runs also upload a record-only file,** and never a history. Only a re-run of the same workflow run reads it, to compare attempts. It affects verdicts on that pull request and nothing else. The trust check in section 8.3 keeps it out of the shared history, whatever its name or content.
 * **With a report job** (section 10.4), the test jobs upload record-only files, and the report job does the steps above once for all job keys. Its artifact is named `flakeverdict-history-all-<run attempt>-<recordId>` and holds one history file for each job key. If it can't read the history, it uploads the run's records as a record-only artifact.
@@ -1307,7 +1316,8 @@ History problems never fail a job, and flakeverdict always says what happened:
 | The upload fails, for example because the artifact storage is full | "history was not saved: <reason>". The next run continues from an older copy |
 | One file is damaged or too large to read safely | It is skipped with a warning, and the other files are used |
 | A file has a newer format version | It is skipped: "history was written by a newer flakeverdict; update this one". This run uploads a record-only file, so an old version never replaces newer data. After a downgrade, history stays off until the version is raised again or the generation is changed |
-| The API fails or times out before 20 runs were searched, or no history that was found can be read | The run continues without history and uploads a record-only file |
+| The API fails or times out before 20 runs were searched, or no history that was found can be read or checked | The run continues without history and uploads a record-only file |
+| Every history that was found is of a commit that is no longer on the default branch | "the commits of 6 runs with a history are no longer on main, starting a new one" |
 
 The last row matters. If a run that could not read the history uploaded a nearly empty one, five such runs in a row would erase everything.
 
@@ -1598,18 +1608,20 @@ Local work for one job with 10,000 tests:
 | Write and zip | 0.25 s |
 | **Total** (measured as a whole) | **0.83 s** |
 
-The downloads are 5 × 0.72 MB = 3.6 MB for one job, and 20 × 1.75 MB = 35 MB with 4 shards. All network work together gets a time limit of 10 s (*tunable*). After that, flakeverdict continues without history and uploads a record-only file (section 8.7), unless it had already searched 20 runs without finding a full history. In that case it starts a new one (section 8.3).
+The downloads are 5 × 0.72 MB = 3.6 MB for one job, and 20 × 1.75 MB = 35 MB with 4 shards. The requests of a step get 10 s of network time together (*tunable*). The time counts only while a request is open: reading the reports, git, unzipping and merging don't use it up. After that, flakeverdict continues without history and uploads a record-only file (section 8.7), unless it had already searched 20 runs without seeing a full history. In that case it starts a new one (section 8.3).
+
+A report job reads the results of its own test jobs with a limit of their own, 60 s (*tunable*), 10 downloads at a time. If some can't be read, the summary, the comment and the history are made from the others, and they say "results from 20 of 24 test jobs; 4 could not be read". The output `failed-tests` is then empty, and the comment never says that all tests are passing.
 
 **Requests are the tighter limit.** GitHub allows the workflow token [1,000 API requests per hour for the whole repository](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). The table below was counted from the design, not measured, so it does not depend on the Node version:
 
 | Environments | Shards | Requests per job | Requests per run | Runs per hour at 1,000 requests | With one report job |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | 20 | 20 | 50 | 50 |
-| 1 | 4 | 35 | 140 | 7 | 38 |
-| 6 | 1 | 25 | 150 | 6 | 33 |
+| 1 | 1 | 20 | 20 | 50 | 52 |
+| 1 | 4 | 35 | 140 | 7 | 40 |
+| 6 | 1 | 25 | 150 | 6 | 34 |
 | 6 | 4 | 40 | 960 | 1 | 15 |
 
-This is the usual case. Each count includes one request for the start of the job, which gives the duration of the job and a time from GitHub's clock. A re-run adds one request to list its earlier attempts. The first run in a new project adds up to 15, because it looks at 20 runs instead of 5. A search adds up to 5 more when trusted runs have commits that are not among the last 100 of the default branch (section 8.3). The comment also needs one GraphQL query, which has a limit of its own.
+This is the usual case. Each count includes one request for the start of the job, which gives the duration of the job and a time from GitHub's clock. A re-run adds one request to list its earlier attempts. The first run in a new project adds up to 15, because it looks at 20 runs instead of 5. A search adds one request for each run with a full history whose commit is not among the last 100 of the default branch: at most 5, and at most 20 while it has read no full history (section 8.3). The comment also needs one GraphQL query, which has a limit of its own.
 
 With 6 environments and 4 shards, one run per hour would use almost the whole limit, and other actions in the repository share it. Reaching the limit is safe, because jobs fall back to record-only files, but history would hardly ever be read. There are therefore two ways to set up the Action:
 
@@ -1618,14 +1630,14 @@ With 6 environments and 4 shards, one run per hour would use almost the whole li
 | One job (quickstart) | The flakeverdict step does everything (`mode: full`, the default) |
 | Matrix or shards (recommended there, on its own docs page) | Each test job runs flakeverdict with `mode: collect`, which only uploads its record-only file. One final job with `mode: report` reads the history once, merges all records, writes one summary and one comment, and uploads one artifact with a history file for each job key |
 
-The final job needs 18 requests per run, and one more for each test job, to download its record. Each test job needs one, for its own start time. That gives the last column. `gate` comes on top of that. The matrix setup also stops matrix jobs from overwriting each other's comment, and shards no longer multiply the storage in section 8.7. The cost is one more job in the workflow file, and results that appear only when all test jobs have finished.
+The final job needs 17 requests per run, and one more for each test job, to download its record. It downloads the records of earlier runs only where no full history holds them. Each test job needs one, for its own start time. That gives the last column. `gate` comes on top of that. The matrix setup also stops matrix jobs from overwriting each other's comment, and shards no longer multiply the storage in section 8.7. The cost is one more job in the workflow file, and results that appear only when all test jobs have finished.
 
 **`gate` stays in each test job,** because it needs that job's own result. It needs `.flakeverdict/` from the commit that section 9.6 names:
 
 1. If the checkout contains that commit, it reads the files from git. This costs no request.
 2. Otherwise it uses the API, with 2 requests per job.
 
-`gate` asks only when a test failed. If every failure is quarantined, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, that makes 138 requests per run, or 7 runs per hour. With the base commit in the checkout it is 90 requests, or 11 runs per hour.
+`gate` asks only when a test failed. If every failure is quarantined, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, that makes 137 requests per run, or 7 runs per hour. With the base commit in the checkout it is 89 requests, or 11 runs per hour.
 
 `gate` uses the commit id from the pull request event and not the name `origin/<base>`. Tests that ran earlier in the same job can move a branch name in the checkout, but with `GIT_NO_REPLACE_OBJECTS=1` they can't change what a commit id shows. `actions/checkout` fetches [only one commit by default](https://github.com/actions/checkout#readme), so the docs page shows how to fetch the base commit too.
 
@@ -1824,7 +1836,8 @@ History problems never change an exit code:
 | Still over the size limit with 10 runs | "history is off: ...; raise history-max-size" | 0 | No |
 | This run checked out another commit or branch | "this run was not added to history, because it tested another commit" | 0 | No |
 | History expired | "no trusted run in the last 14 days, starting fresh", and advice to add a nightly run | 0 | No |
-| History can't be downloaded or read | "history unavailable: <reason>. This run was saved and will be added later" | 0 | No |
+| History can't be downloaded, read or checked | "history unavailable: <reason>. This run was saved and will be added later". A run that can't write the history, such as a pull request, says instead "The results of this run count for re-runs of this run only" | 0 | No |
+| The commits of all histories were removed from the default branch | "the commits of 6 runs with a history are no longer on main, starting a new one" | 0 | No |
 | Request limit reached | The same, with a link to the matrix setup (section 10.4) | 0 | No |
 | Missing `actions: read` | "add actions: read to use history" | 0 | No |
 | Written by a newer version | "history was written by a newer flakeverdict; update this one" | 0 | No |
@@ -1840,7 +1853,7 @@ History problems never change an exit code:
 | No test failed, but a retry absorbed a flaky failure | Write one | Update it |
 | Everything passed | Write nothing | Replace its text with one line: "all tests passing in the latest run" |
 
-A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is. With a report job the line also says how many test jobs sent results, because a job that sent nothing can't be noticed otherwise.
+A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is. With a report job the line also says how many test jobs sent results, because a job that sent nothing can't be noticed otherwise. It is not written when the results of a test job could not be read.
 
 Each comment names the commit and the run it describes. If an update fails, the old comment could be wrong, so the job summary starts with a warning: "the pull request comment could not be updated; it still describes commit ffac537".
 
@@ -1851,9 +1864,11 @@ As in 11.4, a CI step that runs `rerun` directly fails with the codes below.
 | Pull request from a fork, or no permission to comment | The job summary only, with the reason | 0 | No |
 | `pull_request_target` | "this event is not supported", with a link to the reason. Nothing is analyzed | 0; with `mode: gate`, 2 | Only by adding red |
 | The comment can't be updated | A warning at the top of the job summary | 0 | No |
+| Writing the comment fails in an unexpected way | A warning, and the job summary as usual | 0 | No |
 | Comment too large | The most important rows, and "and N more" | 0 | No |
 | Summary too large | The most important rows, and "and 340 more" | 0 | No |
 | A test job of a matrix sent no record | "results from 23 test jobs". Phase 5 checks whether the missing job can be named | 0 | No |
+| The record of a test job can't be read | "results from 20 of 24 test jobs; 4 could not be read", and no `failed-tests` output | 0 | No |
 | `rerun` reached its time or run limit | "3 tests decided, 1 undecided after 41 runs in 30 min" | 4 | No |
 | The command of `rerun` or `gate` can't be started | The command and the system's error | 2 | No |
 | The `rerun` command writes no report | "run 1 wrote no report to <path>", and `rerun` stops | 3 | No |
