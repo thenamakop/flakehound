@@ -372,9 +372,9 @@ describe('where the files of .flakeverdict/ come from', () => {
     expect(asked).toEqual(['actions/jobs/77']);
   });
 
-  test('never from the working tree', async () => {
+  test('never from the commit of the change, or the working tree', async () => {
     const base = commit({ [QUARANTINE]: formatQuarantine([]) });
-    write(QUARANTINE, formatQuarantine([entry('a')]));
+    commit({ [QUARANTINE]: formatQuarantine([entry('a')]) });
     report(failing('a'));
     expect((await gate({ base })).code).toBe(1);
   });
