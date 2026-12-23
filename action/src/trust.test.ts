@@ -47,8 +47,8 @@ describe('trustedRun', () => {
   });
 });
 
-/** A default branch of `length` commits, the newest first; `gone` were force-pushed away. */
-function branch(length: number, gone: string[] = []) {
+/** A default branch of `length` commits, the newest first. */
+function branch(length: number) {
   const commits = Array.from({ length }, (_, i) => `commit-${i}`);
   const paths: string[] = [];
   const api = {
@@ -59,42 +59,67 @@ function branch(length: number, gone: string[] = []) {
       }
       const sha = /compare\/([^.]+)\.\.\.master/.exec(path)?.[1] as string;
       if (commits.includes(sha)) return { status: 'ahead' };
-      if (gone.includes(sha)) return { status: 'diverged' };
       throw new ApiError('GitHub answered 404', 'other', 404);
     },
   } as unknown as Api;
-  return { onBranch: defaultBranchCommits(api, context), paths };
+  return { commits: defaultBranchCommits(api, context), paths };
 }
 
 describe('commits of the default branch', () => {
   test('the last 100 take one request', async () => {
-    const { onBranch, paths } = branch(300);
-    expect([await onBranch('commit-0'), await onBranch('commit-99')]).toEqual([true, true]);
+    const { commits, paths } = branch(300);
+    expect([await commits.recent('commit-0'), await commits.recent('commit-99')]).toEqual([
+      true,
+      true,
+    ]);
+    expect(await commits.recent('commit-100')).toBe(false);
     expect(paths).toEqual(['/repos/o/r/commits?sha=master&per_page=100']);
   });
 
   test('a commit 150 back is found through the compare call', async () => {
-    const { onBranch, paths } = branch(300);
-    expect(await onBranch('commit-150')).toBe(true);
-    expect(paths[1]).toBe('/repos/o/r/compare/commit-150...master?per_page=1&page=2');
+    const { commits, paths } = branch(300);
+    expect(await commits.compare('commit-150', 5)).toEqual({ on: 'yes' });
+    expect(paths).toEqual(['/repos/o/r/compare/commit-150...master?per_page=1&page=2']);
   });
 
-  test('a removed commit is not on the branch', async () => {
-    const { onBranch } = branch(300, ['removed']);
-    expect(await onBranch('removed')).toBe(false);
+  test.each(['diverged', 'behind'])('a commit that is %s is not on the branch', async (status) => {
+    const api = { get: async () => ({ status }) } as unknown as Api;
+    expect(await defaultBranchCommits(api, context).compare('x', 5)).toEqual({ on: 'no' });
   });
 
-  test('a compare call that fails means not on the branch', async () => {
-    const { onBranch } = branch(300);
-    expect(await onBranch('unknown')).toBe(false);
+  test('a commit that GitHub does not have is not on the branch', async () => {
+    const { commits } = branch(300);
+    expect(await commits.compare('nowhere', 5)).toEqual({ on: 'no' });
   });
 
-  test('one search compares at most 5 commits, and each once', async () => {
-    const { onBranch, paths } = branch(300);
-    for (const i of [150, 150, 151, 152, 153, 154])
-      expect(await onBranch(`commit-${i}`)).toBe(true);
-    expect(await onBranch('commit-155')).toBe(false);
-    expect(paths.filter((p) => p.includes('/compare/'))).toHaveLength(5);
+  test.each([
+    ['fails', new ApiError('GitHub answered 502', 'other', 502), 'GitHub answered 502'],
+    ['takes too long', new ApiError('GitHub took more than 10 s', 'timeout'), '10 s'],
+  ])('a compare call that %s gives no answer', async (_name, error, why) => {
+    const api = {
+      async get() {
+        throw error;
+      },
+    } as unknown as Api;
+    expect(await defaultBranchCommits(api, context).compare('x', 5)).toEqual({
+      on: 'unknown',
+      why: expect.stringContaining(why),
+    });
+  });
+
+  test('an answer without a status is no answer', async () => {
+    const api = { get: async () => ({}) } as unknown as Api;
+    expect(await defaultBranchCommits(api, context).compare('x', 5)).toMatchObject({
+      on: 'unknown',
+    });
+  });
+
+  test('each commit is compared once, and no more of them than asked for', async () => {
+    const { commits, paths } = branch(300);
+    for (const i of [150, 150, 151]) await commits.compare(`commit-${i}`, 2);
+    expect(commits.compare('commit-152', 2)).toBeNull();
+    expect(await commits.compare('commit-150', 2)).toEqual({ on: 'yes' });
+    expect(paths).toHaveLength(2);
   });
 
   test('a list that can not be read is an error for the caller', async () => {
@@ -103,6 +128,6 @@ describe('commits of the default branch', () => {
         throw new ApiError('GitHub answered 403', 'permission', 403);
       },
     } as unknown as Api;
-    await expect(defaultBranchCommits(api, context)('x')).rejects.toBeInstanceOf(ApiError);
+    await expect(defaultBranchCommits(api, context).recent('x')).rejects.toBeInstanceOf(ApiError);
   });
 });

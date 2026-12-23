@@ -17,7 +17,14 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { githubApi } from './api.js';
 import { artifactName, fileName, keyName } from './artifacts.js';
 import type { Context } from './context.js';
-import { type Found, historyMessages, type Saving, saveRuns, searchHistories } from './history.js';
+import {
+  type Found,
+  historyMessages,
+  mayReplace,
+  type Saving,
+  saveRuns,
+  searchHistories,
+} from './history.js';
 import { type FakeArtifact, type FakeRun, fakeGitHub, HEAD, type Repo } from './testing.js';
 
 const temp = mkdtempSync(join(tmpdir(), 'flakeverdict-'));
@@ -328,6 +335,180 @@ describe('what is said when something is wrong', () => {
       'history unavailable: GitHub took more than 0.2 s. This run was saved and will be added later',
     ]);
   });
+});
+
+// A default branch of 200 commits, so that `c150` is on it and older than the newest 100.
+const COMMITS = Array.from({ length: 200 }, (_, i) => `c${i}`);
+const compares = (requests: string[]) => requests.filter((r) => r.startsWith('compare/'));
+const answers = (status: number, commit: string) => (path: string) =>
+  path.includes(`/compare/${commit}...`) ? new Response('{"message":"no"}', { status }) : null;
+/** Runs `first` to `first + count - 1`, each with a full history of a commit that was removed. */
+const removed = (first: number, count: number) =>
+  Promise.all(
+    Array.from({ length: count }, (_, i) => saved(first + i, { head_sha: `gone${first + i}` })),
+  );
+const recordsOnly = (first: number, count: number, head_sha: string) =>
+  Promise.all(
+    Array.from({ length: count }, async (_, i) => ({
+      id: first + i,
+      head_sha,
+      artifacts: [artifact(recordOnly(await record(first + i, { sha: head_sha }), 1))],
+    })),
+  );
+
+describe('a check of the commit that fails is not an answer', () => {
+  test.each([502, 429])('a compare that answers %i never lets a history be replaced', async (s) => {
+    const { result, found, messages } = await search({
+      commits: COMMITS,
+      runs: [await saved(1, { head_sha: 'c150' })],
+      fail: answers(s, 'c150'),
+    });
+    expect(mayReplace(result, found)).toBe(false);
+    expect(result.warnings).toEqual([
+      expect.stringMatching(
+        new RegExp(`^a history of run 1 was skipped: its commit could not be checked: .*${s}`),
+      ),
+    ]);
+    expect(messages).toEqual([
+      'history unavailable: none of the histories found could be read. This run was saved and will be added later',
+    ]);
+  });
+
+  test('the run then uploads only its own record', async () => {
+    const { state } = await write({
+      commits: [HEAD, ...COMMITS],
+      runs: [await saved(1, { head_sha: 'c150' })],
+      fail: answers(502, 'c150'),
+    });
+    expect(state).toBe('record-only');
+  });
+
+  test('a history that was read is still added to when another commit is not known', async () => {
+    const { result, found, runs } = await search({
+      commits: COMMITS,
+      runs: [await saved(1, { head_sha: 'c150' }), await saved(2, { head_sha: 'c0' })],
+      fail: answers(502, 'c150'),
+    });
+    expect([runs, mayReplace(result, found)]).toEqual([[2], true]);
+  });
+
+  test('a compare that answers 404 is a removed commit', async () => {
+    const { result, found } = await search({
+      commits: COMMITS,
+      runs: [await saved(1, { head_sha: 'gone1' })],
+      fail: answers(404, 'gone1'),
+    });
+    expect([result.warnings, mayReplace(result, found)]).toEqual([[], true]);
+  });
+});
+
+describe('which commits are compared', () => {
+  test('6 removed commits: a new history starts, and it says why', async () => {
+    const { result, found, messages } = await search({
+      commits: COMMITS,
+      runs: await removed(1, 6),
+    });
+    expect(mayReplace(result, found)).toBe(true);
+    expect(messages).toEqual([
+      'the commits of 6 runs with a history are no longer on master, starting a new one',
+    ]);
+  });
+
+  test('one 502 among them: record-only', async () => {
+    const { result, found } = await search({
+      commits: COMMITS,
+      runs: await removed(1, 6),
+      fail: answers(502, 'gone3'),
+    });
+    expect(mayReplace(result, found)).toBe(false);
+  });
+
+  test('6 removed ones before 1 that is on the branch but older than 100 commits', async () => {
+    const { runs } = await search({
+      commits: COMMITS,
+      runs: [await saved(1, { head_sha: 'c150' }), ...(await removed(2, 6))],
+    });
+    expect(runs).toEqual([1]);
+  });
+
+  test('at most 20 while no full history is read', async () => {
+    const { requests } = await search({ commits: COMMITS, runs: await removed(1, 25) });
+    expect(compares(requests)).toHaveLength(20);
+  });
+
+  test('at most 5 once one full history is read', async () => {
+    const { requests } = await search({
+      commits: COMMITS,
+      runs: [...(await removed(1, 12)), await saved(13, { head_sha: 'c0' })],
+    });
+    expect(compares(requests)).toHaveLength(5);
+  });
+
+  test('up to 5 at a time', async () => {
+    const github = fakeGitHub({ commits: COMMITS, runs: await removed(1, 12) });
+    let open = 0;
+    let most = 0;
+    const api = githubApi({
+      url: 'https://api.test',
+      token: 't',
+      budgetMs: 5000,
+      now: Date.now,
+      fetch: (async (input: string, init?: RequestInit) => {
+        if (!input.includes('/compare/')) return github.fetch(input, init);
+        most = Math.max(most, ++open);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        open--;
+        return github.fetch(input, init);
+      }) as typeof fetch,
+    });
+    await searchHistories(api, context, [jobKey], { generation: 1, maxBytes: 100_000 });
+    expect(most).toBe(5);
+  });
+
+  test('a run with only a record does not use one up', async () => {
+    const { runs, requests } = await search({
+      commits: COMMITS,
+      runs: [
+        await saved(1, { head_sha: 'c150' }),
+        await saved(2, { head_sha: 'c151' }),
+        ...(await Promise.all([3, 4, 5, 6, 7, 8].map((n) => recordsOnly(n, 1, `c16${n}`)))).flat(),
+      ],
+    });
+    expect(runs.sort()).toEqual([1, 2]);
+    expect(compares(requests).map((r) => r.slice(8, 12))).toEqual(['c151', 'c150']);
+  });
+});
+
+test('a new history after a time limit needs every full history that was seen to be readable', async () => {
+  const damaged = {
+    name: artifactName('history', key, 1, 'ab'),
+    files: { [fileName(jobKey)]: '{' },
+  };
+  const { result, found } = await search(
+    {
+      runs: [...(await recordsOnly(1, 29, HEAD)), { id: 30, artifacts: [damaged] }],
+      fail: (p) => (p.endsWith('/actions/runs/1/artifacts') ? 'hang' : null),
+    },
+    {},
+    [jobKey],
+    300,
+  );
+  expect([result.failed?.kind, result.looked >= 20, mayReplace(result, found)]).toEqual([
+    'timeout',
+    true,
+    false,
+  ]);
+});
+
+test('a download of a full history that runs out of time counts as one that could not be read', async () => {
+  const runs = [...(await recordsOnly(1, 29, HEAD)), await saved(30)];
+  const { found } = await search(
+    { runs, fail: (p) => (p.endsWith('/zip') ? 'hang' : null) },
+    {},
+    [jobKey],
+    300,
+  );
+  expect(found.unreadable).toBe(1);
 });
 
 /** Writes this run over what a search found, and gives back what was uploaded. */

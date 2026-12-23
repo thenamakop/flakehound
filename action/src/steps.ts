@@ -143,7 +143,7 @@ interface Judged {
 }
 
 /** All that was found for one job key, as one history. */
-function foundHistory(step: Step, found: Item['found']): History | null {
+function foundHistory(found: Item['found']): History | null {
   const [first, ...rest] = found.histories;
   return first ? mergeHistories([first, ...rest]) : null;
 }
@@ -159,7 +159,7 @@ function judge(
   const { context, config, settings } = step;
   const found = search.found.get(keyName(jobKey));
   if (!found) throw new Error('the history of this job key was not searched');
-  const all = foundHistory(step, found) ?? emptyHistory(jobKey, config.generation);
+  const all = foundHistory(found) ?? emptyHistory(jobKey, config.generation);
   // What this run sent may be in the history already. It is judged, not judged against.
   const own = new Set(records.map((r) => r.record.recordId));
   const history = { ...all, records: all.records.filter((r) => !own.has(r.recordId)) };
@@ -172,7 +172,7 @@ function judge(
       ...search.others,
       ...[...search.found.values()]
         .filter((other) => other !== found)
-        .flatMap((other) => foundHistory(step, other) ?? []),
+        .flatMap((other) => foundHistory(other) ?? []),
     ].filter((other) => other.jobKey.job === jobKey.job),
     ...(context.defaultBranch === null ? {} : { branch: context.defaultBranch }),
     pullRequest: context.pull !== null,
@@ -310,7 +310,7 @@ export async function full(step: Step): Promise<void> {
 
 /** `mode: collect`: a test job of a matrix uploads its results and reads no history. */
 export async function collect(step: Step): Promise<void> {
-  const { deps, inputs } = step;
+  const { deps } = step;
   const { job, complete, readable } = await readReportsOfJob(step);
   if (readable) deps.io.output('failed-tests', String(failedTests(step, [job.display])));
   if (!complete) {
@@ -325,7 +325,8 @@ export async function collect(step: Step): Promise<void> {
 
 function collectUpload(step: Step, { record }: Job): Promise<Merged> {
   const { jobKey } = record.record.key;
-  const found = { jobKey, histories: [], full: new Set<string>(), unreadable: 0, newer: false };
+  const full = new Set<string>();
+  const found = { jobKey, histories: [], full, unreadable: 0, removed: 0, newer: false };
   return saveRuns(
     [{ found, records: [record] }],
     null,

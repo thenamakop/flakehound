@@ -25,6 +25,11 @@ const FULL_RUNS = 5;
 const LOOKED = 20;
 const MOST_RUNS = 100;
 const OTHER_ENVIRONMENTS = 10;
+/** Compare calls of one search: more while no full history was read, so that one is not lost. */
+const COMPARES = 5;
+const COMPARES_WITHOUT_HISTORY = 20;
+/** Compare calls at the same time. */
+const AT_ONCE = 5;
 const MATRIX_DOCS =
   'https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#104-time-and-requests-in-the-action';
 
@@ -41,7 +46,10 @@ export interface Found {
   histories: History[];
   /** The ids of the runs that gave a usable full history. */
   full: Set<string>;
+  /** Full histories that were there and could not be read. */
   unreadable: number;
+  /** Runs with a full history whose commit is no longer on the default branch. */
+  removed: number;
   newer: boolean;
 }
 
@@ -57,6 +65,8 @@ export interface Search {
   /** A history of another job or environment, for a job that has none. */
   elsewhere: JobKey | null;
   warnings: string[];
+  /** The default branch. */
+  branch: string | null;
 }
 
 export interface SearchOptions {
@@ -108,7 +118,7 @@ export async function searchHistories(
     found: new Map(
       jobKeys.map((jobKey) => [
         keyName(jobKey),
-        { jobKey, histories: [], full: new Set(), unreadable: 0, newer: false },
+        { jobKey, histories: [], full: new Set(), unreadable: 0, removed: 0, newer: false },
       ]),
     ),
     others: [],
@@ -117,15 +127,23 @@ export async function searchHistories(
     expired: false,
     elsewhere: null,
     warnings: [],
+    branch: context.defaultBranch,
   };
   const jobs = new Set([...search.found.keys()].map((key) => key.split('.')[0]));
   const commits = defaultBranchCommits(api, context);
   let permission = 'actions: read';
-  const onBranch = (sha: string) =>
-    commits(sha).catch((error: unknown) => {
+  const recent = (sha: string) =>
+    commits.recent(sha).catch((error: unknown) => {
       if (error instanceof ApiError && error.kind === 'permission') permission = 'contents: read';
       throw error;
     });
+  const most = () =>
+    [...search.found.values()].every((found) => found.full.size > 0)
+      ? COMPARES
+      : COMPARES_WITHOUT_HISTORY;
+  /** For what is nice to have: any doubt is no. */
+  const onBranch = async (sha: string) =>
+    (await recent(sha)) || (await commits.compare(sha, most()))?.on === 'yes';
   /** By key name: the newest history of an environment that is not asked for. */
   const environments = new Map<string, { artifact: Artifact; run: Run }>();
   let stranger: { artifact: Artifact; run: Run; key: string } | null = null;
@@ -154,6 +172,15 @@ export async function searchHistories(
     return found;
   }
 
+  /** The job keys whose histories an artifact holds. */
+  const holders = (artifact: Artifact): Found[] => {
+    const key = parseName(artifact.name)?.key;
+    if (key === 'all') return [...search.found.values()];
+    const found = search.found.get(key ?? '');
+    return found ? [found] : [];
+  };
+  const isHistory = (artifact: Artifact) => parseName(artifact.name)?.kind === 'history';
+
   function add(found: Found, content: string, artifact: Artifact, run: Run | null): void {
     const read = readHistory(content, { generation, jobKey: found.jobKey });
     const runId = run ? String(run.id) : context.runId;
@@ -175,13 +202,15 @@ export async function searchHistories(
       if ('history' in any && any.history.generation !== generation) return;
       problem = read.skipped;
     }
-    found.unreadable++;
+    if (isHistory(artifact)) found.unreadable++;
     search.warnings.push(`a history of run ${runId} was skipped: ${problem}`);
   }
 
   /** Reads one artifact into what was found. Only a failure of the API stops the search. */
   async function take(artifact: Artifact, run: Run | null): Promise<void> {
-    const keys = parseName(artifact.name)?.key;
+    const unread = () => {
+      if (isHistory(artifact)) for (const found of holders(artifact)) found.unreadable++;
+    };
     try {
       const own = (key: string) => jobs.has(key.split('.')[0]);
       for (const [key, content] of await files(artifact, own)) {
@@ -196,9 +225,9 @@ export async function searchHistories(
         }
       }
     } catch (error) {
+      // A history that ran out of time was not read either.
+      unread();
       if (error instanceof ApiError && error.kind !== 'other') throw error;
-      const wanted = keys === 'all' ? [...search.found.values()] : [search.found.get(keys ?? '')];
-      for (const found of wanted) if (found) found.unreadable++;
       search.warnings.push(
         `a history of run ${run?.id ?? context.runId} was skipped: ${(error as Error).message}`,
       );
@@ -212,6 +241,34 @@ export async function searchHistories(
     // A new project: nothing of flakeverdict in the newest finished runs.
     return finished >= LOOKED && !seen;
   };
+
+  /** The artifacts of a run that are asked for. The others are noted for later. */
+  function relevantOf(run: Run, artifacts: readonly Artifact[]): Artifact[] {
+    const relevant: Artifact[] = [];
+    for (const artifact of artifacts) {
+      const name = parseName(artifact.name);
+      if (!name) continue;
+      seen = true;
+      if (artifact.expired) search.expired = true;
+      else if (name.key === 'all' || search.found.has(name.key)) relevant.push(artifact);
+      else if (name.kind === 'history') {
+        if (!jobs.has(name.key.split('.')[0])) stranger ??= { artifact, run, key: name.key };
+        else if (!environments.has(name.key)) environments.set(name.key, { artifact, run });
+      }
+    }
+    return relevant;
+  }
+
+  /** Starts the compare calls of the next runs that need one, so that several run at once. */
+  async function askAhead(listed: readonly { run: Run; relevant: Artifact[] }[]) {
+    let started = 0;
+    for (const { run, relevant } of listed) {
+      if (started === AT_ONCE) return;
+      if (!relevant.some(isHistory) || (await recent(run.head_sha))) continue;
+      if (!commits.compare(run.head_sha, most())) return;
+      started++;
+    }
+  }
 
   try {
     // Earlier attempts of this run are read in every kind of run.
@@ -244,23 +301,29 @@ export async function searchHistories(
         const artifacts = await Promise.all(
           batch.map((run) => listArtifacts(api, context, run.id)),
         );
-        for (const [i, run] of batch.entries()) {
+        const listed = batch.map((run, i) => ({
+          run,
+          relevant: relevantOf(run, artifacts[i] ?? []),
+        }));
+        for (const [i, { run, relevant }] of listed.entries()) {
           if (enough()) break;
-          const relevant: Artifact[] = [];
-          for (const artifact of artifacts[i] as Artifact[]) {
-            const name = parseName(artifact.name);
-            if (!name) continue;
-            seen = true;
-            if (artifact.expired) search.expired = true;
-            else if (name.key === 'all' || search.found.has(name.key)) relevant.push(artifact);
-            else if (name.kind === 'history') {
-              if (!jobs.has(name.key.split('.')[0])) stranger ??= { artifact, run, key: name.key };
-              else if (!environments.has(name.key)) environments.set(name.key, { artifact, run });
+          const full = relevant.filter(isHistory);
+          let trusted = relevant.length > 0 && (await recent(run.head_sha));
+          // Only a run with a full history is worth a compare call.
+          if (!trusted && full.length > 0) {
+            await askAhead(listed.slice(i));
+            const answer = await commits.compare(run.head_sha, most());
+            trusted = answer?.on === 'yes';
+            const concerned = new Set(full.flatMap(holders));
+            if (answer?.on === 'no') for (const found of concerned) found.removed++;
+            if (answer?.on === 'unknown') {
+              for (const found of concerned) found.unreadable++;
+              search.warnings.push(
+                `a history of run ${run.id} was skipped: its commit could not be checked: ${answer.why}`,
+              );
             }
           }
-          if (relevant.length > 0 && (await onBranch(run.head_sha))) {
-            for (const artifact of relevant) await take(artifact, run);
-          }
+          if (trusted) for (const artifact of relevant) await take(artifact, run);
           search.looked++;
           if (run.status === 'completed' && run.conclusion !== 'cancelled') finished++;
         }
@@ -326,6 +389,12 @@ export function historyMessages(search: Search, found: Found, retentionDays: num
     messages.push(
       'history unavailable: none of the histories found could be read. This run was saved and will be added later',
     );
+  } else if (found.removed > 0) {
+    const which =
+      found.removed === 1
+        ? 'the commit of 1 run with a history is'
+        : `the commits of ${found.removed} runs with a history are`;
+    messages.push(`${which} no longer on ${search.branch}, starting a new one`);
   } else if (search.elsewhere || search.others[0]) {
     const other = search.elsewhere ?? (search.others[0] as History).jobKey;
     messages.push(
@@ -349,7 +418,10 @@ export function mayReplace(search: Search, found: Found): boolean {
 
 /** A search that ran out of time after 20 runs found none to lose (design 8.3). */
 const startsAnew = (search: Search, found: Found): boolean =>
-  search.failed?.kind === 'timeout' && search.looked >= LOOKED && found.full.size === 0;
+  search.failed?.kind === 'timeout' &&
+  search.looked >= LOOKED &&
+  found.full.size === 0 &&
+  found.unreadable === 0;
 
 export const trustedWriter = (context: Context): boolean =>
   (TRUSTED_EVENTS as readonly string[]).includes(context.event) &&
