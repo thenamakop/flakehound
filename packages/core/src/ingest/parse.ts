@@ -1,4 +1,5 @@
 // All report files of one job give one result, design 2.1 and 1.5.
+import { fingerprint } from '../analyze/fingerprint.js';
 import { readAttempts } from './attempts.js';
 import {
   chooseDialect,
@@ -169,6 +170,18 @@ async function readFile(
       };
       const { attempts, reported, warning } = readAttempts(testcase);
       if (warning) warnings.push({ report: source.name, message: `${id.name}: ${warning}` });
+      const { onFailure, checkoutDir } = options;
+      if (onFailure) {
+        for (const attempt of attempts) {
+          if (!('failure' in attempt)) continue;
+          const print = fingerprint(attempt.failure, {
+            testName: id.name,
+            ...(checkoutDir === undefined ? {} : { checkoutDir }),
+          });
+          onFailure(attempt.failure, print);
+          attempt.failure = { type: '', message: '', body: '', fingerprint: print };
+        }
+      }
       const file =
         identity.file === null
           ? null

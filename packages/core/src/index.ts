@@ -1,5 +1,13 @@
 export { type AnalyzeOptions, analyze } from './analyze/analyze.js';
 export {
+  type RerunState,
+  rerunBudget,
+  rerunState,
+  runsNeeded,
+  upperLimit,
+} from './analyze/confidence.js';
+export { type UnstableName, unstableNames } from './analyze/families.js';
+export {
   DEFAULT_SETTINGS,
   readSettings,
   type Settings,
@@ -7,8 +15,16 @@ export {
 } from './analyze/settings.js';
 export { type Compacted, compactHistory } from './history/compact.js';
 export { type History, readHistory, writeHistory } from './history/format.js';
-export { type Alias, mergeHistories, recordOnly } from './history/merge.js';
-export { type NewRecord, type RunInfo, type RunRecord, toRecord } from './history/record.js';
+export { type Alias, aliasMap, mergeHistories, recordOnly } from './history/merge.js';
+export {
+  environmentOf,
+  isFailure,
+  type JobKey,
+  type NewRecord,
+  type RunInfo,
+  type RunRecord,
+  toRecord,
+} from './history/record.js';
 export { ReportError } from './ingest/errors.js';
 export type {
   Attempt,
@@ -25,6 +41,7 @@ export type {
   Warning,
 } from './ingest/model.js';
 export {
+  keyOf,
   type NormalizeOptions,
   type NormalizeRule,
   normalizeTestId,
@@ -32,6 +49,9 @@ export {
   type TestId,
 } from './ingest/normalize.js';
 export { DEFAULT_LIMITS, parseJUnit } from './ingest/parse.js';
+export { type Shown, shortId, testName } from './report/content.js';
+export { codeSpan, cutText, forTerminal } from './report/escape.js';
+export { type MarkdownForm, renderMarkdown } from './report/markdown.js';
 export type {
   Counts,
   Report,
@@ -40,5 +60,6 @@ export type {
   ReportRunProblem,
   ReportTest,
 } from './report/model.js';
+export { renderTerminal } from './report/terminal.js';
 
 export const version = '0.0.0';

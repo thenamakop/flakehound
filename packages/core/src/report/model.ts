@@ -2,6 +2,7 @@
 // It holds no failure messages, and no time that does not come from a record.
 import type { Cluster, Partner } from '../analyze/clusters.js';
 import type { EnvironmentMessage } from '../analyze/environment.js';
+import type { UnstableName } from '../analyze/families.js';
 import type { Group } from '../analyze/fingerprint.js';
 import type { Impact } from '../analyze/impact.js';
 import type { MassState } from '../analyze/mass.js';
@@ -79,6 +80,8 @@ export interface Report {
   clusters: ReportCluster[];
   environments: ({ id: string } & EnvironmentMessage)[];
   ambiguous: string[];
+  /** Families of names that get a new id on every run (design 1.6). */
+  unstableNames: UnstableName[];
   runProblems: ReportRunProblem[];
   warnings: string[];
 }

@@ -340,3 +340,10 @@ test('an earlier failure that passed on a retry does not confirm a later one', (
   expect(new Set(result.massFailures[1]?.states.values())).toEqual(new Set(['unsettled']));
   expect(result.tests.filter((t) => t.status === 'flaky')).toEqual([]);
 });
+
+test('a local report set, unlike a rerun iteration, can be a mass failure', () => {
+  const { record } = madeRecord(0);
+  const key = { ...record.key, runId: record.recordId };
+  const one: Run[] = [{ failing: all(range(0, 6)), changes: { source: 'local', key } }];
+  expect(analyzed(one, 10).massFailures).toHaveLength(1);
+});

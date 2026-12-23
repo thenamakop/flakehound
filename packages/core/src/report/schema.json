@@ -17,6 +17,7 @@
     "clusters",
     "environments",
     "ambiguous",
+    "unstableNames",
     "runProblems",
     "warnings"
   ],
@@ -317,6 +318,47 @@
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "unstableNames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suite", "classname", "family", "ids", "samples", "suggestion"],
+        "properties": {
+          "suite": {
+            "type": "string"
+          },
+          "classname": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "integer"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggestion": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["pattern", "replace"],
+            "properties": {
+              "pattern": {
+                "type": "string"
+              },
+              "replace": {
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     }
   },

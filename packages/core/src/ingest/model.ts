@@ -10,6 +10,8 @@ export interface Failure {
   message: string;
   /** The element text. `message` and `body` together are at most `maxMessageLength`. */
   body: string;
+  /** Set when the text was dropped while reading (`onFailure`): all that is left of it. */
+  fingerprint?: string | null;
 }
 
 export type Attempt =
@@ -97,4 +99,9 @@ export interface ParseOptions {
    * block's hook or a test of the same name (design 3.6). Default: `run-problem`.
    */
   unclearVitestEntry?: 'run-problem' | 'failed-test';
+  /**
+   * When given, each failure of a test is fingerprinted as it is read and its text is dropped
+   * (design 10.3). This sees the text first, so that the caller can keep what it will show.
+   */
+  onFailure?: (failure: Failure, fingerprint: string | null) => void;
 }

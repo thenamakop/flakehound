@@ -7,6 +7,7 @@ import { compare } from '../ingest/normalize.js';
 import type { Report, ReportTest } from '../report/model.js';
 import { type Cluster, clusters } from './clusters.js';
 import { environmentDependent } from './environment.js';
+import { unstableNames } from './families.js';
 import { groupByFingerprint } from './fingerprint.js';
 import { compareImpact, type Impact, impact } from './impact.js';
 import { readSettings, type Settings } from './settings.js';
@@ -219,6 +220,16 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
       .sort(([a], [b]) => compare(a, b))
       .map(([id, message]) => ({ id, ...message })),
     ambiguous: own.ambiguous,
+    unstableNames: unstableNames([
+      ...window.map((record) => ({
+        runId: record.key.runId,
+        ids:
+          record.tests.kind === 'none'
+            ? []
+            : (history.lists.get(record.tests.testList) as string[]),
+      })),
+      ...current.map(({ record, list }) => ({ runId: record.key.runId, ids: list })),
+    ]),
     runProblems: current
       .filter(({ record }) => record.runProblems > 0 || record.tests.kind === 'none')
       .map(({ record }) => ({

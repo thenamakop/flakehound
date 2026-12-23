@@ -215,7 +215,7 @@ interface RunKey {
 ```ts
 interface RunRecord {
   v: 1;
-  recordId: string;            // random, created once by the CLI or the Action
+  recordId: string;            // random, created once; `analyze` makes it from the reports, so that the same reports count once, and uses it as the run id too
   key: RunKey;
   source: "ci" | "local";
   commit: { sha: string; from: "checkout" | "ci-variable" | "flag" } | null;
@@ -818,6 +818,8 @@ Each selected test is decided separately, and `rerun` stops when all are decided
 | No pass | **Fails every time here** | After 14 runs, the number needed to see one pass if the test passed 20% of the time (*tunable*) |
 | Stopped before any of the above | **Undecided**, with the runs so far and the limit they support | At the time limit, at `--max-runs`, or when the user stops it |
 
+The command also gets the two values as the environment variables `FLAKEHOUND_RUN_INDEX` and `FLAKEHOUND_RUN_DIR`.
+
 **Budget.** For a test with failures in history, the budget uses the low end of its interval as p, because planning with the observed rate would often stop too soon. The budget is never more than N:
 
 | History | Low end of the interval | Budget |
@@ -1400,7 +1402,7 @@ A secret that contains a table bar is the one case that a code span changes. Pha
 | Job summary | 1,000,000 bytes, because GitHub allows [1 MiB per step](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#step-isolation-and-limits) | Messages are left out first, then the least important rows: "and 340 more" |
 | Pull request comment | 60,000 characters. GitHub's own limit is believed to be 65,536 characters: **not confirmed, verify in Phase 5** | The least important rows are left out: "and N more" |
 
-**Workflow commands.** GitHub Actions reads lines such as `::error::` or `::add-mask::` in a log as commands. A test name could use this to fake an error or hide text. flakehound therefore prints report text only between a [`stop-commands`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands) line with a random token and the line that ends it.
+**Workflow commands.** GitHub Actions reads lines such as `::error::` or `::add-mask::` in a log as commands. A test name could use this to fake an error or hide text. flakehound therefore prints report text only between a [`stop-commands`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands) line with a random token and the line that ends it. JSON output is the exception, because those two lines would stop a program from reading it. No line of the JSON starts with `::`, and `##[`, which starts a command anywhere in a line, is written as `##\u005b`.
 
 ### 9.4 Secrets
 
@@ -1540,16 +1542,26 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 
 **Budget:** under 150 MB of memory for 10,000 tests in a 100 MB file. Each further test costs about 800 to 1,050 bytes, so a job at the limit needs about 1 GB. This replaces "flat memory" in the project plan.
 
-**The whole path** is reading, building the run record and analysis. It needs more than reading alone (worst of three runs):
+**The whole path** is reading, building the run record and analysis. It needs more than reading alone. Since each failure is given its fingerprint while the report is read, and its text is then dropped, long failures no longer add up (worst of three runs, library calls):
 
 | Job | Peak after reading | Peak, nothing stored yet | Peak, one run stored |
 | --- | --- | --- | --- |
-| 1,000,000 tests, 10,000 failures | 830 MB | 1,166 MB | 2,195 MB |
-| 50,000 tests, all with 5,000 characters of failure text | 443 MB | | 737 MB |
-| 100,000 such tests | 699 MB | | 1,301 MB |
-| 250,000 such tests | 1,428 MB | | 2,979 MB |
+| 1,000,000 tests, 10,000 failures | 857 MB | 1,445 MB | 2,220 MB |
+| 50,000 tests, all with 5,000 characters of failure text | 334 MB | | 511 MB |
+| 100,000 such tests | 678 MB | | 856 MB |
+| 250,000 such tests | 1,186 MB | | 1,597 MB |
 
-After the first 32 MB of failure text, each further failure costs about 5 KB in memory. By that rate, a job with 1,000,000 long failures would need about 5 GB just to be read. That was not run.
+With the text kept, 250,000 long failures peaked at 1,428 MB while read and 2,979 MB in all. 1,000,000 long failures were not run.
+
+The `analyze` command itself was measured too, on the same jobs (worst of three runs, table output):
+
+| Job | No history | One run stored |
+| --- | --- | --- |
+| 50,000 long failures | 485 MB, 3.55 s | 657 MB, 4.54 s |
+| 250,000 long failures | 1,718 MB, 16.78 s | Over the history size limit, so no run is stored |
+| 1,000,000 tests, 10,000 failures | 1,181 MB, 8.21 s | Over the history size limit, so no run is stored |
+
+For the two large jobs, the first run with `--history` peaked at 1,725 MB and 1,935 MB while it found that the history does not fit (one run each).
 
 A job with more than 1,000,000 tests is rejected with a clear input error (section 9.2). The earlier limit of 500,000 was too low: a 100 MB file with only short tests has about 596,000.
 

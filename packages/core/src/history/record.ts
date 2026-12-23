@@ -130,7 +130,9 @@ function store(attempt: Attempt, testName: string, checkoutDir?: string): Stored
     outcome: attempt.outcome,
     fingerprint:
       'failure' in attempt
-        ? fingerprint(attempt.failure, { testName, ...(checkoutDir && { checkoutDir }) })
+        ? attempt.failure.fingerprint !== undefined
+          ? attempt.failure.fingerprint
+          : fingerprint(attempt.failure, { testName, ...(checkoutDir && { checkoutDir }) })
         : null,
     durationMs: attempt.outcome === 'skipped' ? null : milliseconds(attempt.durationMs),
   };
