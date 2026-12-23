@@ -32,8 +32,8 @@ const piece = fc.oneof(
 );
 const text = fc.array(piece, { maxLength: 30 }).map((pieces) => pieces.join(''));
 
-test('normalizing an id a second time changes nothing', () => {
-  fc.assert(
+test('normalizing an id a second time changes nothing', async () => {
+  await fc.assert(
     fc.property(
       text,
       text,

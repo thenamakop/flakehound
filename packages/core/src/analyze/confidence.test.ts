@@ -126,8 +126,8 @@ const counts = fc
 const confidences = fc.double({ min: 0.5, max: 0.999, noNaN: true });
 
 describe('properties of the range', () => {
-  test('contains the observed rate and stays between 0 and 1', () => {
-    fc.assert(
+  test('contains the observed rate and stays between 0 and 1', async () => {
+    await fc.assert(
       fc.property(counts, confidences, ([failures, runs], confidence) => {
         const { low, high } = wilson(failures, runs, confidence);
         expect(low).toBeGreaterThanOrEqual(0);
@@ -138,8 +138,8 @@ describe('properties of the range', () => {
     );
   });
 
-  test('gets narrower with more results at the same rate', () => {
-    fc.assert(
+  test('gets narrower with more results at the same rate', async () => {
+    await fc.assert(
       fc.property(counts, fc.integer({ min: 2, max: 20 }), ([failures, runs], times) => {
         const width = (k: number, n: number) => wilson(k, n, 0.95).high - wilson(k, n, 0.95).low;
         expect(width(failures * times, runs * times)).toBeLessThan(width(failures, runs));

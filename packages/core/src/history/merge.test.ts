@@ -85,16 +85,16 @@ const histories = fc
 describe('rule 4 (design 2.8): without compaction', () => {
   const same = (a: History, b: History) => expect(writeHistory(a)).toBe(writeHistory(b));
 
-  test('merging a history with itself changes nothing', () => {
-    fc.assert(
+  test('merging a history with itself changes nothing', async () => {
+    await fc.assert(
       fc.property(histories, (a) => {
         same(merged(a, a), a);
       }),
     );
   });
 
-  test('the order and the grouping of merges do not matter', () => {
-    fc.assert(
+  test('the order and the grouping of merges do not matter', async () => {
+    await fc.assert(
       fc.property(histories, histories, histories, (a, b, c) => {
         const all = merged(a, b, c);
         same(merged(merged(a, b), c), all);
@@ -104,8 +104,8 @@ describe('rule 4 (design 2.8): without compaction', () => {
     );
   });
 
-  test('no run is counted twice', () => {
-    fc.assert(
+  test('no run is counted twice', async () => {
+    await fc.assert(
       fc.property(histories, histories, (a, b) => {
         const { records, cutoff } = merged(a, b);
         expect(new Set(records.map((r) => r.recordId)).size).toBe(records.length);
