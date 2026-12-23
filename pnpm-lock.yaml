@@ -186,6 +186,9 @@ importers:
 
   packages/cli:
     devDependencies:
+      '@flakehound/core':
+        specifier: workspace:*
+        version: link:../core
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2

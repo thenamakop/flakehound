@@ -1,3 +1,68 @@
-const version = '0.0.0';
+import { SettingsError } from '@flakehound/core';
+import { analyzeCommand } from './analyze.js';
+import { InputError, UsageError } from './errors.js';
+import { HELP } from './help.js';
+import { note, print } from './output.js';
+import { rerunCommand } from './rerun.js';
 
-console.log(version);
+const VERSION = '0.0.0';
+
+/** `report --html` comes later (design 12.2). */
+function reportCommand(): number {
+  throw new UsageError('report --html is available in a later version');
+}
+
+const COMMANDS: Record<string, (args: string[]) => number | Promise<number>> = {
+  analyze: analyzeCommand,
+  rerun: rerunCommand,
+  report: reportCommand,
+};
+
+export async function main(args: readonly string[]): Promise<number> {
+  const [name, ...rest] = args;
+  if (name === '--version') {
+    print(`${VERSION}\n`);
+    return 0;
+  }
+  if (name === undefined || args.includes('--help') || name === 'help') {
+    // After `--` come the words of the user's own command, which may include `--help`.
+    const end = args.indexOf('--');
+    if (name === undefined || end === -1 || args.indexOf('--help') < end) {
+      print(HELP);
+      return 0;
+    }
+  }
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  try {
+    if (!command) throw new UsageError(`no command named ${name}`);
+    return await command(rest);
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** The exit code of an error. Never Node's own 1, which means "a policy failed" here. */
+function failed(error: unknown): number {
+  const { code, message } = error as NodeJS.ErrnoException;
+  if (error instanceof UsageError || code?.startsWith('ERR_PARSE_ARGS_')) {
+    note(`${message} (see flakehound --help)`);
+    return 2;
+  }
+  if (error instanceof InputError || error instanceof SettingsError) {
+    note(message);
+    return 3;
+  }
+  note(`flakehound itself failed: ${message}`);
+  return 5;
+}
+
+const crashed = (error: unknown): void => {
+  // Output piped into a program that stopped reading is not a failure.
+  if ((error as NodeJS.ErrnoException).code === 'EPIPE') process.exit(process.exitCode ?? 0);
+  process.exit(failed(error));
+};
+process.on('uncaughtException', crashed);
+process.on('unhandledRejection', crashed);
+process.stdout.on('error', crashed);
+
+process.exitCode = await main(process.argv.slice(2));
