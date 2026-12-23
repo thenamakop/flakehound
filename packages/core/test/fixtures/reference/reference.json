@@ -1,0 +1,424 @@
+{
+  "cases": [
+    {
+      "failures": 1,
+      "runs": 10,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.017876213095072896,
+      "high": 0.4041500267952385,
+      "upperLimit": 0.2588655508933471,
+      "lowerLimit": 0.7411344491066529,
+      "rerunBudget": 149,
+      "rate": 0.2,
+      "neededConfidence": 0.9,
+      "runsNeeded": 11,
+      "sequence": {
+        "runs": "PPPFFPPPPP",
+        "passes": 8,
+        "failures": 2,
+        "streaks": 1,
+        "flipRate": 0.2222222222222222
+      }
+    },
+    {
+      "failures": 3,
+      "runs": 20,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.05236874589621662,
+      "high": 0.3604188647407569,
+      "upperLimit": 0.1391083406683753,
+      "lowerLimit": 0.8608916593316244,
+      "rerunBudget": 56,
+      "rate": 0.2,
+      "neededConfidence": 0.95,
+      "runsNeeded": 14,
+      "sequence": {
+        "runs": "PPPPPPPFFF",
+        "passes": 7,
+        "failures": 3,
+        "streaks": 1,
+        "flipRate": 0.1111111111111111
+      }
+    },
+    {
+      "failures": 10,
+      "runs": 100,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.05522913706067508,
+      "high": 0.17436566150491345,
+      "upperLimit": 0.02951304960715664,
+      "lowerLimit": 0.9704869503928434,
+      "rerunBudget": 53,
+      "rate": 0.2,
+      "neededConfidence": 0.99,
+      "runsNeeded": 21,
+      "sequence": {
+        "runs": "FFFFFPPPPP",
+        "passes": 5,
+        "failures": 5,
+        "streaks": 1,
+        "flipRate": 0.1111111111111111
+      }
+    },
+    {
+      "failures": 4,
+      "runs": 200,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.007804426416349465,
+      "high": 0.05028708690582644,
+      "upperLimit": 0.014867039231272042,
+      "lowerLimit": 0.9851329607687279,
+      "rerunBudget": 149,
+      "rate": 0.1,
+      "neededConfidence": 0.9,
+      "runsNeeded": 22,
+      "sequence": {
+        "runs": "PFPFPF",
+        "passes": 3,
+        "failures": 3,
+        "streaks": 3,
+        "flipRate": 1.0
+      }
+    },
+    {
+      "failures": 0,
+      "runs": 50,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.0,
+      "high": 0.07134759913335872,
+      "upperLimit": 0.05815507911697595,
+      "lowerLimit": 0.9418449208830241,
+      "rerunBudget": 149,
+      "rate": 0.1,
+      "neededConfidence": 0.95,
+      "runsNeeded": 29,
+      "sequence": {
+        "runs": "PFPPFF",
+        "passes": 3,
+        "failures": 3,
+        "streaks": 2,
+        "flipRate": 0.6
+      }
+    },
+    {
+      "failures": 0,
+      "runs": 10,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.0,
+      "high": 0.27753279986288926,
+      "upperLimit": 0.2588655508933471,
+      "lowerLimit": 0.7411344491066529,
+      "rerunBudget": 149,
+      "rate": 0.1,
+      "neededConfidence": 0.99,
+      "runsNeeded": 44,
+      "sequence": {
+        "runs": "PPFFFPPP",
+        "passes": 5,
+        "failures": 3,
+        "streaks": 1,
+        "flipRate": 0.2857142857142857
+      }
+    },
+    {
+      "failures": 0,
+      "runs": 149,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.0,
+      "high": 0.02513361787000954,
+      "upperLimit": 0.019904816220827133,
+      "lowerLimit": 0.9800951837791728,
+      "rerunBudget": 149,
+      "rate": 0.05,
+      "neededConfidence": 0.9,
+      "runsNeeded": 45,
+      "sequence": {
+        "runs": "F",
+        "passes": 0,
+        "failures": 1,
+        "streaks": 1,
+        "flipRate": 0.0
+      }
+    },
+    {
+      "failures": 0,
+      "runs": 200,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.0,
+      "high": 0.018845326377266575,
+      "upperLimit": 0.014867039231272042,
+      "lowerLimit": 0.9851329607687279,
+      "rerunBudget": 149,
+      "rate": 0.05,
+      "neededConfidence": 0.95,
+      "runsNeeded": 59,
+      "sequence": {
+        "runs": "P",
+        "passes": 1,
+        "failures": 0,
+        "streaks": 0,
+        "flipRate": 0.0
+      }
+    },
+    {
+      "failures": 3,
+      "runs": 3,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.4385029682449546,
+      "high": 1.0,
+      "upperLimit": 0.6315968501359613,
+      "lowerLimit": 0.3684031498640387,
+      "rerunBudget": 6,
+      "rate": 0.05,
+      "neededConfidence": 0.99,
+      "runsNeeded": 90,
+      "sequence": {
+        "runs": "FFFF",
+        "passes": 0,
+        "failures": 4,
+        "streaks": 1,
+        "flipRate": 0.0
+      }
+    },
+    {
+      "failures": 5,
+      "runs": 5,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.5655175352168251,
+      "high": 1.0,
+      "upperLimit": 0.4507197283469408,
+      "lowerLimit": 0.5492802716530593,
+      "rerunBudget": 4,
+      "rate": 0.02,
+      "neededConfidence": 0.9,
+      "runsNeeded": 114,
+      "sequence": {
+        "runs": "PPPP",
+        "passes": 4,
+        "failures": 0,
+        "streaks": 0,
+        "flipRate": 0.0
+      }
+    },
+    {
+      "failures": 14,
+      "runs": 14,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.7846891972623642,
+      "high": 1.0,
+      "upperLimit": 0.1926361756501353,
+      "lowerLimit": 0.8073638243498648,
+      "rerunBudget": 2,
+      "rate": 0.02,
+      "neededConfidence": 0.95,
+      "runsNeeded": 149,
+      "sequence": {
+        "runs": "FPPPFPPPF",
+        "passes": 6,
+        "failures": 3,
+        "streaks": 3,
+        "flipRate": 0.5
+      }
+    },
+    {
+      "failures": 0,
+      "runs": 40,
+      "confidence": 0.95,
+      "z": 1.959963984540054,
+      "low": 0.0,
+      "high": 0.08762160119728662,
+      "upperLimit": 0.07215752450551456,
+      "lowerLimit": 0.9278424754944854,
+      "rerunBudget": 149,
+      "rate": 0.02,
+      "neededConfidence": 0.99,
+      "runsNeeded": 228,
+      "sequence": {
+        "runs": "PPFPPFPPFPP",
+        "passes": 8,
+        "failures": 3,
+        "streaks": 3,
+        "flipRate": 0.6
+      }
+    },
+    {
+      "failures": 1,
+      "runs": 1000,
+      "confidence": 0.9,
+      "z": 1.6448536269514722,
+      "low": 0.00022312384391207085,
+      "high": 0.00446972290936893,
+      "upperLimit": 0.002299936177615915,
+      "lowerLimit": 0.9977000638223841,
+      "rerunBudget": 114,
+      "rate": 0.01,
+      "neededConfidence": 0.9,
+      "runsNeeded": 230,
+      "sequence": {
+        "runs": "FPFPFPFPF",
+        "passes": 4,
+        "failures": 5,
+        "streaks": 5,
+        "flipRate": 1.0
+      }
+    },
+    {
+      "failures": 999,
+      "runs": 1000,
+      "confidence": 0.9,
+      "z": 1.6448536269514722,
+      "low": 0.9955302770906311,
+      "high": 0.9997768761560879,
+      "upperLimit": 0.002299936177615915,
+      "lowerLimit": 0.9977000638223841,
+      "rerunBudget": 1,
+      "rate": 0.01,
+      "neededConfidence": 0.95,
+      "runsNeeded": 299,
+      "sequence": {
+        "runs": "PFFPFFPFF",
+        "passes": 3,
+        "failures": 6,
+        "streaks": 3,
+        "flipRate": 0.625
+      }
+    },
+    {
+      "failures": 7,
+      "runs": 13,
+      "confidence": 0.9,
+      "z": 1.6448536269514722,
+      "low": 0.3248195589589246,
+      "high": 0.7388522269250104,
+      "upperLimit": 0.16232235993170813,
+      "lowerLimit": 0.8376776400682919,
+      "rerunBudget": 6,
+      "rate": 0.01,
+      "neededConfidence": 0.99,
+      "runsNeeded": 459,
+      "sequence": {
+        "runs": "FFPPFFPPFF",
+        "passes": 4,
+        "failures": 6,
+        "streaks": 3,
+        "flipRate": 0.4444444444444444
+      }
+    },
+    {
+      "failures": 100,
+      "runs": 200,
+      "confidence": 0.99,
+      "z": 2.5758293035489004,
+      "low": 0.41040469539877794,
+      "high": 0.5895953046012221,
+      "upperLimit": 0.02276277904440726,
+      "lowerLimit": 0.9772372209555927,
+      "rerunBudget": 9,
+      "rate": 0.5,
+      "neededConfidence": 0.75,
+      "runsNeeded": 2,
+      "sequence": {
+        "runs": "PPPPPFPPPPP",
+        "passes": 10,
+        "failures": 1,
+        "streaks": 1,
+        "flipRate": 0.2
+      }
+    },
+    {
+      "failures": 2,
+      "runs": 2000,
+      "confidence": 0.99,
+      "z": 2.5758293035489004,
+      "low": 0.00019525350237184014,
+      "high": 0.005104612765794506,
+      "upperLimit": 0.0022999361775799605,
+      "lowerLimit": 0.99770006382242,
+      "rerunBudget": 228,
+      "rate": 0.001,
+      "neededConfidence": 0.95,
+      "runsNeeded": 2995,
+      "sequence": {
+        "runs": "FPPPPPPPPPF",
+        "passes": 9,
+        "failures": 2,
+        "streaks": 2,
+        "flipRate": 0.2
+      }
+    },
+    {
+      "failures": 1,
+      "runs": 1,
+      "confidence": 0.99,
+      "z": 2.5758293035489004,
+      "low": 0.13097754328018596,
+      "high": 1.0,
+      "upperLimit": 0.99,
+      "lowerLimit": 0.010000000000000009,
+      "rerunBudget": 33,
+      "rate": 0.333,
+      "neededConfidence": 0.999,
+      "runsNeeded": 18,
+      "sequence": {
+        "runs": "PFFFFFFFFFP",
+        "passes": 2,
+        "failures": 9,
+        "streaks": 1,
+        "flipRate": 0.2
+      }
+    },
+    {
+      "failures": 0,
+      "runs": 1,
+      "confidence": 0.5,
+      "z": 0.6744897501960817,
+      "low": 0.0,
+      "high": 0.3126847440825833,
+      "upperLimit": 0.5,
+      "lowerLimit": 0.5,
+      "rerunBudget": 35,
+      "rate": 0.9,
+      "neededConfidence": 0.99,
+      "runsNeeded": 2,
+      "sequence": {
+        "runs": "FFPFFPFFPFF",
+        "passes": 3,
+        "failures": 8,
+        "streaks": 4,
+        "flipRate": 0.6
+      }
+    },
+    {
+      "failures": 50,
+      "runs": 51,
+      "confidence": 0.999,
+      "z": 3.2905267314919255,
+      "low": 0.7940667504447336,
+      "high": 0.9984599982994278,
+      "upperLimit": 0.1266738376171567,
+      "lowerLimit": 0.8733261623828433,
+      "rerunBudget": 5,
+      "rate": 0.999,
+      "neededConfidence": 0.5,
+      "runsNeeded": 1,
+      "sequence": {
+        "runs": "PPFPFFPFPPPFFFFPPF",
+        "passes": 9,
+        "failures": 9,
+        "streaks": 5,
+        "flipRate": 0.5294117647058824
+      }
+    }
+  ]
+}
