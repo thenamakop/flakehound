@@ -36,6 +36,7 @@ test('action.yml declares the outputs', () => {
     'suspect-tests',
     'broken-tests',
     'history',
+    'gate-result',
   ]);
 });
 

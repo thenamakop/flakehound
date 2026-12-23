@@ -97,9 +97,13 @@ export interface Repo {
   /** The default branch, the newest commit first. */
   commits?: string[];
   runs?: FakeRun[];
-  job?: { started_at: string };
+  job?: { started_at: string } | undefined;
   /** The comments of pull request 7. Writing changes them. */
   comments?: FakeComment[];
+  /** The files of the repository, by commit and then path. */
+  files?: Record<string, Record<string, string>>;
+  /** The `Date` header of every answer. Without one, GitHub's clock is not known. */
+  date?: string | undefined;
   /** An answer of its own for the paths that match. */
   fail?: (path: string, method?: string) => Response | 'hang' | null;
 }
@@ -109,7 +113,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 export const HEAD = 'ffac537e6cbbf934b08745a378932722df287a53';
 
 /** The parts of GitHub that the Action reads, for `owner/name` `o/r`. */
-export function fakeGitHub({ commits = [HEAD], runs = [], job, fail, comments = [] }: Repo) {
+export function fakeGitHub(repo: Repo) {
+  const { commits = [HEAD], runs = [], job, fail, comments = [], files = {}, date } = repo;
   const requests: string[] = [];
   const zips: FakeArtifact[] = [];
   /** As on GitHub, an artifact keeps its id from one listing to the next. */
@@ -182,6 +187,17 @@ export function fakeGitHub({ commits = [HEAD], runs = [], job, fail, comments = 
       });
     }
     if (path === 'commits') return json(commits.slice(0, 100).map((sha) => ({ sha })));
+    // The newest commit of a branch, and one commit by its id.
+    if (/^commits\/[^/]+$/.test(path)) return json({ sha: commits[0] });
+    const commit = /^git\/commits\/(\w+)$/.exec(path)?.[1];
+    if (commit && commits.includes(commit)) return json({ sha: commit });
+    const file = /^contents\/(.+)$/.exec(path)?.[1];
+    const content = file ? files[url.searchParams.get('ref') ?? '']?.[file] : undefined;
+    if (content !== undefined) {
+      const encoded = Buffer.from(content).toString('base64');
+      const size = Buffer.byteLength(content);
+      return json({ type: 'file', encoding: 'base64', size, content: encoded });
+    }
     const compared = /^compare\/(\w+)\.\.\./.exec(path)?.[1];
     if (compared) return json({ status: commits.includes(compared) ? 'ahead' : 'diverged' });
     if (path.startsWith('actions/jobs/') && job) return json(job);
@@ -193,7 +209,9 @@ export function fakeGitHub({ commits = [HEAD], runs = [], job, fail, comments = 
     requests.push(url.pathname.replace('/repos/o/r/', '') + url.search);
     const own = fail?.(url.pathname, init?.method);
     if (own === 'hang') return new Promise<Response>(() => {});
-    return own ?? answer(url, init);
+    const response = own ?? (await answer(url, init));
+    if (date) response.headers.set('date', new Date(date).toUTCString());
+    return response;
   }) as typeof fetch;
 
   return { fetch: fetcher, requests };

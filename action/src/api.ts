@@ -69,8 +69,8 @@ function networkClock(budgetMs: number) {
 export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
   const clock = networkClock(budgetMs);
   const deadline = clock.signal;
-  /** How far GitHub's clock is ahead of the runner's. */
-  let ahead = 0;
+  /** How far GitHub's clock is ahead of the runner's. Null before an answer said so. */
+  let ahead: number | null = null;
 
   async function send(
     target: string,
@@ -133,7 +133,8 @@ export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
   }
 
   return {
-    githubNow: (): number => now() + ahead,
+    githubNow: (): number => now() + (ahead ?? 0),
+    ahead: (): number | null => ahead,
 
     get: <T>(path: string): Promise<T> =>
       guarded(async () => {

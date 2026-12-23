@@ -1,5 +1,6 @@
 // One step of the Action. Everything that reaches outside is in `deps`.
 import { UsageError } from '@flakeverdict/node';
+import { gateStep } from './gate.js';
 import { type Inputs, readInputs } from './inputs.js';
 import { collect, full, report, startStep } from './steps.js';
 
@@ -20,13 +21,25 @@ export interface Deps {
 const REASON =
   'https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#95-token-and-permissions';
 
+/**
+ * How a step ends when flakeverdict itself fails (design 11.1): reporting never turns a run red, and
+ * `gate` changes nothing in either direction.
+ */
+export function codeAfterError(env: NodeJS.ProcessEnv): number {
+  if (env.INPUT_MODE?.trim() !== 'gate') return 0;
+  const outcome = env['INPUT_TEST-OUTCOME']?.trim();
+  if (outcome === 'success') return 0;
+  return outcome === 'failure' || outcome === 'cancelled' || outcome === 'skipped' ? 1 : 5;
+}
+
 /** The exit code of the step. Only a wrong input and `gate` can make it fail (design 11.1). */
 export async function run(env: NodeJS.ProcessEnv, deps: Deps): Promise<number> {
   const { io } = deps;
   let inputs: Inputs;
   try {
     inputs = readInputs(env);
-    if (inputs.mode !== 'report' && inputs.reports.length === 0) {
+    // `gate` looks at the test result first, and `report` has no report files.
+    if (inputs.mode !== 'report' && inputs.mode !== 'gate' && inputs.reports.length === 0) {
       throw new UsageError('input reports is missing: give report files or patterns, one per line');
     }
   } catch (error) {
@@ -42,9 +55,17 @@ export async function run(env: NodeJS.ProcessEnv, deps: Deps): Promise<number> {
     return inputs.mode === 'gate' ? 2 : 0;
   }
   if (inputs.mode === 'gate') {
-    // Ticket 40. Until then a gate step must stay red.
-    io.error('mode gate is not ready yet, so the result can not be checked');
-    return 1;
+    try {
+      return await gateStep(env, inputs, deps);
+    } catch (error) {
+      if (error instanceof UsageError) {
+        io.error(error.message);
+        return 2;
+      }
+      io.error(`flakeverdict failed: ${(error as Error).message}. Quarantine was not applied`);
+      io.output('gate-result', 'tool-error');
+      return codeAfterError(env);
+    }
   }
   try {
     const step = startStep(env, inputs, deps);

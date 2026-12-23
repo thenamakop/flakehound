@@ -1,7 +1,15 @@
 // The entry point of the Action.
 import { DefaultArtifactClient } from '@actions/artifact';
 import * as core from '@actions/core';
-import { run } from './run.js';
+import { codeAfterError, run } from './run.js';
+
+// An error that nothing caught would end with 1, which `gate` may not choose for a passed test run.
+const failed = (error: unknown) => {
+  core.warning(`flakeverdict failed: ${(error as Error)?.message ?? error}`);
+  process.exit(codeAfterError(process.env));
+};
+process.on('uncaughtException', failed);
+process.on('unhandledRejection', failed);
 
 process.exitCode = await run(process.env, {
   io: {

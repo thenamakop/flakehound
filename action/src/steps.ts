@@ -47,12 +47,12 @@ const passedAll = (records: readonly NewRecord[]): boolean =>
   records.every(({ record }) => record.tests.kind === 'reported' && record.runProblems === 0);
 
 /** Of network time, for the requests of a step together (design 10.4, *tunable*). */
-const BUDGET_MS = 10_000;
+export const BUDGET_MS = 10_000;
 /** The same, for reading what the test jobs of this run sent to the report job (*tunable*). */
 const RESULTS_MS = 60_000;
 
 /** A client with a time limit of its own. Without a token GitHub refuses, and says so. */
-const client = (context: Context, inputs: Inputs, deps: Deps, budgetMs: number): Api =>
+export const client = (context: Context, inputs: Inputs, deps: Deps, budgetMs: number): Api =>
   githubApi({
     url: context.apiUrl,
     token: inputs.token ?? '',

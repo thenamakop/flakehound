@@ -61,6 +61,8 @@ outputs:
     description: Tests with the status broken in the history that was read, without the results of this run. Empty when no history was read.
   history:
     description: saved (a history was uploaded), record-only (only the results of this run were uploaded) or not-saved. Empty when the step stopped before that.
+  gate-result:
+    description: In mode gate, why it ended as it did, such as tests-passed, not-quarantined or quarantined. Empty in the other modes.
 runs:
   using: node24
   main: action/dist/index.js
