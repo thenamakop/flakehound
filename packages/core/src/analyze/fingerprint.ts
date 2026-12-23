@@ -64,7 +64,8 @@ export const RULES: readonly Rule[] = [
   { name: 'address', pattern: /\b0x[0-9a-f]+\b/gi, replace: '<addr>' },
   {
     name: 'absolute path',
-    pattern: /(?:\b[a-z]:[\\/]|(?<![\w:/\\>.<-])\/)(?:[^\s\\/:"'<>|()]+[\\/])+(?=[^\s\\/:"'<>|()])/gi,
+    pattern:
+      /(?:\b[a-z]:[\\/]|(?<![\w:/\\>.<-])\/)(?:[^\s\\/:"'<>|()]+[\\/])+(?=[^\s\\/:"'<>|()])/gi,
     replace: '<path>/',
   },
   {
