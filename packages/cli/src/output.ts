@@ -3,8 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { fstatSync, writeFileSync } from 'node:fs';
 import { styleText } from 'node:util';
-import { codeSpan, cutText, forTerminal, type Span } from '@flakeverdict/core';
-import { UsageError } from '@flakeverdict/node';
+import { cutText, forTerminal } from '@flakeverdict/core';
+import { asText, inMarkdown, inTerminal, UsageError } from '@flakeverdict/node';
 
 const redirectedToFile = (fd: number): boolean => {
   try {
@@ -64,18 +64,7 @@ export function emitJson(value: unknown, out: string | undefined): void {
   else toFile(out, text);
 }
 
-const plain = (name: string): string => name.slice(0, 1000);
-
-/** A line of flakeverdict's own words and outside names, for a terminal or for Markdown. */
-export const inTerminal = (spans: readonly Span[]): string =>
-  spans.map((s) => (typeof s === 'string' ? s : forTerminal(plain(s.name)))).join('');
-
-export const inMarkdown = (spans: readonly Span[]): string =>
-  spans.map((s) => (typeof s === 'string' ? s : codeSpan(plain(s.name)))).join('');
-
-/** The same with nothing escaped, for JSON. */
-export const asText = (spans: readonly Span[]): string =>
-  spans.map((s) => (typeof s === 'string' ? s : s.name)).join('');
+export { asText, inMarkdown, inTerminal };
 
 const COLORS = {
   broken: 'red',

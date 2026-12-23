@@ -3,23 +3,16 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseQuarantine, type QuarantineEntry } from '@flakeverdict/core';
-import {
-  CONFIG_PATH,
-  type Config,
-  git,
-  InputError,
-  NO_CONFIG,
-  parseConfig,
-  UsageError,
-} from '@flakeverdict/node';
-import { note } from './output.js';
+import { InputError, UsageError } from './errors.js';
+import { CONFIG_PATH, type Config, git, NO_CONFIG, parseConfig } from './project.js';
 
 export const QUARANTINE_PATH = '.flakeverdict/quarantine.json';
 
-const LARGEST = 1_000_000;
+/** Bytes of a file of `.flakeverdict/`. */
+export const LARGEST = 1_000_000;
 const tooLarge = (path: string) => new InputError(`${path} is over ${LARGEST} bytes`);
 
-function entriesIn(content: string): QuarantineEntry[] {
+export function entriesIn(content: string): QuarantineEntry[] {
   try {
     return parseQuarantine(content);
   } catch (error) {
@@ -49,35 +42,39 @@ export const today = (): string => new Date().toISOString().slice(0, 10);
 const FULL_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 
 /** The commit that the event of GitHub names, if it names one (design 9.6). */
-function eventCommit(): string | null {
+function eventCommit(env: NodeJS.ProcessEnv): string | null {
   try {
     // Only the fields that are read, each still of unknown type.
-    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH ?? '', 'utf8')) as {
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH ?? '', 'utf8')) as {
       repository?: { default_branch?: unknown };
       pull_request?: { base?: { sha?: unknown } };
       merge_group?: { base_sha?: unknown };
     };
     const branch = event.repository?.default_branch;
-    const onDefault =
-      typeof branch === 'string' && process.env.GITHUB_REF === `refs/heads/${branch}`;
+    const onDefault = typeof branch === 'string' && env.GITHUB_REF === `refs/heads/${branch}`;
     const named =
       event.pull_request?.base?.sha ??
       event.merge_group?.base_sha ??
-      (onDefault ? process.env.GITHUB_SHA : undefined);
+      (onDefault ? env.GITHUB_SHA : undefined);
     return typeof named === 'string' && FULL_ID.test(named) ? named.toLowerCase() : null;
   } catch {
     return null;
   }
 }
 
-// ponytail: a push to another branch names no commit, so it gets no quarantine. The merge base
-// needs the API, which the Action brings.
-/** The commit to read from, or null. */
-export function baseCommit(flag: string | undefined): string | null {
+/**
+ * The commit to read from, or null. A push to another branch names none; the Action then asks the
+ * API for the newest commit of the default branch.
+ */
+export function baseCommit(
+  flag: string | undefined,
+  note: (message: string) => void,
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
   if (flag !== undefined && !FULL_ID.test(flag)) {
     throw new UsageError('--base must be a full commit id, as `git rev-parse <branch>` gives it');
   }
-  const named = process.env.GITHUB_ACTIONS === 'true' ? eventCommit() : null;
+  const named = env.GITHUB_ACTIONS === 'true' ? eventCommit(env) : null;
   if (named === null) return flag?.toLowerCase() ?? null;
   if (flag !== undefined && flag.toLowerCase() !== named) {
     note('--base is not used: the event of this run names the base commit');

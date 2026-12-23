@@ -20,13 +20,15 @@ import {
   InputError,
   loadConfig,
   projectRoot,
+  QUARANTINE_PATH,
+  readQuarantine,
   readReports,
   save,
+  today,
   UsageError,
 } from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { emit, emitJson, note } from './output.js';
-import { QUARANTINE_PATH, readQuarantine, today } from './trusted.js';
 
 const OPTIONS = {
   ...COMMON,

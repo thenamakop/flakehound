@@ -3,65 +3,32 @@ import { parseArgs } from 'node:util';
 import {
   aliasMap,
   analyze,
-  type History,
   type NewRecord,
-  type ParsedJob,
   readSettings,
   renderMarkdown,
   renderTerminal,
   type Shown,
-  toRecord,
 } from '@flakeverdict/core';
 import {
   addToHistory,
-  commitOf,
   emptyHistory,
   findReports,
   InputError,
   loadConfig,
   loadHistory,
-  localChanges,
   localJobKey,
+  localRecord,
   missingFiles,
-  platform,
   projectRoot,
   type ReadReports,
   readerWarnings,
   readReports,
-  sha256,
   shownName,
   shownWith,
   UsageError,
 } from '@flakeverdict/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { emit, emitJson, note, paint } from './output.js';
-
-/** The record of these reports, made only from what is in them and the commit: no clock. */
-export function localRecord(
-  read: ReadReports,
-  history: History,
-  about: { sha?: string | undefined; rulesHash: string; checkoutDir: string; job?: ParsedJob },
-): NewRecord {
-  const commit = commitOf(about.sha);
-  const startedAt = read.writtenAt.toISOString();
-  const id = sha256([read.hash, startedAt, commit?.sha, about.rulesHash].join('\n')).slice(0, 32);
-  return toRecord(
-    about.job ?? read.job,
-    {
-      recordId: id,
-      key: { runId: id, runAttempt: 1, jobKey: history.jobKey, shard: null },
-      source: 'local',
-      commit,
-      localChanges: localChanges(),
-      platform,
-      drift: { runnerImage: process.env.ImageVersion ?? null, fingerprint: null },
-      startedAt,
-      jobDurationMs: null,
-      repositoryRules: about.rulesHash,
-    },
-    about.checkoutDir,
-  );
-}
 
 export async function analyzeCommand(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
