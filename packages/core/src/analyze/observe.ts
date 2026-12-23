@@ -40,6 +40,14 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
 
   const sharing = new Map<string, number>();
   for (const r of records) sharing.set(runAttemptKey(r), (sharing.get(runAttemptKey(r)) ?? 0) + 1);
+  // The run attempts whose records collide.
+  const colliding = new Set(
+    warnings.length === 0
+      ? []
+      : [...sharing.keys()].filter(
+          (key) => collisions(records.filter((r) => runAttemptKey(r) === key)).length > 0,
+        ),
+  );
   const found = new Map<string, Set<string>>();
 
   records.forEach((record, at) => {
@@ -50,7 +58,7 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
     // One id twice in a run attempt is possible only across shards, or through an alias.
     const several = (sharing.get(runAttemptKey(record)) ?? 0) > 1;
     // Colliding records follow their own rule, so each of them is looked at alone (design 1.5).
-    const scope = warnings.length === 0 ? runAttemptKey(record) : record.recordId;
+    const scope = colliding.has(runAttemptKey(record)) ? record.recordId : runAttemptKey(record);
     const inRun = several || aliases.length > 0 ? (found.get(scope) ?? new Set<string>()) : null;
     if (inRun) found.set(scope, inRun);
 

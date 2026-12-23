@@ -298,13 +298,11 @@ describe('the shards of one run are one run (design 2.1 and 6.2)', () => {
 });
 
 // `go test -count=3` repeats a test on purpose (design 3.5). Nothing was absorbed.
-test('a test repeated on purpose that failed once is not an absorbed failure', () => {
-  const repeated: Row = {
-    test: at('E'),
-    kind: 'attempts',
-    attempts: [passed(), passed(), failed(60_000)],
-    reported: 'failed',
-  };
+test.each([
+  ['two passes', [passed(), passed(), failed(60_000)]],
+  ['a failure after its one pass', [passed(), failed(60_000), failed(60_000)]],
+])('a test repeated on purpose, with %s, is not an absorbed failure', (_case, attempts) => {
+  const repeated: Row = { test: at('E'), kind: 'attempts', attempts, reported: 'failed' };
   const input = scored([{ rows: [repeated, red('R')] }, {}], { E: 'flaky', R: 'broken' });
   expect(impact([input]).get(ID('E'))).toMatchObject({ absorbed: 0, minutesPerWeek: 0 });
 });

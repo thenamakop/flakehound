@@ -274,6 +274,8 @@ This table is the only route to definitive evidence. Rows are checked from top t
 
 The operating system, the architecture and the local changes are compared because the `environment` input replaces the default environment. With only a Node version in the input, a pass on Linux and a failure on macOS would otherwise look like the same setup. `localChanges` covers tracked files only.
 
+The report shows the fact only for a test with no pair that can be compared. With one, the test is `flaky` and the image is not the explanation.
+
 Pull request runs test a merge commit, so their results never share a commit with a run on the default branch.
 
 ### 2.6 Colliding records
@@ -572,7 +574,7 @@ A mass failure is **unsettled**, **transient** or **confirmed**. Each failed tes
 
 **A failed runner retry is not a second failure.** It runs seconds later, while the outage may still be going on. Only another record counts. The result can change when a new record arrives: if a re-run during the outage fails too and a third attempt passes, the failures become transient.
 
-**A later failure confirms a break only if the test did not pass in between.** Otherwise any failure months later would turn an old outage into a confirmed failure. The same holds the other way round: a failure from before a pass confirms no failure after it. If one outage spans several commits and nobody re-runs them, the tests do show `broken` until they pass again. A commit that really breaks many tests looks exactly the same, and hiding that would be the worse mistake.
+**A later failure confirms a break only if the test did not pass in between.** Otherwise any failure months later would turn an old outage into a confirmed failure. The same holds the other way round: a failure from before a pass on the same commit confirms no failure after it. If one outage spans several commits and nobody re-runs them, the tests do show `broken` until they pass again. A commit that really breaks many tests looks exactly the same, and hiding that would be the worse mistake.
 
 Settling each test separately handles mixed cases. If an outage hits a run that also has a real regression, the regression fails again and counts, while the other tests are cleared.
 
@@ -889,7 +891,7 @@ A failed run is **lost to flakiness** when both of these hold:
 * the runner reported at least one test as failed (`reported`, section 2.2);
 * every test it reported as failed is now `flaky` or `suspect`, and there are no run problems.
 
-A failure is **absorbed** when the test passed on a runner retry in a run that was not lost. A test with two or more passes beside its failure was repeated on purpose (section 3.5), and nothing was absorbed. The job did not have to run again, but the failed attempt still took time. The row also shows "8 failures absorbed by retries".
+A failure is **absorbed** when the test passed on a runner retry in a run that was not lost. A retry stops at the first pass, so a test with a result after its first pass was repeated on purpose (section 3.5), and nothing was absorbed. The job did not have to run again, but the failed attempt still took time. The row also shows "8 failures absorbed by retries".
 
 A run that also had a real failure would have been red anyway, so no test is charged its job time. The time of the retries in it still counts: it was spent whatever else failed, and nothing is counted twice.
 
@@ -991,7 +993,7 @@ More than one line is needed because the first line can say very little. A Jest 
 | Any other absolute path, also written as a `file://` address | `<path>/` and the file name |
 | Line and column after a file name, which ends in a known source or data extension | `:<line>` |
 | 12 to 64 hexadecimal digits with at least one letter and one digit, such as a commit id | `<hex>` |
-| A number with a unit such as `ms` or `MB`, or a whole number of 4 digits or more that follows no letter (`TS2304` is kept) | `<n>` |
+| A number with a unit such as `ms` or `MB`, or a whole number of 4 digits or more that follows no letter (`TS2304` is kept). After a letter, 9 digits or more are replaced too, because they are an id or a timestamp | `<n>` |
 
 | Failure | Text that is hashed |
 | --- | --- |
@@ -1009,7 +1011,7 @@ More than one line is needed because the first line can say very little. A Jest 
 | `expected �[31m500�[39m to be �[32m200�[39m` | `expected 500 to be 200` | `b27a7e42ca964b09` |
 | `expected #x1B[31m500#x1B[39m to be #x1B[32m200#x1B[39m` (pytest) | `expected 500 to be 200` | `b27a7e42ca964b09` |
 
-This holds for failure text of up to 4,096 characters. Longer text is cut before the codes are removed, so that a job past its text allowance gives the same fingerprint (section 9.2). A Windows path with a space in a folder name is not recognized and stays as it is.
+This holds for failure text of up to 4,096 characters. Longer text is cut before the codes are removed, so that a job past its text allowance gives the same fingerprint (section 9.2). A Windows path with a space in a folder name is replaced only up to that folder.
 
 Only the fingerprint ignores the codes. Reports and comments show the text as it is, escaped, so nothing is hidden.
 
@@ -1021,7 +1023,7 @@ Whole numbers of 4 digits or more are usually ports, ids or timestamps, so they 
 
 ### 7.3 Grouping failures in one report
 
-Failures in one run with the same fingerprint are shown as one group: "23 tests failed with the same error", then the message and the test names. This needs no history, so it works on the first day. Before hashing, a test's own name inside its message is replaced with `<test>`, so that messages that differ only in the name form one group.
+Failures in one run with the same fingerprint are shown as one group: "23 tests failed with the same error", then the message and the test names. This needs no history, so it works on the first day. Before hashing, a test's own name inside its message is replaced with `<test>`, so that messages that differ only in the name form one group. A name after `/` or `\` is part of a path and stays.
 
 A shared fingerprint is not proof of a shared cause. Short messages such as `Timed out` can come from unrelated bugs. The group is a way to read the report, and each test keeps its own verdict.
 

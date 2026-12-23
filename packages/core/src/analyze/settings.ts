@@ -51,6 +51,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   environmentCommits: 3,
   clusterRuns: 3,
   clusterSimilarity: 0.6,
+  // ponytail: two groups sharing 30% of all results take over 5 s at this limit (design 10.2).
+  // Count pairs per commit group before pairing, when a real suite gets there.
   clusterPairs: 12_500_000,
   windowRuns: 200,
   historyMaxBytes: 15_000_000,

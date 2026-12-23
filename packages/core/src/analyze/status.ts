@@ -21,8 +21,8 @@ export interface Evidence {
   /** Passes in a row since then. */
   passesSince: number;
   /**
-   * False when a drift value is missing on one side of the pair that gave the latest evidence
-   * (design 2.5). Null for evidence from the old counts, which don't hold it.
+   * False when a drift value is missing on one side of the earliest comparable pair that gave
+   * the latest evidence (design 2.5). Null for evidence from the old counts, which don't hold it.
    */
   driftChecked: boolean | null;
 }
@@ -41,7 +41,10 @@ export interface TestStatus {
   streaks: number;
   /** The most failures in a row. A rate is not shown from 3 (design 5.3). */
   longestStreak: number;
-  /** A pass and a failure on the same code, but not the same runner image or environment. */
+  /**
+   * A pass and a failure on the same code, but not the same runner image or environment, and no
+   * pair that can be compared.
+   */
   changedWithDrift: boolean;
   passesInARow: number;
   failuresInARow: number;
@@ -142,6 +145,8 @@ export function statusOf(
   let streaks = 0;
   let longestStreak = 0;
   let changedWithDrift = false;
+  // Without one, every pair was looked at, so the flag above does not depend on the order.
+  let comparable = false;
   let passesInARow = 0;
   let failuresInARow = 0;
   const failedAt: number[] = [];
@@ -208,6 +213,7 @@ export function statusOf(
       if (mine.length > 0 && !paired) before.fails.push(one);
     }
     if (paired) found.push(...mine);
+    comparable ||= found.length > 0;
     if (found.length > 0 && evidence && !after) {
       // Older than what the old counts hold: the later evidence stays.
       evidence.fingerprints = distinct([...found, ...evidence.fingerprints]);
@@ -241,7 +247,7 @@ export function statusOf(
     failures,
     streaks,
     longestStreak,
-    changedWithDrift,
+    changedWithDrift: changedWithDrift && !comparable && evidence === null,
     passesInARow,
     failuresInARow,
     runsNeeded: Math.max(0, enough - passesInARow),

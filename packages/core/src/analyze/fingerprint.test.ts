@@ -71,6 +71,25 @@ describe('text that only looks like a path or a number', () => {
   });
 });
 
+describe('text that differs only in what a fingerprint ignores', () => {
+  const uuid = '3f2b8c1e-9a4d-4f0e-8b2a-1c3d5e7f9a0b';
+
+  test.each([
+    ['Cart.groovy:41: no total', 'Cart.groovy:42: no total'],
+    ['in cart.cxx:7', 'in cart.cxx:9'],
+    ['user1734950000123 not found', 'user1734950999999 not found'],
+    [`cannot open /home/alice/${uuid}.json`, `cannot open /home/bob/${uuid}.json`],
+    [`cannot open /home/alice/${uuid}`, `cannot open /home/bob/${uuid}`],
+  ])('%s is %s', (one, two) => {
+    expect(print(one)).toBe(print(two));
+  });
+
+  test('the name of a test is replaced before its subtests too', () => {
+    const failed = failure('TestCart/empty failed');
+    expect(fingerprintText(failed, { testName: 'TestCart' })).toBe('<test>/empty failed');
+  });
+});
+
 describe('the other rules', () => {
   test.each([
     ['id 3f2b8c1e-9a4d-4f0e-8b2a-1c3d5e7f9a0b', 'id <uuid>'],

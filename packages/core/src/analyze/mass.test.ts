@@ -324,7 +324,7 @@ test('an outage of another group stays transient, though the test is also in a r
   expect(of(result, 0).states).toEqual(['recurring', 'recurring', 'recurring', 'transient']);
 });
 
-test('an outage that was cleared does not confirm the next one on the same commit', () => {
+test('a mass failure that was cleared does not confirm the next one on the same commit', () => {
   const failing = all(range(0, 8));
   const result = analyzed([{ failing, commit: 'x' }, { commit: 'x' }, { failing, commit: 'x' }]);
   expect(of(result, 0).states).toEqual(['transient', 'unsettled']);

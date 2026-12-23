@@ -65,14 +65,16 @@ export const RULES: readonly Rule[] = [
   {
     name: 'absolute path',
     pattern:
-      /(?:\b[a-z]:[\\/]|(?<![\w:/\\>.<-])\/)(?:[^\s\\/:"'<>|()]+[\\/])+(?=[^\s\\/:"'<>|()])/gi,
+      /(?:\b[a-z]:[\\/]|(?<![\w:/\\>.<-])\/)(?:[^\s\\/:"'<>|()]+[\\/])+(?=[^\s\\/:"'<>|()]|<(?:uuid|time|addr|test)>)/gi,
     replace: '<path>/',
   },
   {
     // A file name ends in a known extension, so that `status.code:404` keeps its number.
+    // ponytail: a hand-kept list, and an extension that is not on it keeps its line numbers.
+    // Add it here, and raise FINGERPRINT_RULES once a release has shipped.
     name: 'line and column',
     pattern:
-      /(\.(?:c|cc|cjs|clj|cpp|cs|css|cts|dart|erb|erl|ex|exs|feature|fs|go|h|hpp|hs|html|java|js|json|jsx|kt|kts|lua|mjs|ml|mts|nim|php|pl|ps1|py|rb|rs|scala|sh|sol|sql|svelte|swift|toml|ts|tsx|vue|xml|yaml|yml|zig)\b|<tmp>):\d+(?::\d+)?/gi,
+      /(\.(?:bats|c|cc|cjs|clj|cljc|cljs|coffee|cpp|cr|cs|css|csv|cts|cxx|dart|ejs|elm|erb|erl|ex|exs|feature|fs|go|gradle|groovy|h|hh|hpp|hs|html|hxx|java|jl|js|json|jsx|kt|kts|less|lua|m|mjs|ml|mm|mts|nim|php|pl|proto|ps1|psm1|py|rb|rs|scala|scss|sh|sol|sql|svelte|swift|tf|toml|ts|tsx|vb|vue|xml|yaml|yml|zig)\b|<tmp>):\d+(?::\d+)?/gi,
     replace: '$1:<line>',
   },
   {
@@ -83,8 +85,9 @@ export const RULES: readonly Rule[] = [
   {
     name: 'number',
     pattern:
-      // A whole number follows no letter: `TS2304` is an error code.
-      /\b\d+(?:\.\d+)? ?(?:ns|us|µs|ms|s|KB|MB|GB|KiB|MiB|GiB)\b|(?<![A-Za-z\d]|\d\.)\d{4,}(?!\.?\d)/g,
+      // After a letter, only 9 digits or more count: `TS2304` is an error code, and
+      // `user1734950000123` is a new id in every run.
+      /\b\d+(?:\.\d+)? ?(?:ns|us|µs|ms|s|KB|MB|GB|KiB|MiB|GiB)\b|(?<![A-Za-z\d]|\d\.)\d{4,}(?!\.?\d)|(?<=[A-Za-z])\d{9,}(?!\.?\d)/g,
     replace: '<n>',
   },
 ];
@@ -131,7 +134,7 @@ export function fingerprintText(failure: Failure, options: FingerprintOptions = 
   }
   if (options.testName) {
     // Not inside a path: a test named `tmp` must leave `/tmp/abc` to the path rules.
-    const name = new RegExp(`(?<![\\w\\\\/])${literal(options.testName)}(?![\\w\\\\/])`, 'g');
+    const name = new RegExp(`(?<![\\w\\\\/])${literal(options.testName)}(?!\\w)`, 'g');
     text = text.replace(name, '<test>');
   }
   for (const rule of RULES) {

@@ -357,3 +357,34 @@ test('clusters with the same minutes go by their lost runs (design 6.4)', () => 
     [T(5), T(6)],
   ]);
 });
+
+test('a collision here leaves the other environments comparable (design 2.6)', () => {
+  const elsewhere = (environment: string, runs: Run[]): History => {
+    const made = history(runs);
+    const jobKey = { ...made.jobKey, environment };
+    const records = made.records.map((r) => ({ ...r, key: { ...r.key, jobKey } }));
+    return { ...made, jobKey, records };
+  };
+  const failing = [1, 2, 3].map(() => ({ rows: { 6: 'F' } as const }));
+  const others = [elsewhere('windows', failing), elsewhere('macos', passes(3))];
+  const current = [20, 21].map((n) => made(n, { runId: 'now' }));
+  const [windows] = others as [History, History];
+  // This environment is not compared, so one other one has nothing to differ from.
+  expect(report(history(passes(3)), { current, others: [windows] }).environments).toEqual([]);
+  const result = report(history(passes(3)), { current, others });
+  expect(result.warnings).toHaveLength(1);
+  expect(result.environments).toEqual([
+    { id: T(6), environment: 'windows', text: expect.stringContaining('3 of 3') },
+  ]);
+});
+
+test('a collision in one run hides no ambiguity in another (design 1.5)', () => {
+  const shard = (n: number, name: string): Run => ({
+    list: [T(0)],
+    changes: { key: { ...madeRecord(n).record.key, runId: 'sharded', shard: name } },
+  });
+  const collides = [{ runId: 'twice' }, { runId: 'twice' }];
+  const result = report(history([...collides, shard(2, 'a'), shard(3, 'b')]));
+  expect(result.warnings).toHaveLength(1);
+  expect(result.ambiguous).toEqual([T(0)]);
+});

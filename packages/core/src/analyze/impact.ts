@@ -126,9 +126,9 @@ function costs(
       }
       for (const row of rowsOf(record)) {
         if (row.kind !== 'attempts') continue;
-        // Two passes mean that the test was repeated on purpose, not retried (design 3.5).
-        const passes = row.attempts.filter((a) => a.outcome === 'passed').length;
-        if (!row.attempts.some(isFailure) || passes !== 1) continue;
+        // A retry stops at the first pass. Anything after it was repeated on purpose (design 3.5).
+        const firstPass = row.attempts.findIndex((a) => a.outcome === 'passed');
+        if (!row.attempts.some(isFailure) || firstPass !== row.attempts.length - 1) continue;
         const total = totals.get(current(list[row.test] as string));
         if (!total) continue;
         const { ms, estimated } = retryTime(row);

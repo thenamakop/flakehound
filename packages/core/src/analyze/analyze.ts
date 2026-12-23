@@ -208,11 +208,13 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
           lostRuns(b) - lostRuns(a) ||
           compare(a.id, b.id),
       ),
-    // Colliding records are compared for nothing (design 2.6).
-    environments: (own.collisions.length > 0
-      ? []
-      : [...environmentDependent([history, ...others], { settings, aliases })]
-    )
+    environments: [
+      // Colliding records are compared for nothing (design 2.6). The other environments still are.
+      ...environmentDependent(
+        [own.collisions.length > 0 ? { ...history, records: [] } : history, ...others],
+        { settings, aliases },
+      ),
+    ]
       .filter(([id]) => !own.observed.ambiguous.has(id))
       .sort(([a], [b]) => compare(a, b))
       .map(([id, message]) => ({ id, ...message })),

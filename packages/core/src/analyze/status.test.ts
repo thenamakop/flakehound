@@ -163,6 +163,12 @@ describe('drift (design 2.5)', () => {
     expect(of([image('F', '1'), image('P', '1')]).changedWithDrift).toBe(false);
   });
 
+  test('the fact is left out when another pair is comparable, in either order', () => {
+    const [one, two, failed] = [image('P', '1'), image('P', '2'), image('F', '1')];
+    expect(of([one, two, failed]).changedWithDrift).toBe(false);
+    expect(of([two, one, failed]).changedWithDrift).toBe(false);
+  });
+
   test.each<[string, (string | Run)[], boolean]>([
     ['the same image on both sides', [image('F', '1'), image('P', '1')], true],
     ['no image on one side', [image('F', '1'), image('P', null)], false],
