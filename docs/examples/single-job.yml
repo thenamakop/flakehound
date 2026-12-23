@@ -1,0 +1,31 @@
+# One job runs the tests, so one step does everything.
+# Replace <full commit SHA> with the commit of the release that you use.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A nightly run of the same code is what shows that a test is flaky.
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read # the code, and the commit of a history on a private repository
+  actions: read # earlier histories, and the start of the job
+  pull-requests: write # the comment
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx vitest run --reporter=default --reporter=junit --outputFile=junit.xml
+      # Also after failed tests: those are the runs that say the most.
+      - uses: thenamakop/flakeverdict@<full commit SHA>
+        if: ${{ !cancelled() }}
+        with:
+          reports: junit.xml

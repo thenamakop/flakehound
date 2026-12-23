@@ -1,0 +1,28 @@
+# The committed bundle of the Action must be what a build of this commit makes.
+name: Check dist
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  check-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: No difference to the committed bundle
+        run: |
+          git status --porcelain -- action/dist
+          test -z "$(git status --porcelain -- action/dist)"

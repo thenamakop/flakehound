@@ -1,0 +1,45 @@
+# Quarantine: a job with only quarantined failures passes. The entries are read from the base
+# branch, never from the change that is being tested.
+# Replace <full commit SHA> with the commit of the release that you use.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A nightly run of the same code is what shows that a test is flaky.
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci
+      # With the base commit here, gate reads it with git and asks the API for nothing more.
+      - if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+      - id: test
+        continue-on-error: true # gate decides how the job ends
+        run: npx vitest run --reporter=default --reporter=junit --outputFile=junit.xml
+      - uses: thenamakop/flakeverdict@<full commit SHA>
+        if: ${{ !cancelled() }}
+        with:
+          mode: gate
+          reports: junit.xml
+          test-outcome: ${{ steps.test.outcome }}
+      # History and the comment. It never turns a run red or green.
+      - uses: thenamakop/flakeverdict@<full commit SHA>
+        if: ${{ !cancelled() }}
+        with:
+          reports: junit.xml

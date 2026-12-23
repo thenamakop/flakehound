@@ -203,6 +203,9 @@ importers:
       archiver:
         specifier: 7.0.1
         version: 7.0.1(bare-buffer@3.7.4)
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   packages/cli:
     devDependencies:

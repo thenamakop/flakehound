@@ -1,0 +1,51 @@
+# A matrix: the test jobs only upload their results, and one job after them reads the history
+# once, writes one summary and one comment, and saves the history.
+# Replace <full commit SHA> with the commit of the release that you use.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A nightly run of the same code is what shows that a test is flaky.
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx vitest run --reporter=default --reporter=junit --outputFile=junit.xml
+      - uses: thenamakop/flakeverdict@<full commit SHA>
+        if: ${{ !cancelled() }}
+        with:
+          mode: collect
+          reports: junit.xml
+          environment: ${{ toJSON(matrix) }}
+
+  report:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: thenamakop/flakeverdict@<full commit SHA>
+        with:
+          mode: report
