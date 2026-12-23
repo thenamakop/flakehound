@@ -112,6 +112,11 @@ export const HEAD = 'ffac537e6cbbf934b08745a378932722df287a53';
 export function fakeGitHub({ commits = [HEAD], runs = [], job, fail, comments = [] }: Repo) {
   const requests: string[] = [];
   const zips: FakeArtifact[] = [];
+  /** As on GitHub, an artifact keeps its id from one listing to the next. */
+  const idOf = (artifact: FakeArtifact) => {
+    const at = zips.indexOf(artifact);
+    return at < 0 ? zips.push(artifact) - 1 : at;
+  };
   const whole = (run: FakeRun): Run => ({
     event: 'push',
     head_branch: 'master',
@@ -158,7 +163,7 @@ export function fakeGitHub({ commits = [HEAD], runs = [], job, fail, comments = 
       return json({
         total_count: found.length,
         artifacts: found.map((artifact) => ({
-          id: zips.push(artifact) - 1,
+          id: idOf(artifact),
           name: artifact.name,
           expired: artifact.expired ?? false,
           created_at: artifact.createdAt ?? '2026-12-23T00:00:00Z',

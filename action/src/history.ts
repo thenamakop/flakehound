@@ -75,6 +75,8 @@ export interface SearchOptions {
   generation: number;
   /** `history-max-size`. */
   maxBytes: number;
+  /** The files of artifacts that are read already, by artifact id and then job key. */
+  read?: SentRecords['files'];
 }
 
 const listArtifacts = async (api: Api, context: Context, run: string | number) => {
@@ -114,7 +116,7 @@ export async function searchHistories(
   api: Api,
   context: Context,
   jobKeys: readonly JobKey[],
-  { generation, maxBytes }: SearchOptions,
+  { generation, maxBytes, read }: SearchOptions,
 ): Promise<Search> {
   const search: Search = {
     found: new Map(
@@ -156,6 +158,8 @@ export async function searchHistories(
 
   /** The wanted files of one artifact, by key name. */
   async function files(artifact: Artifact, wanted: (key: string) => boolean) {
+    const known = read?.get(artifact.id);
+    if (known) return new Map([...known].filter(([key]) => wanted(key)));
     const limit = 4 * maxBytes;
     const zip = await api.download(
       `/repos/${context.repository}/actions/artifacts/${artifact.id}/zip`,
@@ -579,6 +583,11 @@ export interface SentRecords {
   unread: number;
   /** One of them was refused for a missing permission. */
   denied: boolean;
+  /**
+   * What was read, by artifact id and then job key, so that the history search asks for none of it
+   * again. An artifact that could not be read has no files: it is counted already.
+   */
+  files: Map<number, Map<string, string>>;
 }
 
 /**
@@ -596,14 +605,18 @@ export async function sentRecords(
     return name.attempt <= context.runAttempt;
   });
 
+  const files: SentRecords['files'] = new Map();
   async function read(artifact: Artifact) {
     const name = parseName(artifact.name);
+    files.set(artifact.id, new Map());
     const zip = await api.download(
       `/repos/${context.repository}/actions/artifacts/${artifact.id}/zip`,
       4 * maxBytes,
     );
     const content = readZip(zip, (file) => file === `${name?.key}.ndjson`, 4 * maxBytes);
-    const read = readHistory(content.get(`${name?.key}.ndjson`) ?? '', { generation });
+    const text = content.get(`${name?.key}.ndjson`) ?? '';
+    files.set(artifact.id, new Map([[name?.key ?? '', text]]));
+    const read = readHistory(text, { generation });
     if (!('history' in read) || keyName(read.history.jobKey) !== name?.key) {
       throw new Error('skipped' in read ? read.skipped : 'it is of another job');
     }
@@ -648,5 +661,6 @@ export async function sentRecords(
     warnings: [...warnings],
     unread,
     denied,
+    files,
   };
 }

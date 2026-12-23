@@ -264,7 +264,7 @@ describe('mode: collect and mode: report', () => {
     expect(summary).toContain('results from 2 test jobs');
     // Node 22 still fails. Node 24 passed this time, after it had failed: that is flaky.
     expect(outputs['failed-tests']).toBe('1');
-    expect(summary).toContain('flaky');
+    expect(summary).toContain('flaky on this commit');
   });
 
   test('a record of this run is not judged against itself', async () => {
@@ -396,6 +396,45 @@ describe('the results of a large matrix', () => {
       `the results of the test jobs could not be read: GitHub answered ${status}`,
     );
     expect(said.includes('actions: read')).toBe(permission);
+  });
+});
+
+describe('a re-run of one job of a matrix', () => {
+  const zips = (asked: string[]) => asked.filter((path) => path.endsWith('/zip'));
+  const testJobs = async (count: number, id: number) => {
+    for (let i = 0; i < count; i++) await collect(String(i), { id });
+  };
+  beforeEach(() => vi.stubEnv('PATH', ''));
+
+  test.each([
+    { jobs: 24, delayMs: 220 },
+    { jobs: 60, delayMs: 100 },
+  ])(
+    '$jobs test jobs at $delayMs ms: no record is downloaded twice',
+    async ({ jobs, delayMs }) => {
+      await testJobs(jobs, 1);
+      await report({ id: 1 });
+      await testJobs(jobs, 2);
+      await collect('0', { id: 2, attempt: 2 });
+      const { outputs, summary, asked } = await report({ id: 2, attempt: 2, delayMs });
+      expect(outputs.history).toBe('saved');
+      expect(summary).toMatch(/history: .* 2 runs/);
+      // Each record of this run, and the history of the run before it.
+      expect(new Set(zips(asked)).size).toBe(zips(asked).length);
+      expect(zips(asked)).toHaveLength(jobs + 2);
+    },
+    60_000,
+  );
+
+  test('the history that an earlier report job of this run saved is still read', async () => {
+    await testJobs(2, 1);
+    await report({ id: 1 });
+    await testJobs(2, 2);
+    await report({ id: 2 });
+    await collect('0', { id: 2, attempt: 2 });
+    const { asked } = await report({ id: 2, attempt: 2 });
+    // 3 records, the history of attempt 1 and that of the run before.
+    expect(zips(asked)).toHaveLength(5);
   });
 });
 

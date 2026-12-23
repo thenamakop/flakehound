@@ -383,7 +383,7 @@ export async function report(step: Step): Promise<void> {
     api,
     context,
     ordered.map((group) => group.jobKey),
-    options,
+    { ...options, read: sent.files },
   );
   const judged = ordered.map(({ jobKey, records }) =>
     judge(step, search, jobKey, records, records),
