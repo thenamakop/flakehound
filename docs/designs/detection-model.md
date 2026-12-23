@@ -202,7 +202,7 @@ interface RunKey {
 }
 ```
 
-**Environment.** The user passes `environment: ${{ toJSON(matrix) }}`. flakehound removes the shard keys, sorts the remaining keys and uses the resulting JSON text. Without the input, or if nothing is left after removal, it uses the operating system and architecture. The `environment-key` setting replaces the default, and an ignore list removes more keys.
+**Environment.** The user passes `environment: ${{ toJSON(matrix) }}`. flakehound removes the shard keys, sorts the remaining keys and uses the resulting JSON text. Without the input, or if nothing is left after removal, it uses the operating system and architecture.
 
 **Workflow and job.** `workflow` is the file path in `GITHUB_WORKFLOW_REF`, without the repository and the ref. `job` is `GITHUB_JOB`, which is the job's id in the file and not its display name. Renaming the file or the job id, or changing a matrix value, gives a new job key and a new history (section 8.8).
 
@@ -1158,6 +1158,8 @@ Measured with 10,000 tests and 200 runs, with 100 tests that fail 5% of the time
 4. it is a run of the same workflow;
 5. its commit is on the default branch now.
 
+For condition 5, the last 100 commits of the default branch are the fast path, with one request per search. A run that meets the other four conditions and whose commit is not among them is checked with the [compare API](https://docs.github.com/en/rest/commits/commits#compare-two-commits), which says whether the commit is an ancestor of the default branch. At most 5 runs are checked this way in one search, inside the time limit of section 10.4. A run that is not checked, or whose check fails, is not trusted.
+
 The records in the file get two more checks:
 
 * **A record of the run that uploaded the file must have that run's commit.** Otherwise it is dropped. A manual or nightly run can check out another branch, and its results don't belong in this history. The Action also leaves such a run out when it writes, and says so.
@@ -1300,7 +1302,7 @@ History problems never fail a job, and flakehound always says what happened:
 | Problem | What happens |
 | --- | --- |
 | No history found | "no history yet" on a first run. Otherwise "no trusted run in the last 14 days, starting fresh" |
-| No history for this job, but other jobs of the workflow have one | "no history for job 'unit-tests'; the workflow has history for 'test'. Was the job renamed, or a matrix value changed?" `doctor` shows the same |
+| No history for this job, but other jobs of the workflow have one | "no history for job 'unit-tests'; the workflow has history for 'test'. Was the job renamed, or a matrix value changed?" Only the Action can say this: `doctor` can't see artifacts |
 | The upload fails, for example because the artifact storage is full | "history was not saved: <reason>". The next run continues from an older copy |
 | One file is damaged or too large to read safely | It is skipped with a warning, and the other files are used |
 | A file has a newer format version | It is skipped: "history was written by a newer flakehound; update this one". This run uploads a record-only file, so an old version never replaces newer data. After a downgrade, history stays off until the version is raised again or the generation is changed |
@@ -1437,8 +1439,8 @@ Test names are shown everywhere. A name that contains a secret will be published
 | Feature | Permission |
 | --- | --- |
 | Job summary | None |
-| Reading history, and the start time of the job for `gate` | `actions: read` |
-| Reading `.flakehound/` from a merged commit (section 9.6) | `contents: read` |
+| Reading history, and the start time of the job | `actions: read` |
+| Checking the commit of a history (section 8.3) on a private repository, and reading `.flakehound/` from a merged commit (section 9.6) | `contents: read` |
 | Pull request comment | `pull-requests: write` |
 
 * Each feature that lacks its permission is turned off with a message that names the permission. The rest keeps working.
@@ -1446,6 +1448,7 @@ Test names are shown everywhere. A name that contains a secret will be published
 * **Pull requests from forks** get a read-only token. flakehound then writes only the job summary and says why there is no comment.
 * **`pull_request_target` is not supported.** The Action stops with a warning, because this event gives untrusted code a chance to run with write access. A step with `mode: gate` fails instead.
 * **Editing a comment.** flakehound changes only a comment that has its hidden marker and was written by the account that the token belongs to. Anyone can write a comment that contains the marker.
+* **The marker** is `<!-- flakehound:v1 <hash> -->`. The hash is made from the workflow file and the job id; in `report` mode, those of the report job. Two workflows on one pull request therefore keep two comments, each updated on its own. The environment is not part of it, so matrix jobs without a report job share one comment (section 10.4).
 
 ### 9.6 Commands and settings
 
@@ -1600,28 +1603,28 @@ The downloads are 5 × 0.72 MB = 3.6 MB for one job, and 20 × 1.75 MB = 35 MB w
 
 | Environments | Shards | Requests per job | Requests per run | Runs per hour at 1,000 requests | With one report job |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | 19 | 19 | 52 | 55 |
-| 1 | 4 | 34 | 136 | 7 | 55 |
-| 6 | 1 | 24 | 144 | 6 | 55 |
-| 6 | 4 | 39 | 936 | 1 | 55 |
+| 1 | 1 | 20 | 20 | 50 | 52 |
+| 1 | 4 | 35 | 140 | 7 | 45 |
+| 6 | 1 | 25 | 150 | 6 | 41 |
+| 6 | 4 | 40 | 960 | 1 | 23 |
 
-This is the usual case. A re-run adds one request to list its earlier attempts. The first run in a new project adds up to 15, because it looks at 20 runs instead of 5.
+This is the usual case. Each count includes one request for the start of the job, which gives the duration of the job and a time from GitHub's clock. A re-run adds one request to list its earlier attempts. The first run in a new project adds up to 15, because it looks at 20 runs instead of 5. A search adds up to 5 more when trusted runs have commits that are not among the last 100 of the default branch (section 8.3). The comment also needs one GraphQL query, which has a limit of its own.
 
 With 6 environments and 4 shards, one run per hour would use almost the whole limit, and other actions in the repository share it. Reaching the limit is safe, because jobs fall back to record-only files, but history would hardly ever be read. There are therefore two ways to set up the Action:
 
 | Project | Setup |
 | --- | --- |
-| One job (quickstart) | The flakehound step does everything |
+| One job (quickstart) | The flakehound step does everything (`mode: full`, the default) |
 | Matrix or shards (recommended there, on its own docs page) | Each test job runs flakehound with `mode: collect`, which only uploads its record-only file. One final job with `mode: report` reads the history once, merges all records, writes one summary and one comment, and uploads one artifact with a history file for each job key |
 
-The final job needs 18 requests per run whatever the matrix size, which allows the 55 runs per hour in the last column. `gate` comes on top of that. The matrix setup also stops matrix jobs from overwriting each other's comment, and shards no longer multiply the storage in section 8.7. The cost is one more job in the workflow file, and results that appear only when all test jobs have finished.
+The final job needs 18 requests per run whatever the matrix size, and each test job needs one, for its own start time. That gives the last column. `gate` comes on top of that. The matrix setup also stops matrix jobs from overwriting each other's comment, and shards no longer multiply the storage in section 8.7. The cost is one more job in the workflow file, and results that appear only when all test jobs have finished.
 
 **`gate` stays in each test job,** because it needs that job's own result. It needs `.flakehound/` from the commit that section 9.6 names:
 
 1. If the checkout contains that commit, it reads the files from git. This costs no request.
 2. Otherwise it uses the API, with 2 requests per job.
 
-`gate` asks only when a test failed. If every failure is quarantined, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, that makes 90 requests per run, or 11 runs per hour. With the base commit in the checkout it is 42 requests, or 23 runs per hour.
+`gate` asks only when a test failed. If every failure is quarantined, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, that makes 114 requests per run, or 8 runs per hour. With the base commit in the checkout it is 66 requests, or 15 runs per hour.
 
 `gate` uses the commit id from the pull request event and not the name `origin/<base>`. Tests that ran earlier in the same job can move a branch name in the checkout, but with `GIT_NO_REPLACE_OBJECTS=1` they can't change what a commit id shows. `actions/checkout` fetches [only one commit by default](https://github.com/actions/checkout#readme), so the docs page shows how to fetch the base commit too.
 
@@ -1719,7 +1722,7 @@ A report that is older than the start time is rejected. Freshness matters on sel
 
 * **Clocks.** The start time of the job comes from GitHub's clock, and the time of the file from the runner's. The Action compares the two clocks, using the `Date` header of the same API response, and corrects the difference.
 * **Limit of the Action.** It proves only that the file was written during this job. A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh. Running the command through `gate` has no such gap.
-* **Phase 5 checks** that a job can find its own entry in the API through [`job.check_run_id`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context). If it can't, freshness counts as not proven.
+* **The job's own entry.** The Action finds it through [`job.check_run_id`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context), which it takes, with the job status, from the input `job-context` (default `${{ job.check_run_id }} ${{ job.status }}`). If the id is missing, or the API has no such job, freshness counts as not proven. **Phase 5 checks** this in a real run.
 
 The table below refers to four rules:
 
@@ -1836,7 +1839,7 @@ History problems never change an exit code:
 | No test failed, but a retry absorbed a flaky failure | Write one | Update it |
 | Everything passed | Write nothing | Replace its text with one line: "all tests passing in the latest run" |
 
-A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. Otherwise an existing comment is left as it is.
+A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is.
 
 Each comment names the commit and the run it describes. If an update fails, the old comment could be wrong, so the job summary starts with a warning: "the pull request comment could not be updated; it still describes commit ffac537".
 
@@ -1860,7 +1863,7 @@ These are accepted, and the user documentation lists them:
 
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakehound gate -- <test command>` does not have this gap and is recommended.
-* **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 11 runs per hour on pull requests, or 23 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
+* **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 8 runs per hour on pull requests, or 15 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
 * **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
 * **Git LFS set up only in the repository** (`git lfs install --local`). When flakehound asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
 
@@ -1875,6 +1878,7 @@ These are entries for the roadmap:
 | `--git` mode: check whether a test or its imports changed between two results | 6.2 | It was meant to keep real regressions from looking like flakiness. Counting failure streaks (section 4.5) already does most of that, because a bug and its fix make only one streak |
 | Order-dependence hint: a test that fails only when the full suite runs | 6.7 | It needs runs of single tests, and `rerun` can't do that for every runner |
 | History on other CI systems, such as GitLab or Jenkins | 2 | flakehound can't check there which runs to trust. Single reports, `rerun` and `gate --base` work anywhere. Results saved with `--history` count as local, so two CI runs of one commit are never compared. The docs say so |
+| Settings for the environment: an `environment-key` that replaces the default, and a list of further matrix keys to ignore | none | The `environment` input already names the environment, and nobody has needed more |
 
 ### 12.2 Carried over from section 7 of the plan
 
