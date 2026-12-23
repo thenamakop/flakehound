@@ -323,3 +323,13 @@ test('an outage of another group stays transient, though the test is also in a r
   ]);
   expect(of(result, 0).states).toEqual(['recurring', 'recurring', 'recurring', 'transient']);
 });
+
+test('an earlier failure that passed on a retry does not confirm a later one', () => {
+  const failing = range(0, 8);
+  const result = analyzed([
+    { failing: all(failing, 'FP'), commit: 'x' },
+    { failing: all(failing), commit: 'x' },
+  ]);
+  expect(new Set(result.massFailures[1]?.states.values())).toEqual(new Set(['unsettled']));
+  expect(result.tests.filter((t) => t.status === 'flaky')).toEqual([]);
+});

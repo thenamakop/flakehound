@@ -284,7 +284,7 @@ Two records with the same `recordId` are copies of one record, and one is droppe
 
 For colliding records:
 
-* **One collision is enough for the whole raw window.** No record of that job key is compared, for flakiness or anything else, and none adds to a status. Checking only the colliding records is not enough: if one of two matrix jobs is cancelled, its partner leaves a record that looks normal but may come from the other environment.
+* **One collision is enough for the whole raw window,** and the current run counts. No record of that job key is compared, for flakiness or anything else, and none adds to a status. Checking only the colliding records is not enough: if one of two matrix jobs is cancelled, its partner leaves a record that looks normal but may come from the other environment.
 * Their failures are still shown, and still count as failures.
 * flakehound prints a warning with the fix:
 
@@ -567,7 +567,7 @@ A mass failure is **unsettled**, **transient** or **confirmed**. Each failed tes
 | Results of that test | The failure is |
 | --- | --- |
 | It passed on the same commit in the same record or a later one, such as a runner retry or a re-run | **Transient**. It is not evidence and not in the sample |
-| It has not passed on that commit since, and it failed in another record: a re-run, another run of the commit, or a later commit without a pass in between | **Confirmed**. It counts as a normal failure |
+| It has not passed on that commit since, and it failed in another record without passing there: a re-run, another run of the commit, or a later commit without a pass in between | **Confirmed**. It counts as a normal failure |
 | Anything else | **Unsettled**. It counts as neither pass nor fail |
 
 **A failed runner retry is not a second failure.** It runs seconds later, while the outage may still be going on. Only another record counts. The result can change when a new record arrives: if a re-run during the outage fails too and a third attempt passes, the failures become transient.
@@ -889,13 +889,13 @@ A failed run is **lost to flakiness** when both of these hold:
 * the runner reported at least one test as failed (`reported`, section 2.2);
 * every test it reported as failed is now `flaky` or `suspect`, and there are no run problems.
 
-A failure is **absorbed** when the test passed on a runner retry in a run that was not lost. The job did not have to run again, but the failed attempt still took time. The row also shows "8 failures absorbed by retries".
+A failure is **absorbed** when the test passed on a runner retry in a run that was not lost. A test with two or more passes beside its failure was repeated on purpose (section 3.5), and nothing was absorbed. The job did not have to run again, but the failed attempt still took time. The row also shows "8 failures absorbed by retries".
 
 A run that also had a real failure would have been red anyway, so no test is charged its job time. The time of the retries in it still counts: it was spent whatever else failed, and nothing is counted twice.
 
 A record with a transient or unsettled mass failure costs nothing. An outage is not the test's fault.
 
-Shards of one run attempt are judged together: a real failure or a run problem in any of them means that none was lost to flakiness. In a lost run, the job of each shard that failed is charged.
+Shards of one run attempt are judged together: a real failure, a run problem or no results at all in any of them means that none was lost to flakiness. In a lost run, the job of each shard that failed is charged.
 
 ### 6.3 Formula
 
@@ -988,10 +988,10 @@ More than one line is needed because the first line can say very little. A Jest 
 | Date with a time, or a time of day | `<time>` |
 | Temporary path | `<tmp>` |
 | Memory address (`0x` and any number of digits) | `<addr>` |
-| Any other absolute path | `<path>/` and the file name |
-| Line and column after a file name | `:<line>` |
+| Any other absolute path, also written as a `file://` address | `<path>/` and the file name |
+| Line and column after a file name, which ends in a known source or data extension | `:<line>` |
 | 12 to 64 hexadecimal digits with at least one letter and one digit, such as a commit id | `<hex>` |
-| A number with a unit such as `ms` or `MB`, or a whole number of 4 digits or more | `<n>` |
+| A number with a unit such as `ms` or `MB`, or a whole number of 4 digits or more that follows no letter (`TS2304` is kept) | `<n>` |
 
 | Failure | Text that is hashed |
 | --- | --- |
@@ -1008,6 +1008,8 @@ More than one line is needed because the first line can say very little. A Jest 
 | `expected 500 to be 200` | `expected 500 to be 200` | `b27a7e42ca964b09` |
 | `expected �[31m500�[39m to be �[32m200�[39m` | `expected 500 to be 200` | `b27a7e42ca964b09` |
 | `expected #x1B[31m500#x1B[39m to be #x1B[32m200#x1B[39m` (pytest) | `expected 500 to be 200` | `b27a7e42ca964b09` |
+
+This holds for failure text of up to 4,096 characters. Longer text is cut before the codes are removed, so that a job past its text allowance gives the same fingerprint (section 9.2). A Windows path with a space in a folder name is not recognized and stays as it is.
 
 Only the fingerprint ignores the codes. Reports and comments show the text as it is, escaped, so nothing is hidden.
 

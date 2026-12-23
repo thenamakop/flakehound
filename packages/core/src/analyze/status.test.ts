@@ -138,6 +138,37 @@ test('the numbers behind a status', () => {
     date: '2026-12-01T01:01:00.000Z',
     fingerprints: [{ fingerprint: 'fp-F', rules: 1 }],
     passesSince: 20,
+    // Two runs, and no runner image recorded on either.
+    driftChecked: false,
+  });
+});
+
+test('the longest failure streak is kept, for the failure rate of design 5.3', () => {
+  expect(of(run('FFFPPFPF')).longestStreak).toBe(3);
+  expect(of(run('PPP')).longestStreak).toBe(0);
+});
+
+describe('drift (design 2.5)', () => {
+  const image = (r: string, runnerImage: string | null): Run => ({
+    r,
+    commit: 'same',
+    changes: { drift: { runnerImage, fingerprint: null } },
+  });
+
+  test('a pass and a failure on two images say so and are no evidence', () => {
+    expect(of([image('F', '1'), image('P', '2')])).toMatchObject({
+      evidence: null,
+      changedWithDrift: true,
+    });
+    expect(of([image('F', '1'), image('P', '1')]).changedWithDrift).toBe(false);
+  });
+
+  test.each<[string, (string | Run)[], boolean]>([
+    ['the same image on both sides', [image('F', '1'), image('P', '1')], true],
+    ['no image on one side', [image('F', '1'), image('P', null)], false],
+    ['one record with a retry', ['FP'], true],
+  ])('drift checked, or not, in evidence from %s', (_case, runs, driftChecked) => {
+    expect(of(runs).evidence).toMatchObject({ driftChecked });
   });
 });
 

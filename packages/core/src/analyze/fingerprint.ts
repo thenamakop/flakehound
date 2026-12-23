@@ -67,7 +67,13 @@ export const RULES: readonly Rule[] = [
     pattern: /(?:\b[a-z]:[\\/]|(?<![\w:/\\>.<-])\/)(?:[^\s\\/:"'<>|()]+[\\/])+/gi,
     replace: '<path>/',
   },
-  { name: 'line and column', pattern: /(\.[a-z]\w*|<tmp>):\d+(?::\d+)?/gi, replace: '$1:<line>' },
+  {
+    // A file name ends in a known extension, so that `status.code:404` keeps its number.
+    name: 'line and column',
+    pattern:
+      /(\.(?:c|cc|cjs|clj|cpp|cs|css|cts|dart|erb|erl|ex|exs|feature|fs|go|h|hpp|hs|html|java|js|json|jsx|kt|kts|lua|mjs|ml|mts|nim|php|pl|ps1|py|rb|rs|scala|sh|sol|sql|svelte|swift|toml|ts|tsx|vue|xml|yaml|yml|zig)\b|<tmp>):\d+(?::\d+)?/gi,
+    replace: '$1:<line>',
+  },
   {
     name: 'hexadecimal',
     pattern: /\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{12,64}\b/gi,
@@ -76,7 +82,8 @@ export const RULES: readonly Rule[] = [
   {
     name: 'number',
     pattern:
-      /\b\d+(?:\.\d+)? ?(?:ns|us|µs|ms|s|KB|MB|GB|KiB|MiB|GiB)\b|(?<!\d|\d\.)\d{4,}(?!\.?\d)/g,
+      // A whole number follows no letter: `TS2304` is an error code.
+      /\b\d+(?:\.\d+)? ?(?:ns|us|µs|ms|s|KB|MB|GB|KiB|MiB|GiB)\b|(?<![A-Za-z\d]|\d\.)\d{4,}(?!\.?\d)/g,
     replace: '<n>',
   },
 ];
@@ -114,13 +121,16 @@ function cut(text: string, hasType: boolean): string {
 /** The text that is hashed, or null when the failure says nothing. */
 export function fingerprintText(failure: Failure, options: FingerprintOptions = {}): string | null {
   let text = cut(chosen(failure).replace(COLORS, ''), failure.type !== '');
+  // `file:///home/x` is the path `/home/x`, and `file:///C:/x` is `C:/x`.
+  text = text.replace(/\bfile:\/\/(?:\/(?=[a-z]:[\\/])|(?=\/))/gi, '');
   const dir = options.checkoutDir?.replace(/[\\/]+$/, '');
   if (dir) {
     const either = literal(dir).replace(/\\\\|\//g, '[\\\\/]');
     text = text.replace(new RegExp(`(?<![\\w./\\\\-])${either}[\\\\/]`, 'g'), '');
   }
   if (options.testName) {
-    const name = new RegExp(`(?<!\\w)${literal(options.testName)}(?!\\w)`, 'g');
+    // Not inside a path: a test named `tmp` must leave `/tmp/abc` to the path rules.
+    const name = new RegExp(`(?<![\\w\\\\/])${literal(options.testName)}(?![\\w\\\\/])`, 'g');
     text = text.replace(name, '<test>');
   }
   for (const rule of RULES) {

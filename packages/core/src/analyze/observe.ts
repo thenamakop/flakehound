@@ -48,11 +48,11 @@ export function observe(history: History, aliases: readonly Alias[] = []): Obser
     if (!list) throw new Error(`the history has no test list ${record.tests.testList}`);
     const rows = new Map<number, Row>(record.tests.rows.map((row) => [row.test, row]));
     // One id twice in a run attempt is possible only across shards, or through an alias.
-    // Colliding records follow their own rule instead.
-    const several = (sharing.get(runAttemptKey(record)) ?? 0) > 1 && warnings.length === 0;
-    const check = several || aliases.length > 0;
-    const inRun = check ? (found.get(runAttemptKey(record)) ?? new Set<string>()) : null;
-    if (inRun) found.set(runAttemptKey(record), inRun);
+    const several = (sharing.get(runAttemptKey(record)) ?? 0) > 1;
+    // Colliding records follow their own rule, so each of them is looked at alone (design 1.5).
+    const scope = warnings.length === 0 ? runAttemptKey(record) : record.recordId;
+    const inRun = several || aliases.length > 0 ? (found.get(scope) ?? new Set<string>()) : null;
+    if (inRun) found.set(scope, inRun);
 
     list.forEach((stored, position) => {
       const id = current(stored);

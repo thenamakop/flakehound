@@ -20,6 +20,11 @@ export interface Evidence {
   fingerprints: StoredFingerprint[];
   /** Passes in a row since then. */
   passesSince: number;
+  /**
+   * False when a drift value is missing on one side of the pair that gave the latest evidence
+   * (design 2.5). Null for evidence from the old counts, which don't hold it.
+   */
+  driftChecked: boolean | null;
 }
 
 export interface TestStatus {
@@ -34,6 +39,10 @@ export interface TestStatus {
   failures: number;
   /** Separate series of failures in the sample. */
   streaks: number;
+  /** The most failures in a row. A rate is not shown from 3 (design 5.3). */
+  longestStreak: number;
+  /** A pass and a failure on the same code, but not the same runner image or environment. */
+  changedWithDrift: boolean;
   passesInARow: number;
   failuresInARow: number;
   /** Further passes in a row until the test could be called stable. */
@@ -123,6 +132,7 @@ export function statusOf(
           date: kept.date,
           fingerprints: [{ fingerprint: kept.fingerprint, rules: kept.rules }],
           passesSince: kept.passes,
+          driftChecked: null,
         }
       : null;
   // Evidence from the old counts: only results after it can add to it or end it.
@@ -130,6 +140,8 @@ export function statusOf(
   let passes = 0;
   let failures = 0;
   let streaks = 0;
+  let longestStreak = 0;
+  let changedWithDrift = false;
   let passesInARow = 0;
   let failuresInARow = 0;
   const failedAt: number[] = [];
@@ -156,6 +168,7 @@ export function statusOf(
       failures++;
       if (failuresInARow === 0) streaks++;
       failuresInARow++;
+      longestStreak = Math.max(longestStreak, failuresInARow);
       passesInARow = 0;
       failedAt.push(one.at);
       lastFailure = failuresOf(one)[0] ?? null;
@@ -169,12 +182,18 @@ export function statusOf(
     // A pass and a failure that may be compared: in this record, or with an earlier one.
     const found: StoredFingerprint[] = [];
     let paired = mine.length > 0 && hasPass;
+    // A retry inside one record ran on one machine.
+    let driftChecked = paired;
     const group = groupOf(record);
     if (group !== null) {
       const before = groups.get(group) ?? { passes: [], fails: [] };
       groups.set(group, before);
-      const definitive = (at: number) =>
-        compareRecords(observed.records[at] as RunRecord, record).use === 'definitive';
+      const definitive = (at: number) => {
+        const compared = compareRecords(observed.records[at] as RunRecord, record);
+        if (compared.use === 'statistics' && compared.fact) changedWithDrift = true;
+        if (compared.use === 'definitive' && compared.driftChecked) driftChecked = true;
+        return compared.use === 'definitive';
+      };
       if (mine.length > 0 && before.passes.some(definitive)) paired = true;
       if (hasPass) {
         // A failure makes evidence once: a further pass on its commit says nothing new, and
@@ -199,6 +218,7 @@ export function statusOf(
         date: record.startedAt,
         fingerprints: distinct([...(evidence?.fingerprints ?? []), ...found]),
         passesSince: 0,
+        driftChecked,
       };
     }
   }
@@ -220,6 +240,8 @@ export function statusOf(
     passes,
     failures,
     streaks,
+    longestStreak,
+    changedWithDrift,
     passesInARow,
     failuresInARow,
     runsNeeded: Math.max(0, enough - passesInARow),
@@ -235,10 +257,13 @@ export function statuses(
     aliases?: readonly Alias[];
     /** Ids that are ambiguous outside this history, such as in the current run (design 1.5). */
     ambiguous?: ReadonlySet<string> | undefined;
+    /** Warnings about records that collide with each other there (design 2.6). */
+    collisions?: readonly string[] | undefined;
   },
 ): Statuses {
   const observed = observe(history, options.aliases);
   for (const id of options.ambiguous ?? []) observed.ambiguous.add(id);
+  observed.collisions = [...new Set([...observed.collisions, ...(options.collisions ?? [])])];
   const mass = massFailures(observed, options.settings);
   // Old counts keep the ids they were written with (design 1.7).
   const old = new Map<string, OldEvidence[]>();

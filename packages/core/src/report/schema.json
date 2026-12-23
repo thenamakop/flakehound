@@ -342,7 +342,7 @@
     "evidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["commit", "date", "fingerprints", "passesSince"],
+      "required": ["commit", "date", "fingerprints", "passesSince", "driftChecked"],
       "properties": {
         "commit": {
           "type": ["string", "null"]
@@ -359,6 +359,9 @@
         "passesSince": {
           "type": "integer",
           "minimum": 0
+        },
+        "driftChecked": {
+          "type": ["boolean", "null"]
         }
       }
     },
@@ -418,6 +421,8 @@
         "passes",
         "failures",
         "streaks",
+        "longestStreak",
+        "changedWithDrift",
         "passesInARow",
         "failuresInARow",
         "runsNeeded",
@@ -453,6 +458,13 @@
         "streaks": {
           "type": "integer",
           "minimum": 0
+        },
+        "longestStreak": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changedWithDrift": {
+          "type": "boolean"
         },
         "passesInARow": {
           "type": "integer",

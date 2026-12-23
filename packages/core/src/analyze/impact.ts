@@ -92,7 +92,8 @@ function costs(
     const shards = positions.map((at) => {
       const record = records[at] as RunRecord;
       const list = listOf(record);
-      if (record.runProblems > 0) unexplained = true;
+      // A shard with no results says as little as one with a run problem.
+      if (record.runProblems > 0 || record.tests.kind === 'none') unexplained = true;
       const failed: string[] = [];
       for (const row of rowsOf(record)) {
         if (row.kind === 'ambiguous' && row.outcomes.some(isFailure)) unexplained = true;
@@ -125,9 +126,9 @@ function costs(
       }
       for (const row of rowsOf(record)) {
         if (row.kind !== 'attempts') continue;
-        if (!row.attempts.some(isFailure) || !row.attempts.some((a) => a.outcome === 'passed')) {
-          continue;
-        }
+        // Two passes mean that the test was repeated on purpose, not retried (design 3.5).
+        const passes = row.attempts.filter((a) => a.outcome === 'passed').length;
+        if (!row.attempts.some(isFailure) || passes !== 1) continue;
         const total = totals.get(current(list[row.test] as string));
         if (!total) continue;
         const { ms, estimated } = retryTime(row);

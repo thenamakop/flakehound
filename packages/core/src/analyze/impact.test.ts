@@ -286,4 +286,25 @@ describe('the shards of one run are one run (design 2.1 and 6.2)', () => {
   test('without one, the job of the failed shard is charged', () => {
     expect(impact([shards([])]).get(ID('A'))).toMatchObject({ lostRuns: 1, minutesPerWeek: 3 });
   });
+
+  test('a shard with no results says that no run was lost', () => {
+    const one = shards([]);
+    const [first, other] = one.history.records as [RunRecord, RunRecord];
+    const unread: RunRecord = { ...other, tests: { kind: 'none', reason: 'unreadable-report' } };
+    const records = [first, unread];
+    const result = impact([{ ...one, history: { ...one.history, records } }]);
+    expect(result.get(ID('A'))).toMatchObject({ lostRuns: 0, minutesPerWeek: 0 });
+  });
+});
+
+// `go test -count=3` repeats a test on purpose (design 3.5). Nothing was absorbed.
+test('a test repeated on purpose that failed once is not an absorbed failure', () => {
+  const repeated: Row = {
+    test: at('E'),
+    kind: 'attempts',
+    attempts: [passed(), passed(), failed(60_000)],
+    reported: 'failed',
+  };
+  const input = scored([{ rows: [repeated, red('R')] }, {}], { E: 'flaky', R: 'broken' });
+  expect(impact([input]).get(ID('E'))).toMatchObject({ absorbed: 0, minutesPerWeek: 0 });
 });

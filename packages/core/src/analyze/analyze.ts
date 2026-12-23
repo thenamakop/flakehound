@@ -94,7 +94,9 @@ const inRunOrder = ({ record: a }: NewRecord, { record: b }: NewRecord): number 
 
 export function analyze(history: History, options: AnalyzeOptions = {}): Report {
   const { aliases = [], branch, pullRequest } = options;
-  const current = [...(options.current ?? [])].sort(inRunOrder);
+  // Two records with one record id are copies of one record (design 2.6).
+  const copies = new Map((options.current ?? []).map((r) => [r.record.recordId, r]));
+  const current = [...copies.values()].sort(inRunOrder);
   const settings = readSettings(options.settings);
   const judged =
     current.length > 0
@@ -105,8 +107,13 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
           ...(pullRequest === undefined ? {} : { pullRequest }),
         })
       : null;
-  // A test that is ambiguous now gets no status either.
-  const own = statuses(history, { settings, aliases, ambiguous: judged?.observed.ambiguous });
+  // What is ambiguous or colliding now counts for the whole window (design 1.5 and 2.6).
+  const own = statuses(history, {
+    settings,
+    aliases,
+    ambiguous: judged?.observed.ambiguous,
+    collisions: judged?.observed.collisions,
+  });
   const others = [...(options.others ?? [])].sort((a, b) =>
     compare(a.jobKey.environment, b.jobKey.environment),
   );
@@ -186,7 +193,11 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
         return { ...cluster, minutesPerWeek: unknown ? null : sum };
       })
       .sort((a, b) => (b.minutesPerWeek ?? -1) - (a.minutesPerWeek ?? -1) || compare(a.id, b.id)),
-    environments: [...environmentDependent([history, ...others], { settings, aliases })]
+    // Colliding records are compared for nothing (design 2.6).
+    environments: (own.collisions.length > 0
+      ? []
+      : [...environmentDependent([history, ...others], { settings, aliases })]
+    )
       .filter(([id]) => !own.observed.ambiguous.has(id))
       .sort(([a], [b]) => compare(a, b))
       .map(([id, message]) => ({ id, ...message })),

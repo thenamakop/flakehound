@@ -43,6 +43,32 @@ describe('the examples of design 7.2', () => {
   });
 });
 
+describe('text that only looks like a path or a number', () => {
+  test.each([
+    ['got status.code:200', 'got status.code:404'],
+    ['error TS2304: not found', 'error TS2322: not found'],
+    ['E11000 duplicate key', 'E13000 duplicate key'],
+  ])('%s is not %s', (one, two) => {
+    expect(print(one)).not.toBe(print(two));
+  });
+
+  test.each([
+    ['file:///home/runner/work/shop/shop/src/a.js', 'src/a.js'],
+    ['file:///home/other/place/a.js', '<path>/a.js'],
+    ['file:///C:/Users/ci/place/a.js', '<path>/a.js'],
+  ])('a file address is read as its path: %s', (address, expected) => {
+    const failed = failure(`cannot find ${address}`);
+    expect(fingerprintText(failed, { checkoutDir: '/home/runner/work/shop/shop' })).toBe(
+      `cannot find ${expected}`,
+    );
+  });
+
+  test('a test named like a directory does not stop the path rules', () => {
+    const failed = failure('cannot open /tmp/abc123/x');
+    expect(fingerprintText(failed, { testName: 'tmp' })).toBe(fingerprintText(failed));
+  });
+});
+
 describe('the other rules', () => {
   test.each([
     ['id 3f2b8c1e-9a4d-4f0e-8b2a-1c3d5e7f9a0b', 'id <uuid>'],

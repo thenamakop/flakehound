@@ -302,3 +302,27 @@ test('clustering only the most costly tests is said in the report', () => {
   expect(result.clusters).toEqual([]);
   expect(result.warnings).toEqual(['clustered 1 of 3 flaky tests']);
 });
+
+test('a current run that collides adds to no status (design 2.6)', () => {
+  const past = history([{ rows: { 0: 'F' }, commit: 'x' }, { commit: 'x' }]);
+  expect(row(report(past), 0)?.status).toBe('flaky');
+  const twice = [20, 21].map((n) => made(n, { rows: { 0: 'F' }, runId: 'now' }));
+  const result = report(past, { current: twice });
+  expect(result.warnings).toHaveLength(1);
+  expect(row(result, 0)).toMatchObject({ status: 'insufficient data', evidence: null });
+});
+
+test('a record given twice is one record (design 2.6)', () => {
+  const one = made(20, { rows: { 6: 'F' }, changes: { runProblems: 1 } });
+  expect(report(busy(), { current: [one, one] })).toEqual(report(busy(), { current: [one] }));
+});
+
+test('colliding records are not ambiguous because an alias exists (design 1.5)', () => {
+  const h = history([{ runId: 'twice' }, { runId: 'twice', rows: { 0: 'F' } }]);
+  const aliases = [{ from: ['x', 'x', 'old'], to: ['x', 'x', 'new'] }] as const;
+  const result = report(h, {
+    aliases: aliases.map(({ from, to }) => ({ from: [...from], to: [...to] })),
+  });
+  expect(result.warnings).toHaveLength(1);
+  expect(result.ambiguous).toEqual([]);
+});
