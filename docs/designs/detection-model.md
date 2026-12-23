@@ -1485,8 +1485,10 @@ Test names are shown everywhere. A name that contains a secret will be published
 | Another CI system, or a local machine | The commit given with `--base <commit>`. Without it, the quarantine counts as empty, and the message says how to add it |
 
 * **From git objects.** If the checkout contains the commit, `gate` uses `git show <commit>:.flakeverdict/...` with `GIT_NO_REPLACE_OBJECTS=1`. Without that setting, a test could run `git replace` and make the same commit show other content. If the checkout doesn't contain it, the API is used (section 10.4).
-* **Before the tests.** `flakeverdict gate -- <command>` fixes the commit id before it starts the command, and reads the files at that point if the checkout contains the commit. If it needs the API, it asks only after a test has failed. That is safe, because the content of a commit id can't change.
-* **If the files can't be read,** the quarantine counts as empty.
+* **Before the tests.** `flakeverdict gate -- <command>` fixes the commit id before it starts the command, and reads the files at that point if the checkout contains the commit. If it needs the API, it asks only after a test has failed, or, with `--fail-on-new-flaky`, after a test passed only on a retry. That is safe, because the content of a commit id can't change.
+* **The rules apply before the match.** `identity.normalize` and `aliases` of that commit decide the ids. Where the files come from the API after the reports were read, the reports are read a second time with them.
+* **If the files can't be read,** the quarantine counts as empty. If one of the two can't be read, neither is used.
+* **A missing file through the API.** GitHub can answer 404 also where the token may not read the repository. The Action therefore takes a 404 as "no such file" only if it can read the commit itself with the same token. Otherwise the message says that the quarantine could not be read, and names `contents: read`. **Phase 5 checks** what a private repository answers.
 * **A re-run uses the same event,** so an entry that was removed in the meantime can still apply until the pull request gets a new commit. Its expiry date still counts.
 
 New entries and aliases therefore count only after they are merged into the base branch. A pull request that targets another unmerged branch uses that branch's entries. This can't reach the default branch, because the pull request to the default branch reads the default branch's own files.
@@ -1638,9 +1640,9 @@ The final job needs 17 requests per run, and one more for each test job, to down
 **`gate` stays in each test job,** because it needs that job's own result. It needs `.flakeverdict/` from the commit that section 9.6 names:
 
 1. If the checkout contains that commit, it reads the files from git. This costs no request.
-2. Otherwise it uses the API, with 2 requests per job.
+2. Otherwise it uses the API: 2 requests per job for the two files, 1 more to read the commit when one of them is not there, and 1 more for the newest commit on another branch than the default.
 
-`gate` asks only when a test failed. If every failure is quarantined, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, that makes 137 requests per run, or 7 runs per hour. With the base commit in the checkout it is 89 requests, or 11 runs per hour.
+`gate` asks only when a test failed, or, with `fail-on-new-flaky`, when a test passed only on a retry. If every failure is quarantined and the test step failed, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, a project without `config.json` makes 161 requests per run, or 6 runs per hour. With the base commit in the checkout it is 89 requests, or 11 runs per hour.
 
 `gate` uses the commit id from the pull request event and not the name `origin/<base>`. Tests that ran earlier in the same job can move a branch name in the checkout, but with `GIT_NO_REPLACE_OBJECTS=1` they can't change what a commit id shows. `actions/checkout` fetches [only one commit by default](https://github.com/actions/checkout#readme), so the docs page shows how to fetch the base commit too.
 
