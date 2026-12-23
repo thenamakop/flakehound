@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import archiver from 'archiver';
 import type { Deps } from './run.js';
+import type { Run } from './trust.js';
 
 /** A zip, written as a stream as `@actions/artifact` writes it. */
 export async function zip(files: Record<string, string>): Promise<Buffer> {
@@ -71,4 +72,93 @@ export function fakeRunner(inputs: Record<string, string> = {}, variables: NodeJ
     outputs,
     summary: () => summary,
   };
+}
+
+export interface FakeArtifact {
+  name: string;
+  files: Record<string, string>;
+  createdAt?: string;
+  expired?: boolean;
+}
+
+export interface FakeRun extends Partial<Run> {
+  id: number;
+  artifacts?: FakeArtifact[];
+}
+
+export interface Repo {
+  /** The default branch, the newest commit first. */
+  commits?: string[];
+  runs?: FakeRun[];
+  job?: { started_at: string };
+  /** An answer of its own for the paths that match. */
+  fail?: (path: string) => Response | 'hang' | null;
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+export const HEAD = 'ffac537e6cbbf934b08745a378932722df287a53';
+
+/** The parts of GitHub that the Action reads, for `owner/name` `o/r`. */
+export function fakeGitHub({ commits = [HEAD], runs = [], job, fail }: Repo) {
+  const requests: string[] = [];
+  const zips: FakeArtifact[] = [];
+  const whole = (run: FakeRun): Run => ({
+    event: 'push',
+    head_branch: 'master',
+    head_sha: HEAD,
+    path: '.github/workflows/ci.yml',
+    status: 'completed',
+    conclusion: 'success',
+    created_at: new Date(Date.UTC(2026, 11, 1) + run.id * 60_000).toISOString(),
+    head_repository: { full_name: 'o/r' },
+    ...run,
+  });
+
+  async function answer(url: URL): Promise<Response> {
+    if (url.host === 'blob.test') {
+      const artifact = zips[Number(url.pathname.slice(1))] as FakeArtifact;
+      return new Response(new Uint8Array(await zip(artifact.files)));
+    }
+    const path = url.pathname.replace('/repos/o/r/', '');
+    const own = /^actions\/runs\/(\d+)\/artifacts$/.exec(path);
+    if (own) {
+      const found = runs.find((run) => run.id === Number(own[1]))?.artifacts ?? [];
+      return json({
+        total_count: found.length,
+        artifacts: found.map((artifact) => ({
+          id: zips.push(artifact) - 1,
+          name: artifact.name,
+          expired: artifact.expired ?? false,
+          created_at: artifact.createdAt ?? '2026-12-23T00:00:00Z',
+        })),
+      });
+    }
+    if (path === 'actions/workflows/ci.yml/runs') {
+      const event = url.searchParams.get('event');
+      return json({ workflow_runs: runs.map(whole).filter((run) => run.event === event) });
+    }
+    const download = /^actions\/artifacts\/(\d+)\/zip$/.exec(path);
+    if (download) {
+      return new Response(null, {
+        status: 302,
+        headers: { location: `https://blob.test/${download[1]}` },
+      });
+    }
+    if (path === 'commits') return json(commits.slice(0, 100).map((sha) => ({ sha })));
+    const compared = /^compare\/(\w+)\.\.\./.exec(path)?.[1];
+    if (compared) return json({ status: commits.includes(compared) ? 'ahead' : 'diverged' });
+    if (path.startsWith('actions/jobs/') && job) return json(job);
+    return json({ message: 'Not Found' }, 404);
+  }
+
+  const fetcher = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    requests.push(url.pathname.replace('/repos/o/r/', '') + url.search);
+    const own = fail?.(url.pathname);
+    if (own === 'hang') return new Promise<Response>(() => {});
+    return own ?? answer(url);
+  }) as typeof fetch;
+
+  return { fetch: fetcher, requests };
 }

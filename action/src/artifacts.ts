@@ -1,0 +1,25 @@
+// The names of artifacts and of the files in them (design 8.7).
+import { createHash } from 'node:crypto';
+import type { JobKey } from '@flakehound/core';
+
+const hash = (value: unknown): string =>
+  createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 12);
+
+/** The job and its environment, so that the other environments of a job are found by name. */
+export const keyName = ({ workflow, job, environment }: JobKey): string =>
+  `${hash([workflow, job])}.${hash(environment)}`;
+
+export const fileName = (jobKey: JobKey): string => `${keyName(jobKey)}.ndjson`;
+
+export type Kind = 'history' | 'run';
+
+/** `key` is a key name, or `all` for the artifact of a report job. */
+export const artifactName = (kind: Kind, key: string, attempt: number, id: string): string =>
+  `flakehound-${kind}-${key}-${attempt}-${id}`;
+
+const NAME = /^flakehound-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-[0-9a-f-]+$/;
+
+export function parseName(name: string): { kind: Kind; key: string; attempt: number } | null {
+  const [, kind, key, attempt] = NAME.exec(name) ?? [];
+  return kind && key && attempt ? { kind: kind as Kind, key, attempt: Number(attempt) } : null;
+}
