@@ -45,6 +45,8 @@ export interface RunRecord {
   startedAt: string;
   jobDurationMs: number | null;
   testTimeMs: number | null;
+  /** Entries that are not tests (design 3.6). Only their number is stored. */
+  runProblems: number;
   idRules: { builtin: number; repository: string };
   fingerprintRules: number;
   tests: { kind: 'reported'; testList: string; rows: Row[] } | { kind: 'none'; reason: NoResults };
@@ -52,7 +54,7 @@ export interface RunRecord {
 
 export type RunInfo = Omit<
   RunRecord,
-  'v' | 'testTimeMs' | 'idRules' | 'fingerprintRules' | 'tests'
+  'v' | 'testTimeMs' | 'runProblems' | 'idRules' | 'fingerprintRules' | 'tests'
 > & { repositoryRules: string };
 
 /** A record and the sorted ids that its `testList` names. */
@@ -194,6 +196,7 @@ export function toRecord(job: ParsedJob, info: RunInfo, checkoutDir?: string): N
     startedAt: info.startedAt,
     jobDurationMs: milliseconds(info.jobDurationMs),
     testTimeMs: milliseconds(testTime),
+    runProblems: job.problems.length,
     idRules: { builtin: ID_RULES, repository: info.repositoryRules },
     fingerprintRules: FINGERPRINT_RULES,
     tests: reason ? { kind: 'none', reason } : { kind: 'reported', testList: listName(list), rows },

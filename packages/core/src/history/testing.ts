@@ -41,6 +41,7 @@ export function madeRecord(
     key: { ...info.key, runId: String(1000 + n) },
     startedAt: new Date(Date.UTC(2026, 11, 1, 0, n)).toISOString(),
     testTimeMs: null,
+    runProblems: 0,
     idRules: { builtin: 1, repository: 'none' },
     fingerprintRules: 1,
     tests: { kind: 'reported', testList: listName(list), rows },

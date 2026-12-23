@@ -170,6 +170,7 @@ const record: Read<RunRecord> = object({
   startedAt: time,
   jobDurationMs: nullable(count),
   testTimeMs: nullable(count),
+  runProblems: count,
   idRules: object({ builtin: count, repository: text }),
   fingerprintRules: count,
   tests: (v, at) => (isObject(v) && v.kind === 'none' ? none(v, at) : reported(v, at)),

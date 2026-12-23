@@ -66,6 +66,7 @@ test('the example of design 2.7 is produced exactly', async () => {
         startedAt: '2026-12-22T14:03:11Z',
         jobDurationMs: 184000,
         testTimeMs: 151200,
+        runProblems: 0,
         idRules: { builtin: 1, repository: 'none' },
         fingerprintRules: 1,
         tests: {

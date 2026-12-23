@@ -223,6 +223,7 @@ interface RunRecord {
   startedAt: string;           // ISO 8601, UTC
   jobDurationMs: number | null;
   testTimeMs: number | null;   // sum of the test times in the report
+  runProblems: number;         // entries that are not tests (section 3.6)
   idRules: { builtin: number; repository: string };   // section 1.3
   fingerprintRules: number;    // section 7.2
   tests:
@@ -323,6 +324,7 @@ A 4-test job on its first attempt. One test failed and then passed on a runner r
   "startedAt": "2026-12-22T14:03:11Z",
   "jobDurationMs": 184000,
   "testTimeMs": 151200,
+  "runProblems": 0,
   "idRules": { "builtin": 1, "repository": "none" },
   "fingerprintRules": 1,
   "tests": {
@@ -889,10 +891,9 @@ A failed run is **lost to flakiness** when both of these hold:
 
 A failure is **absorbed** when the test passed on a runner retry in a run that was not lost. The job did not have to run again, but the failed attempt still took time. The row also shows "8 failures absorbed by retries".
 
-Two cases cost nothing:
+A run that also had a real failure would have been red anyway, so no test is charged its job time. The time of the retries in it still counts: it was spent whatever else failed, and nothing is counted twice.
 
-* **A run that also had a real failure.** The job would have been red anyway.
-* **Transient mass failures.** An outage is not the test's fault.
+A record with a transient or unsettled mass failure costs nothing. An outage is not the test's fault.
 
 ### 6.3 Formula
 
@@ -917,7 +918,8 @@ For a single flaky test that always fails alone, both formulas give the same num
 | C | Fails together with B in 6 runs | 18 | 9 |
 | D | Fails in 5 runs, 3 of them next to a real failure | 15 | 6 |
 | E | Fails in 8 runs, always passes on a runner retry (45 s each) | 24 | 1.5 |
-| Total | Really lost: 37.5 | 87 | 37.5 |
+| F | Fails in 4 runs next to a real failure, always passes on a runner retry (60 s each) | 12 | 1 |
+| Total | Really lost: 38.5 | 99 | 38.5 |
 
 With this formula the scores add up to the time that was really lost. Tests in a cluster (section 7) are ranked as one entry with the sum of their scores, so sharing the cost does not push a large cluster down the list.
 
