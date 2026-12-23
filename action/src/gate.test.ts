@@ -342,9 +342,10 @@ describe('what counts as quarantined', () => {
     },
     {
       name: 'a problem outside any test',
-      api: quarantined('a'),
-      cases: `${failing('a')}<testcase classname="Test suite failed to run" name=" Test execution failure: x"><failure message="boom"/></testcase>`,
-      says: 'problem outside any test',
+      // With its file named, the other failure is excused, so only the problem keeps the run red.
+      api: { [QUARANTINE]: formatQuarantine([entry('a', { file: 'src/a.test.ts' })]) },
+      cases: `<testcase classname="c" name="a" file="src/a.test.ts"><failure message="boom"/></testcase><testcase classname="Test suite failed to run" name=" Test execution failure: x"><failure message="boom"/></testcase>`,
+      says: 'quarantined until 2999-01-01',
       dialect: 'jest',
     },
   ])('$name stays red', async ({ api, cases, says, dialect = '' }) => {
