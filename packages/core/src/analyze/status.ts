@@ -230,9 +230,15 @@ export function statusOf(
 
 export function statuses(
   history: History,
-  options: { settings: Settings; aliases?: readonly Alias[] },
+  options: {
+    settings: Settings;
+    aliases?: readonly Alias[];
+    /** Ids that are ambiguous outside this history, such as in the current run (design 1.5). */
+    ambiguous?: ReadonlySet<string> | undefined;
+  },
 ): Statuses {
   const observed = observe(history, options.aliases);
+  for (const id of options.ambiguous ?? []) observed.ambiguous.add(id);
   const mass = massFailures(observed, options.settings);
   // Old counts keep the ids they were written with (design 1.7).
   const old = new Map<string, OldEvidence[]>();

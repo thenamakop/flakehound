@@ -156,6 +156,12 @@ describe('properties of the range', () => {
 });
 
 describe('settings', () => {
+  // The window would be infinite, which JSON writes as null.
+  test('a failure rate that needs more runs than can be counted is rejected', () => {
+    expect(() => readSettings({ failureRate: 5e-324 })).toThrow(SettingsError);
+    expect(() => readSettings({ failureRate: 5e-324 })).toThrow('failureRate');
+  });
+
   test('start from the defaults', () => {
     // At this confidence a stable claim needs 228 passes, so the window grows to that.
     expect(readSettings({ confidence: 0.99 })).toEqual({

@@ -71,7 +71,7 @@ async function readFile(
   const problems: RunProblem[] = [];
   const warnings: Warning[] = [];
   let notTests = 0;
-  let unknown = 0; // entries that no row of design 3.6 names
+  let unknownKind = 0; // entries that no row of design 3.6 names
   // Vitest writes a failed hook after every test of its file, so a failed entry is surely a test if a
   // clean one follows it.
   let unsure: Entry[] = [];
@@ -138,7 +138,7 @@ async function readFile(
     stray(result, suites) {
       count(1);
       const inner = suites.at(-1);
-      if (result.tag === 'skipped') unknown++;
+      if (result.tag === 'skipped') unknownKind++;
       else problem(result, chain(suites), inner ? ownName(inner) : '');
     },
     testcase(testcase, signs) {
@@ -188,9 +188,9 @@ async function readFile(
       else entries.set(key, [entry]);
     },
   });
-  if (unknown > 0) {
-    const what = unknown === 1 ? 'entry' : 'entries';
-    notes.push(`ignored ${unknown.toLocaleString('en-US')} ${what} of an unknown kind`);
+  if (unknownKind > 0) {
+    const what = unknownKind === 1 ? 'entry' : 'entries';
+    notes.push(`ignored ${unknownKind.toLocaleString('en-US')} ${what} of an unknown kind`);
   }
   for (const message of notes) warnings.push({ report: source.name, message });
   const { dialect, reason } = choose(signs);

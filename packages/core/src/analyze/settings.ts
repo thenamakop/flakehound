@@ -99,5 +99,10 @@ export function readSettings(given: Partial<Settings> = {}): Settings {
   }
   // The window grows to the number of passes that a stable claim needs (design 5.2).
   const enough = runsNeeded(settings.failureRate, settings.confidence);
+  if (!Number.isSafeInteger(enough)) {
+    throw new SettingsError(
+      `failureRate ${settings.failureRate} is too small: it needs more runs than can be counted`,
+    );
+  }
   return { ...settings, windowRuns: Math.max(settings.windowRuns, enough) };
 }

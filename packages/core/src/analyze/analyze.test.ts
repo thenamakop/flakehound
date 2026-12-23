@@ -195,6 +195,21 @@ test('entries that are not tests are counted for the current run', () => {
   expect(report(busy()).counts.notTests).toBe(0);
 });
 
+// Design 1.5: an ambiguous id gets no status. Ambiguity in the current run counts too.
+test('a test that is ambiguous now has no status and no other label', () => {
+  const current = [made(20, { rows: { 0: 'A', 6: 'A' } })];
+  const result = report(busy(), { current });
+  expect(row(result, 0)).toBeUndefined();
+  expect(result.ambiguous).toEqual([T(0), T(6)].sort());
+  expect(result.counts).toMatchObject({ tests: 8, byStatus: { flaky: 0 } });
+
+  const windows = history([1, 2, 3].map(() => ({ rows: { 6: 'F' } as const })));
+  const jobKey = { ...windows.jobKey, environment: 'windows' };
+  const records = windows.records.map((r) => ({ ...r, key: { ...r.key, jobKey } }));
+  const others = [{ ...windows, jobKey, records }];
+  expect(report(history(passes(3)), { current, others }).environments).toEqual([]);
+});
+
 test('old counts of both ids of a renamed test are added up', () => {
   const counts = { passed: 3, failed: 1, firstSeen: '2026-05-01', evidence: null };
   const before = id('before');

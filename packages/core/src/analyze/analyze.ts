@@ -96,7 +96,6 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
   const { aliases = [], branch, pullRequest } = options;
   const current = [...(options.current ?? [])].sort(inRunOrder);
   const settings = readSettings(options.settings);
-  const own = statuses(history, { settings, aliases });
   const judged =
     current.length > 0
       ? verdicts(history, current, {
@@ -106,6 +105,8 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
           ...(pullRequest === undefined ? {} : { pullRequest }),
         })
       : null;
+  // A test that is ambiguous now gets no status either.
+  const own = statuses(history, { settings, aliases, ambiguous: judged?.observed.ambiguous });
   const others = [...(options.others ?? [])].sort((a, b) =>
     compare(a.jobKey.environment, b.jobKey.environment),
   );
@@ -150,7 +151,6 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
     };
   });
 
-  const ambiguous = new Set([...own.ambiguous, ...(judged?.observed.ambiguous ?? [])]);
   const warnings = new Set([...own.collisions, ...(judged?.observed.collisions ?? [])]);
   const { clustered, candidates } = grouped;
   if (clustered < candidates) {
@@ -187,9 +187,10 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
       })
       .sort((a, b) => (b.minutesPerWeek ?? -1) - (a.minutesPerWeek ?? -1) || compare(a.id, b.id)),
     environments: [...environmentDependent([history, ...others], { settings, aliases })]
+      .filter(([id]) => !own.observed.ambiguous.has(id))
       .sort(([a], [b]) => compare(a, b))
       .map(([id, message]) => ({ id, ...message })),
-    ambiguous: [...ambiguous].sort(compare),
+    ambiguous: own.ambiguous,
     runProblems: current
       .filter(({ record }) => record.runProblems > 0 || record.tests.kind === 'none')
       .map(({ record }) => ({
