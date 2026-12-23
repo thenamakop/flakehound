@@ -11,7 +11,7 @@ const passes = () => {
 };
 
 if (what === 'slow') {
-  setTimeout(passes, 1000);
+  setTimeout(passes, 3000);
 } else if (what === 'stuck') {
   // The report is written, and the command then never ends.
   passes();

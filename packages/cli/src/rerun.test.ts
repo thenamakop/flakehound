@@ -152,7 +152,7 @@ test('a process left behind does not cost the results', () => {
 
 test('no run is started that is not expected to finish in time', () => {
   const cwd = folder();
-  const args = ['rerun', '--cmd', odd('slow'), '--junit', '{runDir}/r.xml', '--max-time', '3.6s'];
+  const args = ['rerun', '--cmd', odd('slow'), '--junit', '{runDir}/r.xml', '--max-time', '7.5s'];
   const { code, stdout } = cli([...args, '--format', 'json'], { cwd });
   expect(code).toBe(4);
   const summary = JSON.parse(stdout);
