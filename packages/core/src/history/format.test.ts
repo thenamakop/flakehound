@@ -117,6 +117,12 @@ describe('a file that can not be used is skipped with a reason', () => {
     expect('skipped' in result && result.skipped.length).toBeLessThan(150);
   });
 
+  test('a history of another job', () => {
+    const jobKey = { ...full.jobKey, job: 'lint' };
+    expect(readHistory(good, { jobKey })).toEqual({ skipped: 'history is of another job' });
+    expect(readHistory(good, { jobKey: { ...full.jobKey } })).toHaveProperty('history');
+  });
+
   test('a newer format', () => {
     expect(readHistory(replace(0, '"v":1', '"v":2'))).toEqual({
       skipped: 'history was written by a newer flakehound; update this one',

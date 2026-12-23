@@ -205,7 +205,10 @@ const oldLine = object({
 export type ReadHistory = { history: History } | { skipped: string };
 
 /** The history, or why the file can not be used. Nothing of a damaged file is used. */
-export function readHistory(content: string, options: { generation?: number } = {}): ReadHistory {
+export function readHistory(
+  content: string,
+  expected: { generation?: number; jobKey?: JobKey } = {},
+): ReadHistory {
   const lines = content.split('\n');
   let line = 1;
   try {
@@ -218,7 +221,10 @@ export function readHistory(content: string, options: { generation?: number } = 
       return { skipped: 'history was written by a newer flakehound; update this one' };
     }
     const head = header(first, 'the header');
-    const current = options.generation;
+    const { generation: current, jobKey: wanted } = expected;
+    if (wanted && JSON.stringify(head.jobKey) !== JSON.stringify(jobKey(wanted, 'the job'))) {
+      return { skipped: 'history is of another job' };
+    }
     if (current !== undefined && head.generation !== current) {
       return {
         skipped: `history is of generation ${head.generation}, and the current one is ${current}`,
@@ -259,8 +265,8 @@ export function readHistory(content: string, options: { generation?: number } = 
         const { list: name, bits } = listLine(value, 'the list');
         const bytes = Buffer.from(bits, 'base64');
         const listed = ids.filter((_, i) => (bytes[i >> 3] ?? 0) & (1 << (i & 7)));
-        const set = [...bytes].reduce((n, byte) => n + byte.toString(2).split('1').length - 1, 0);
-        if (bytes.length !== Math.ceil(ids.length / 8) || set !== listed.length) {
+        const spare = ids.length % 8 ? (bytes.at(-1) ?? 0) >> (ids.length % 8) : 0;
+        if (bytes.length !== Math.ceil(ids.length / 8) || spare !== 0) {
           wrong('the list', 'does not fit the ids');
         }
         if (listName(listed) !== name) wrong('the list', 'does not have the name of its ids');

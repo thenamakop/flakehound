@@ -217,6 +217,16 @@ describe('evidence expires (design 4.2)', () => {
     expect(of(later)).toMatchObject({ status: 'stable', evidence: null });
   });
 
+  test('a failure waits for a pass that may be compared with it', () => {
+    const on = (r: string, runnerImage: string): Run => ({
+      r,
+      commit: 'idle',
+      changes: { drift: { runnerImage, fingerprint: null } },
+    });
+    expect(of([on('F', '1'), on('P', '2')]).status).toBe('insufficient data');
+    expect(of([on('F', '1'), on('P', '2'), on('P', '1')]).status).toBe('flaky');
+  });
+
   test('a new failure on that commit is new evidence', () => {
     expect(of([nightly('P'), nightly('F'), ...nights(149), nightly('F')]).status).toBe('flaky');
   });
