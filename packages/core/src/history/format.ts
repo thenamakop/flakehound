@@ -14,7 +14,8 @@ export interface Position {
 }
 
 export interface OldEvidence {
-  commit: string;
+  commit: string | null;
+  /** The start of the record that completed it, so that only later passes count. */
   date: string;
   fingerprint: string | null;
   /** The version of the rules that made the fingerprint. */
@@ -199,7 +200,13 @@ const oldLine = object({
   failed: count,
   firstSeen: day,
   evidence: nullable(
-    object({ commit: text, date: day, fingerprint: nullable(text), rules: count, passes: count }),
+    object({
+      commit: nullable(text),
+      date: time,
+      fingerprint: nullable(text),
+      rules: count,
+      passes: count,
+    }),
   ),
 });
 

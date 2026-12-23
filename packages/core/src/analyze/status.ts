@@ -111,9 +111,9 @@ export function statusOf(
   ];
   const [kept] = [...old].sort(
     (a, b) =>
-      compare(b.date, a.date) ||
+      Date.parse(b.date) - Date.parse(a.date) ||
       a.passes - b.passes ||
-      compare(a.commit, b.commit) ||
+      compare(a.commit ?? '', b.commit ?? '') ||
       compare(a.fingerprint ?? '', b.fingerprint ?? ''),
   );
   let evidence: Evidence | null =
@@ -125,6 +125,8 @@ export function statusOf(
           passesSince: kept.passes,
         }
       : null;
+  // Evidence from the old counts: only results after it can add to it or end it.
+  let carried = evidence ? Date.parse(evidence.date) : null;
   let passes = 0;
   let failures = 0;
   let streaks = 0;
@@ -141,11 +143,15 @@ export function statusOf(
     // An outage, or a failure that no later result has decided, adds nothing. Its passes stay.
     const out = leftOut(one.at);
     const result = out ? null : sampleOf(record, one.attempts);
+    const after = carried === null || Date.parse(record.startedAt) > carried;
     if (result === 'passed') {
       passes++;
       passesInARow++;
       failuresInARow = 0;
-      if (evidence && ++evidence.passesSince >= enough) evidence = null;
+      if (evidence && after && ++evidence.passesSince >= enough) {
+        evidence = null;
+        carried = null;
+      }
     } else if (result === 'failed') {
       failures++;
       if (failuresInARow === 0) streaks++;
@@ -158,7 +164,7 @@ export function statusOf(
     if (!everFailed) continue;
     const mine = out ? [] : failuresOf(one);
     const hasPass = one.attempts.some(passed);
-    if (mine.length > 0 && evidence) evidence.passesSince = 0;
+    if (mine.length > 0 && evidence && after) evidence.passesSince = 0;
 
     // A pass and a failure that may be compared: in this record, or with an earlier one.
     const found: StoredFingerprint[] = [];
@@ -183,7 +189,11 @@ export function statusOf(
       if (mine.length > 0 && !paired) before.fails.push(one);
     }
     if (paired) found.push(...mine);
-    if (found.length > 0) {
+    if (found.length > 0 && evidence && !after) {
+      // Older than what the old counts hold: the later evidence stays.
+      evidence.fingerprints = distinct([...found, ...evidence.fingerprints]);
+    } else if (found.length > 0) {
+      carried = null;
       evidence = {
         commit: record.commit?.sha ?? null,
         date: record.startedAt,

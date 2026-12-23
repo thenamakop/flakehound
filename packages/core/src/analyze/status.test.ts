@@ -248,7 +248,7 @@ describe('evidence expires (design 4.2)', () => {
             firstSeen: '2026-06-01',
             evidence: {
               commit: 'old',
-              date: '2026-07-01',
+              date: '2026-07-01T00:00:00Z',
               fingerprint: 'fp-F',
               rules: 1,
               passes: passed,

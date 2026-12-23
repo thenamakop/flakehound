@@ -1219,11 +1219,11 @@ Each test on a compacted list has one line of old counts:
 | --- | --- |
 | `passed`, `failed` | Results in the sample (section 4.1) |
 | `firstSeen` | Date of the first result |
-| `evidence` | The latest definitive evidence that has not expired: commit, date, failure fingerprint with the version of its rules, and passes in a row since then. Usually empty |
+| `evidence` | The latest definitive evidence that has not expired: commit, the start time of the record that completed it, failure fingerprint with the version of its rules, and passes in a row since then. Usually empty |
 
 * **Statuses use the raw window.** Old counts are used for two things only: facts such as "failed 12 of 1,340 runs since June", and evidence that has not expired yet.
-* **Evidence outlives the window** when a test runs rarely. It still expires after *N* passes in a row, counting the passes in both parts.
-* **A test that is on no list in the raw window is removed,** together with its old counts. An old id is kept while the test that its alias points to is on a list. This is how renamed and deleted tests disappear.
+* **Evidence outlives the window** when a test runs rarely. It still expires after *N* passes in a row, counting the passes in both parts. Only passes that started after the stored time count against it.
+* **A test that is on no list in the raw window is removed,** together with its old counts. An old id is kept while the test that its alias points to is on a list. This is how renamed and deleted tests disappear. If no run in the window listed any test, nothing is removed.
 * **A pair that is split by the cutoff is missed:** if one result is in the old counts and the other in the raw window, they are no longer compared. This needs a re-run more than 200 runs later.
 
 ### 8.6 Size limit

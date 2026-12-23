@@ -24,6 +24,12 @@ export interface Settings {
   clusterRuns: number;
   /** And when the runs in which both did are this share of those in which either did. */
   clusterSimilarity: number;
+  /** Runs that stay as records (design 8.5). */
+  windowRuns: number;
+  /** `history-max-size`, before zipping (design 8.6). */
+  historyMaxBytes: number;
+  /** The size limit never takes the raw window below this many runs. */
+  historyMinRuns: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
@@ -39,6 +45,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   environmentCommits: 3,
   clusterRuns: 3,
   clusterSimilarity: 0.6,
+  windowRuns: 200,
+  historyMaxBytes: 15_000_000,
+  historyMinRuns: 10,
 };
 
 export class SettingsError extends Error {
@@ -60,6 +69,9 @@ const COUNTS: (keyof Settings)[] = [
   'recurringRuns',
   'environmentCommits',
   'clusterRuns',
+  'windowRuns',
+  'historyMaxBytes',
+  'historyMinRuns',
 ];
 
 /** The given settings on top of the defaults, or an error that names the one that is wrong. */
