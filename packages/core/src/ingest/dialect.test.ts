@@ -40,6 +40,7 @@ describe('vitest', () => {
       'vitest/coverage.xml',
       'vitest/same-title.xml',
       'vitest/nested-hook.xml',
+      'vitest/nested-title.xml',
     ],
     / name="vitest tests"/,
   );
@@ -91,6 +92,24 @@ describe('vitest', () => {
       ['broken teardown', 'failed'],
     ]);
     expect(names(job)).toEqual(['broken setup > never runs', 'broken teardown > runs first']);
+  });
+
+  test('a failed hook of a nested block is a run problem', async () => {
+    const job = await parseFixture('vitest/nested-hook.xml');
+    expect(problems(job)).toEqual([['inner', 'failed']]);
+    expect(names(job)).toEqual(['outer > inner > never runs']);
+  });
+
+  test('a failed test named like a nested block follows the same rule', async () => {
+    const job = await parseFixture('vitest/nested-title.xml');
+    const inner = job.tests.filter((t) => t.id.name === 'inner');
+    expect(inner.map((t) => [t.id.suite, outcomes(t)])).toEqual([
+      ['nested-title/followed.test.js', ['failed']],
+    ]);
+    // Last in its file: it could be a hook of the block, so it is not called a test.
+    expect(job.problems.map((p) => [p.suite, p.name])).toEqual([
+      ['nested-title/last.test.js', 'inner'],
+    ]);
   });
 
   test('a failed test named like a describe block is a test if a clean one follows it', async () => {

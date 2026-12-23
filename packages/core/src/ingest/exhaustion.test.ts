@@ -66,6 +66,20 @@ describe('long names are handled once, not once for every test', () => {
   }, 5_000);
 });
 
+// Every run of parts of every name could be a block title, so only short runs are looked up.
+test('Vitest names with many levels do not take quadratic time', async () => {
+  const deep = `${'a > '.repeat(240)}end`;
+  const cases = Array.from(
+    { length: 2_000 },
+    (_, i) => `<testcase classname="a.ts" name="${deep} ${i}"/>`,
+  );
+  const failed = '<testcase classname="a.ts" name="a"><failure message="x"/></testcase>';
+  const job = await parse(
+    `<testsuites name="vitest tests">${suite(`${cases.join('')}${failed}`)}</testsuites>`,
+  );
+  expect(job.problems).toHaveLength(1);
+}, 3_000);
+
 // Merging by copying took 4.5 s for this and appending takes 0.4 s. The limit is between them.
 test('one id in 40,000 reports is one ambiguous result', async () => {
   const sources = Array.from({ length: 40_000 }, (_, i) =>

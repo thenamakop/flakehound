@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="5" failures="2" errors="0" time="0.0124196">
+    <testsuite name="nested-title/followed.test.js" timestamp="2026-12-23T06:26:26.089Z" hostname="fixture" tests="3" failures="1" errors="0" skipped="0" time="0.0063873">
+        <testcase classname="nested-title/followed.test.js" name="outer &gt; inner &gt; runs" time="0.0010914">
+        </testcase>
+        <testcase classname="nested-title/followed.test.js" name="inner" time="0.0041191">
+            <failure message="expected 1 to be 2 // Object.is equality" type="AssertionError">
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ nested-title/followed.test.js:8:13
+            </failure>
+        </testcase>
+        <testcase classname="nested-title/followed.test.js" name="after" time="0.0000992">
+        </testcase>
+    </testsuite>
+    <testsuite name="nested-title/last.test.js" timestamp="2026-12-23T06:26:26.104Z" hostname="fixture" tests="2" failures="1" errors="0" skipped="0" time="0.0060323">
+        <testcase classname="nested-title/last.test.js" name="outer &gt; inner &gt; runs" time="0.0009738">
+        </testcase>
+        <testcase classname="nested-title/last.test.js" name="inner" time="0.004022">
+            <failure message="expected 1 to be 2 // Object.is equality" type="AssertionError">
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ nested-title/last.test.js:8:13
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

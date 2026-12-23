@@ -111,24 +111,36 @@ export function isRunProblem(dialect: Dialect, testcase: RawCase): boolean {
   }
 }
 
+// A title with more ` > ` parts than this is not found as a block. It keeps the cost linear.
+const MAX_TITLE_PARTS = 8;
+
 /**
- * A failed Vitest describe hook is written like a test named after the block. The only sign is that
- * other names in the file start with that name. The result tells whether an id is such a block.
+ * A failed Vitest describe hook is written like a test named after the block: under the whole title
+ * of an outer block, or the inner title alone of a nested one. The only sign is that another name in
+ * the file has that title followed by more. The result tells whether a wanted id is such a title.
  */
-export function findBlockNames(ids: TestId[]): (id: TestId) => boolean {
-  const key = ({ suite, classname, name }: TestId) => `${suite}\0${classname}\0${name}`;
-  const sorted = ids.map(key).sort();
-  return (id) => {
-    const prefix = `${key(id)} > `;
-    let low = 0;
-    let high = sorted.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if ((sorted[middle] as string) < prefix) low = middle + 1;
-      else high = middle;
+export function findBlockNames(ids: TestId[], wanted: TestId[]): (id: TestId) => boolean {
+  const file = ({ suite, classname }: TestId) => `${suite}\0${classname}`;
+  const open = new Map<string, Set<string>>();
+  const sizes = new Set<number>();
+  for (const id of wanted) {
+    open.set(file(id), (open.get(file(id)) ?? new Set()).add(id.name));
+    const size = id.name.split(' > ', MAX_TITLE_PARTS + 1).length;
+    if (size <= MAX_TITLE_PARTS) sizes.add(size);
+  }
+  const found = new Set<string>();
+  for (const id of ids) {
+    const names = open.get(file(id));
+    if (!names) continue;
+    const parts = id.name.split(' > ');
+    for (const size of sizes) {
+      for (let start = 0; start + size < parts.length; start++) {
+        const run = parts.slice(start, start + size).join(' > ');
+        if (names.has(run)) found.add(`${file(id)}\0${run}`);
+      }
     }
-    return sorted[low]?.startsWith(prefix) ?? false;
-  };
+  }
+  return (id) => found.has(`${file(id)}\0${id.name}`);
 }
 
 /** One test case of one report. */

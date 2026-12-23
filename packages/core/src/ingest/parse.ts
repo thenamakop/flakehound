@@ -204,7 +204,14 @@ function moveBlockHooks(
   problems: RunProblem[],
   surelyTests: Set<Entry>,
 ): void {
-  const isBlock = findBlockNames(Array.from(entries.values(), ([e]) => e.id));
+  const hook = (entry: Entry): boolean => {
+    const { outcome } = entry.attempts[0];
+    return !surelyTests.has(entry) && (outcome === 'failed' || outcome === 'error');
+  };
+  const isBlock = findBlockNames(
+    Array.from(entries.values(), ([e]) => e.id),
+    Array.from(entries.values()).flatMap((same) => (same.some(hook) ? [same[0].id] : [])),
+  );
   for (const [key, same] of entries) {
     const { id } = same[0];
     if (!isBlock(id)) continue;
@@ -212,11 +219,11 @@ function moveBlockHooks(
     const tests: Entry[] = [];
     for (const entry of same) {
       const [first] = entry.attempts;
-      if (surelyTests.has(entry) || (first.outcome !== 'failed' && first.outcome !== 'error')) {
-        tests.push(entry);
-      } else {
+      if (hook(entry) && 'failure' in first) {
         const { outcome, failure } = first;
         problems.push({ report, suite: id.suite, name: id.name, outcome, failure });
+      } else {
+        tests.push(entry);
       }
     }
     const [kept, ...rest] = tests;
