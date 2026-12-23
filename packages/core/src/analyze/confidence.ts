@@ -12,8 +12,9 @@ export type RateClaim =
 export function runsNeeded(rate: number, confidence: number): number {
   if (rate <= 0) return Number.POSITIVE_INFINITY;
   if (rate >= 1) return 1;
+  // `log1p`, because `1 - rate` is 1 for a tiny rate.
   // The small step keeps a whole quotient from being rounded up by floating point error.
-  return Math.max(1, Math.ceil(Math.log(1 - confidence) / Math.log(1 - rate) - 1e-9));
+  return Math.max(1, Math.ceil(Math.log1p(-confidence) / Math.log1p(-rate) - 1e-9));
 }
 
 /** After this many passes and no failure, the failure rate is below the result. */

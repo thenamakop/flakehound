@@ -35,6 +35,13 @@ describe('runs needed (design 5.2)', () => {
     expect(runsNeeded(p, confidence)).toBe(149);
   });
 
+  // `1 - rate` rounds to 1 here, so its logarithm is 0 and the answer used to be 1 run.
+  test('a tiny rate or confidence is not rounded away', () => {
+    expect(runsNeeded(1e-17, 0.95)).toBeGreaterThan(1e17);
+    expect(runsNeeded(5e-324, 0.5)).toBe(Number.POSITIVE_INFINITY);
+    expect(runsNeeded(1e-30, 1e-17)).toBeGreaterThan(1e12);
+  });
+
   test('a rate of 0 is never seen, and a rate of 1 is seen at once', () => {
     expect(runsNeeded(0, 0.95)).toBe(Number.POSITIVE_INFINITY);
     expect(runsNeeded(1, 0.95)).toBe(1);
