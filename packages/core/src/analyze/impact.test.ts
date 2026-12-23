@@ -273,6 +273,16 @@ describe('the shards of one run are one run (design 2.1 and 6.2)', () => {
     });
   });
 
+  test('an outage in one shard still says that something else failed there', () => {
+    const one = shards([red('R')]);
+    const [, other] = one.history.records;
+    const states = new Map([[ID('R'), 'unsettled' as const]]);
+    const massFailures = [{ at: 1, ran: 1, states, togetherRuns: 1 }];
+    expect(other?.key.shard).toBe('2');
+    const result = impact([{ ...one, statuses: { ...one.statuses, massFailures } }]);
+    expect(result.get(ID('A'))).toMatchObject({ lostRuns: 0, minutesPerWeek: 0 });
+  });
+
   test('without one, the job of the failed shard is charged', () => {
     expect(impact([shards([])]).get(ID('A'))).toMatchObject({ lostRuns: 1, minutesPerWeek: 3 });
   });

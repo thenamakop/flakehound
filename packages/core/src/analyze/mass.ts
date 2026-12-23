@@ -172,7 +172,11 @@ export function massFailures(observed: Observed, settings: Settings): MassFailur
     const key = masses.join();
     // Another outage of the same test is not part of a group that keeps failing.
     const recurring =
-      inGroup.get(key) ?? masses.filter((m) => !nearTotal[m] && recurs(masses, [m]));
+      inGroup.get(key) ??
+      // With fewer different runs than a group needs, there is nothing to search.
+      (new Set(masses.map(runOf)).size < settings.recurringRuns
+        ? []
+        : masses.filter((m) => !nearTotal[m] && recurs(masses, [m])));
     inGroup.set(key, recurring);
     for (const m of recurring) {
       const mass = list[m] as MassFailure;

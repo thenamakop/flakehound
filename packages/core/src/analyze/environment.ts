@@ -38,7 +38,10 @@ export function environmentDependent(
   // By test id, then environment, then commit.
   const tests = new Map<string, Map<string, Map<string, Result[]>>>();
 
-  for (const history of histories.filter((h) => jobOf(h) === jobOf(own))) {
+  const compared = histories.filter((h) => jobOf(h) === jobOf(own));
+  // One environment has nothing to be compared with.
+  if (compared.length < 2) return found;
+  for (const history of compared) {
     const observed = observe(history, options.aliases);
     if (observed.collisions.length > 0) continue;
     const mass = massFailures(observed, options.settings);

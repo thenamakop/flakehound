@@ -80,7 +80,6 @@ function costs(
   // in any of them, and none of them was lost to flakiness.
   const attempts = new Map<string, number[]>();
   records.forEach(({ key }, at) => {
-    if (outage.has(at)) return;
     const attempt = `${key.runId} ${key.runAttempt}`;
     attempts.set(attempt, [...(attempts.get(attempt) ?? []), at]);
   });
@@ -102,11 +101,13 @@ function costs(
         failed.push(id);
         if (!totals.has(id)) unexplained = true;
       }
-      return { record, list, failed };
+      return { record, list, failed, out: outage.has(at) };
     });
     const lost = !unexplained && shards.some(({ failed }) => failed.length > 0);
     const charged = new Set<string>();
-    for (const { record, list, failed } of shards) {
+    for (const { record, list, failed, out } of shards) {
+      // It still says whether something else failed, and costs nothing itself.
+      if (out) continue;
       if (lost) {
         // The job of this shard had to run again, if it failed.
         const job = record.jobDurationMs ?? usual;
