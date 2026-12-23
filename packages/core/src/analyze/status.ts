@@ -39,6 +39,8 @@ export interface TestStatus {
   /** Further passes in a row until the test could be called stable. */
   runsNeeded: number;
   evidence: Evidence | null;
+  /** The latest failure in the sample. */
+  lastFailure: StoredFingerprint | null;
 }
 
 export interface Statuses {
@@ -86,7 +88,8 @@ function brokenSince(
   });
 }
 
-function statusOf(
+/** The status that these results of one test give. */
+export function statusOf(
   id: string,
   seen: readonly Seen[],
   observed: Observed,
@@ -125,6 +128,7 @@ function statusOf(
   let passesInARow = 0;
   let failuresInARow = 0;
   const failedAt: number[] = [];
+  let lastFailure: StoredFingerprint | null = null;
   const groups = new Map<string, { passes: number[]; fails: Seen[] }>();
   // Most tests never fail, and they can't have evidence.
   const everFailed = seen.some((s) => s.attempts.some(isFailure));
@@ -145,6 +149,7 @@ function statusOf(
       failuresInARow++;
       passesInARow = 0;
       failedAt.push(one.at);
+      lastFailure = failuresOf(one)[0] ?? null;
     }
 
     if (!everFailed) continue;
@@ -206,6 +211,7 @@ function statusOf(
     failuresInARow,
     runsNeeded: Math.max(0, enough - passesInARow),
     evidence,
+    lastFailure,
   };
 }
 

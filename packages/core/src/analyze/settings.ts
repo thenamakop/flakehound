@@ -18,6 +18,8 @@ export interface Settings {
   recurringRuns: number;
   /** A mass failure of this share or more never counts towards a recurring group. */
   totalShare: number;
+  /** The environment-dependent check looks at this many commits (design 4.6). */
+  environmentCommits: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   massShare: 0.2,
   recurringRuns: 3,
   totalShare: 0.8,
+  environmentCommits: 3,
 };
 
 export class SettingsError extends Error {
@@ -48,6 +51,7 @@ const COUNTS: (keyof Settings)[] = [
   'suspectStreaks',
   'massMinFailures',
   'recurringRuns',
+  'environmentCommits',
 ];
 
 /** The given settings on top of the defaults, or an error that names the one that is wrong. */
