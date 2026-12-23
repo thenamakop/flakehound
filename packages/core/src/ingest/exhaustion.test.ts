@@ -66,7 +66,7 @@ describe('long names are handled once, not once for every test', () => {
   }, 5_000);
 });
 
-// Quadratic merging took longer than the test timeout.
+// Merging by copying took 4.5 s for this and appending takes 0.4 s. The limit is between them.
 test('one id in 40,000 reports is one ambiguous result', async () => {
   const sources = Array.from({ length: 40_000 }, (_, i) =>
     report(`${i}.xml`, suite('<testcase name="t" file="a.ts"/>')),
@@ -74,7 +74,7 @@ test('one id in 40,000 reports is one ambiguous result', async () => {
   const job = await parseJUnit(sources);
   expect(job.tests).toMatchObject([{ kind: 'ambiguous', files: ['a.ts'] }]);
   expect(outcomes(find(job, 't'))).toHaveLength(40_000);
-});
+}, 3_000);
 
 describe('what the parser holds while it reads', () => {
   test('elements may have 1,000 attributes, not more', async () => {
