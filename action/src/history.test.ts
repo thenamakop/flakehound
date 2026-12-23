@@ -525,6 +525,35 @@ test('a download of a full history that runs out of time counts as one that coul
   expect(found.unreadable).toBe(1);
 });
 
+describe('a run that can not write the history', () => {
+  const pull = { event: 'pull_request', ref: 'refs/pull/1/merge' };
+  const later = 'The results of this run count for re-runs of this run only';
+
+  test('does not say that it will be added later', async () => {
+    const down = await search(
+      { fail: (p) => (p.includes('/workflows/') ? new Response('', { status: 502 }) : null) },
+      pull,
+    );
+    expect(down.messages).toEqual([`history unavailable: GitHub answered 502. ${later}`]);
+  });
+
+  test('nor when no history that was found can be read', async () => {
+    const damaged = {
+      name: artifactName('history', key, 1, 'ab'),
+      files: { [fileName(jobKey)]: '{' },
+    };
+    const { messages } = await search({ runs: [{ id: 1, artifacts: [damaged] }] }, pull);
+    expect(messages).toEqual([
+      `history unavailable: none of the histories found could be read. ${later}`,
+    ]);
+  });
+
+  test('and does not start a new history', async () => {
+    const { messages } = await search({ commits: COMMITS, runs: await removed(1, 2) }, pull);
+    expect(messages).toEqual(['the commits of 2 runs with a history are no longer on master']);
+  });
+});
+
 /** Writes this run over what a search found, and gives back what was uploaded. */
 async function write(repo: Repo, change: Partial<Context> = {}, settings = readSettings()) {
   const at = { ...context, ...change };

@@ -87,8 +87,9 @@ export async function writeComment(
     }
     return null;
   } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
-    const reason = error.kind === 'permission' ? 'add pull-requests: write' : error.message;
+    // Whatever went wrong, the summary still has to be written.
+    const denied = error instanceof ApiError && error.kind === 'permission';
+    const reason = denied ? 'add pull-requests: write' : (error as Error).message;
     if (!old) return `no pull request comment: ${reason}`;
     const commit = commitLine.exec(old.body)?.[1];
     return `**the pull request comment could not be updated; it still describes ${commit ? `commit ${commit}` : 'an earlier commit'}** (${reason})`;

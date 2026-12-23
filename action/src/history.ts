@@ -67,6 +67,8 @@ export interface Search {
   warnings: string[];
   /** The default branch. */
   branch: string | null;
+  /** This run may write the history. */
+  writes: boolean;
 }
 
 export interface SearchOptions {
@@ -128,6 +130,7 @@ export async function searchHistories(
     elsewhere: null,
     warnings: [],
     branch: context.defaultBranch,
+    writes: trustedWriter(context),
   };
   const jobs = new Set([...search.found.keys()].map((key) => key.split('.')[0]));
   const commits = defaultBranchCommits(api, context);
@@ -383,11 +386,13 @@ const named = ({ job, environment }: JobKey) => `'${job ?? 'unknown'}' (${enviro
 /** What is said about the history of one job key, in the words of design 8.8 and 11.5. */
 export function historyMessages(search: Search, found: Found, retentionDays: number): string[] {
   const messages: string[] = [];
-  const { failed } = search;
+  const { failed, writes } = search;
+  const later = writes
+    ? 'This run was saved and will be added later'
+    : 'The results of this run count for re-runs of this run only';
+  const anew = writes ? ', starting a new one' : '';
   if (startsAnew(search, found)) {
-    return [
-      `no full history found in the ${search.looked} runs that could be read in time, starting a new one`,
-    ];
+    return [`no full history found in the ${search.looked} runs that could be read in time${anew}`];
   }
   if (failed?.need) messages.push(`add ${failed.need} to use history`);
   else if (failed) {
@@ -398,7 +403,7 @@ export function historyMessages(search: Search, found: Found, retentionDays: num
     messages.push(
       found.full.size > 0
         ? `history was read only in part: ${failed.reason}${limit}`
-        : `history unavailable: ${failed.reason}. This run was saved and will be added later${limit}`,
+        : `history unavailable: ${failed.reason}. ${later}${limit}`,
     );
   }
   if (found.newer) {
@@ -406,15 +411,13 @@ export function historyMessages(search: Search, found: Found, retentionDays: num
   }
   if (failed || found.newer || found.full.size > 0) return messages;
   if (found.unreadable > 0) {
-    messages.push(
-      'history unavailable: none of the histories found could be read. This run was saved and will be added later',
-    );
+    messages.push(`history unavailable: none of the histories found could be read. ${later}`);
   } else if (found.removed > 0) {
     const which =
       found.removed === 1
         ? 'the commit of 1 run with a history is'
         : `the commits of ${found.removed} runs with a history are`;
-    messages.push(`${which} no longer on ${search.branch}, starting a new one`);
+    messages.push(`${which} no longer on ${search.branch}${anew}`);
   } else if (search.elsewhere || search.others[0]) {
     const other = search.elsewhere ?? (search.others[0] as History).jobKey;
     messages.push(

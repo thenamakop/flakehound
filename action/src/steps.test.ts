@@ -283,6 +283,23 @@ describe('mode: collect and mode: report', () => {
   });
 });
 
+test('an unexpected answer for the comment still leaves a summary', async () => {
+  const pull = { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } };
+  const { code, summary, said, outputs } = await step({
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+    event: { pull_request: pull },
+    repo: {
+      fail: (path) =>
+        path === '/graphql' ? new Response('{"data":{"repository":{"pullRequest":null}}}') : null,
+    },
+  });
+  expect(code).toBe(0);
+  expect(summary).toContain('checkout');
+  expect(summary).toContain('no pull request comment: ');
+  expect(said).toContain('no pull request comment: ');
+  expect(outputs['failed-tests']).toBe('1');
+});
+
 describe('the results of a large matrix', () => {
   const testJobs = async (count: number, options: Options = {}) => {
     for (let i = 0; i < count; i++) await collect('22', options);
