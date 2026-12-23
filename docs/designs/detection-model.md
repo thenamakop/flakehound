@@ -1521,9 +1521,11 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 | 1,000 | 20 groups of 50 | | 0.07 s | | |
 | 5,000 | 100 groups of 50 | 5.5 million | 1.25 s | 2.31 s | 728 MB |
 | 2,000 | 2 groups of 1,000 | 11,339,243 | 1.59 s | 2.52 s | 837 MB |
-| 4,500 | each on its own | 8.7 million | | 3.10 s | 966 MB |
-| 5,500 | each on its own; 5,289 clustered | 13.0 million | | 3.93 s | 971 MB |
+| 4,500 | each on its own | 8.7 million | | 4.8 to 5.0 s | 972 MB |
+| 5,500 | each on its own; 5,289 clustered | 13.0 million | | 5.8 to 6.3 s | 978 MB |
 | 3,940 | 2 groups of 1,970, each always all together, in 3 runs | 11.6 million | | 1.96 s | 514 MB |
+
+The two rows in which each test fails on its own give the range of 3 and 4 runs on Node 24.21.0. They cover 2,000,000 results, twice the size in the plan's 5 second budget.
 
 **The limit is 12,500,000 pair counts,** so that the case of 2,000 tests in 2 groups is clustered in full. Past the limit, only the tests with the highest impact are clustered, and the report says so: "clustered 500 of 2,000 flaky tests".
 
