@@ -22,7 +22,7 @@ import {
   readerWarnings,
   shownWith,
 } from '@flakeverdict/node';
-import { type Api, githubApi } from './api.js';
+import { type Api, ApiError, githubApi } from './api.js';
 import { keyName } from './artifacts.js';
 import { writeComment } from './comment.js';
 import { type Context, readContext } from './context.js';
@@ -32,6 +32,7 @@ import {
   type Merged,
   type Saving,
   type Search,
+  type SentRecords,
   saveRuns,
   searchHistories,
   sentRecords,
@@ -44,8 +45,20 @@ import type { Deps } from './run.js';
 const passedAll = (records: readonly NewRecord[]): boolean =>
   records.every(({ record }) => record.tests.kind === 'reported' && record.runProblems === 0);
 
-/** For all reads of the API together (design 10.4, *tunable*). */
+/** Of network time, for the requests of a step together (design 10.4, *tunable*). */
 const BUDGET_MS = 10_000;
+/** The same, for reading what the test jobs of this run sent to the report job (*tunable*). */
+const RESULTS_MS = 60_000;
+
+/** A client with a time limit of its own. Without a token GitHub refuses, and says so. */
+const client = (context: Context, inputs: Inputs, deps: Deps, budgetMs: number): Api =>
+  githubApi({
+    url: context.apiUrl,
+    token: inputs.token ?? '',
+    budgetMs,
+    fetch: deps.fetch,
+    now: deps.now,
+  });
 
 export interface Step {
   inputs: Inputs;
@@ -67,14 +80,7 @@ export function startStep(env: NodeJS.ProcessEnv, inputs: Inputs, deps: Deps): S
     inputs,
     deps,
     context,
-    api: githubApi({
-      url: context.apiUrl,
-      // Without a token GitHub refuses, and the message says so.
-      token: inputs.token ?? '',
-      budgetMs: BUDGET_MS,
-      fetch: deps.fetch,
-      now: deps.now,
-    }),
+    api: client(context, inputs, deps, BUDGET_MS),
     root,
     config,
     configError: error,
@@ -273,13 +279,7 @@ async function comment(
     ? renderMarkdown(reports, 'comment', [about, ...notes])
     : `## flakeverdict\n\nall tests passing in the latest run${own.map((n) => ` (${n})`).join('')}\n\n${about}\n`;
   // Its own time limit: the search may have used all of the step's.
-  const api = githubApi({
-    url: context.apiUrl,
-    token: inputs.token ?? '',
-    budgetMs: BUDGET_MS,
-    fetch: deps.fetch,
-    now: deps.now,
-  });
+  const api = client(context, inputs, deps, BUDGET_MS);
   return writeComment(api, context, { text, create: failed });
 }
 
@@ -339,25 +339,37 @@ export async function report(step: Step): Promise<void> {
   const { context, config, api, settings, deps, configError } = step;
   const options = { generation: config.generation, maxBytes: settings.historyMaxBytes };
   const problems = configError ? [`${configError}; this run was not added to history`] : [];
-  let sent: Awaited<ReturnType<typeof sentRecords>>;
+  const nothing = (lines: readonly string[]) =>
+    deps.io.summary(`## flakeverdict\n\n${lines.join('\n\n')}\n`);
+  let sent: SentRecords;
   try {
-    sent = await sentRecords(api, context, options);
+    sent = await sentRecords(client(context, step.inputs, deps, RESULTS_MS), context, options);
   } catch (error) {
-    deps.io.warn(
-      `the results of the test jobs could not be read: ${(error as Error).message}. Is actions: read given?`,
-    );
+    const denied = error instanceof ApiError && error.kind === 'permission';
+    const message = `the results of the test jobs could not be read: ${(error as Error).message}${denied ? '. Is actions: read given?' : ''}`;
+    deps.io.warn(message);
+    await nothing([message]);
     return;
+  }
+  const read = sent.sent.length;
+  const jobs = (count: number) => `${count} test ${count === 1 ? 'job' : 'jobs'}`;
+  const note =
+    sent.unread === 0
+      ? `results from ${jobs(read)}`
+      : `results from ${read} of ${jobs(read + sent.unread)}; ${sent.unread} could not be read${sent.denied ? '. Is actions: read given?' : ''}`;
+  if (read === 0) {
+    problems.push(
+      sent.unread > 0
+        ? note
+        : 'no results from test jobs: each needs the flakeverdict step with mode: collect, and this job needs them in `needs`',
+    );
   }
   problems.push(...sent.warnings);
-  if (sent.sent.length === 0) {
-    problems.push(
-      'no results from test jobs: each needs the flakeverdict step with mode: collect, and this job needs them in `needs`',
-    );
-    for (const problem of problems) deps.io.warn(problem);
-    await deps.io.summary(`## flakeverdict\n\n${problems.join('\n\n')}\n`);
+  for (const problem of problems) deps.io.warn(problem);
+  if (read === 0) {
+    await nothing(problems);
     return;
   }
-  for (const problem of problems) deps.io.warn(problem);
 
   const groups = new Map<string, { jobKey: JobKey; records: NewRecord[] }>();
   for (const { jobKey, record } of sent.sent) {
@@ -389,13 +401,14 @@ export async function report(step: Step): Promise<void> {
   );
   await publish(step, search, judged, saved, {
     shown: (one) => ({ run: runStats(one.item.records) }),
-    failed: unread ? null : failedTests(step, records),
+    // The failed tests of a job that was not read are not known.
+    failed: unread || sent.unread > 0 ? null : failedTests(step, records),
     problems,
     passing:
       !configError &&
-      sent.warnings.length === 0 &&
+      sent.unread === 0 &&
       sent.sent.every((one) => one.passed) &&
       passedAll(records),
-    notes: [`results from ${sent.sent.length} test ${sent.sent.length === 1 ? 'job' : 'jobs'}`],
+    notes: [note],
   });
 }

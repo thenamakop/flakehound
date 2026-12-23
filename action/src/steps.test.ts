@@ -39,10 +39,12 @@ interface Options {
   event?: object;
   repo?: Repo;
   sha?: string;
+  /** How long every request takes. */
+  delayMs?: number;
 }
 
 async function step(options: Options = {}) {
-  const { id = 1, attempt = 1, inputs, env, event, repo, sha = HEAD } = options;
+  const { id = 1, attempt = 1, inputs, env, event, repo, sha = HEAD, delayMs } = options;
   vi.stubEnv('GITHUB_SHA', sha);
   writeFileSync(
     'event.json',
@@ -78,7 +80,12 @@ async function step(options: Options = {}) {
     },
   );
   const upload = runner.deps.upload;
-  runner.deps.fetch = github.fetch;
+  runner.deps.fetch = !delayMs
+    ? github.fetch
+    : ((async (input: string, init?: RequestInit) => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        return github.fetch(input, init);
+      }) as typeof fetch);
   runner.deps.upload = async (name, files, root, days) => {
     await upload(name, files, root, days);
     const sent = runner.uploads.at(-1);
@@ -273,6 +280,84 @@ describe('mode: collect and mode: report', () => {
     });
     expect(code).toBe(0);
     expect(said).toContain('actions: read');
+  });
+});
+
+describe('the results of a large matrix', () => {
+  const testJobs = async (count: number, options: Options = {}) => {
+    for (let i = 0; i < count; i++) await collect('22', options);
+  };
+  const zipOf = (ids: RegExp, status: number) => ({
+    fail: (path: string) => (ids.test(path) ? new Response('{"message":"no"}', { status }) : null),
+  });
+  const pull = { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } };
+  const inPull: Options = {
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+    event: { pull_request: pull },
+  };
+  beforeEach(() => vi.stubEnv('PATH', ''));
+
+  test.each([
+    { jobs: 24, delayMs: 220 },
+    { jobs: 60, delayMs: 100 },
+  ])(
+    '$jobs test jobs with $delayMs ms a request are all read',
+    async ({ jobs, delayMs }) => {
+      await testJobs(jobs);
+      const { summary, outputs } = await report({ delayMs });
+      expect(summary).toContain(`results from ${jobs} test jobs`);
+      expect(outputs).toMatchObject({ 'failed-tests': '1', history: 'saved' });
+    },
+    60_000,
+  );
+
+  test('what can not be read is counted, and no count of failed tests is given', async () => {
+    writeFileSync('report.xml', suite(PASS));
+    await testJobs(24, inPull);
+    const comments: NonNullable<Repo['comments']> = [];
+    const { summary, outputs, said } = await report({
+      ...inPull,
+      // The first four downloads of this run.
+      repo: { ...zipOf(/artifacts\/[0-3]\/zip$/, 500), comments },
+    });
+    expect(summary).toContain('results from 20 of 24 test jobs; 4 could not be read');
+    expect(summary).not.toContain('actions: read');
+    expect(said).toContain('the results of a test job were skipped');
+    expect(outputs['failed-tests']).toBeUndefined();
+    expect(outputs.history).toBe('record-only');
+    expect(comments).toEqual([]);
+  });
+
+  test.each([
+    { status: 502, permission: false },
+    { status: 403, permission: true },
+  ])(
+    'when no result can be read ($status), the summary says why',
+    async ({ status, permission }) => {
+      await testJobs(2);
+      const { summary, outputs, uploads, code } = await report({
+        repo: zipOf(/\/zip$/, status),
+      });
+      expect(code).toBe(0);
+      expect(summary).toContain('results from 0 of 2 test jobs; 2 could not be read');
+      expect(summary).toContain(String(status));
+      expect(summary.includes('Is actions: read given?')).toBe(permission);
+      expect([outputs, uploads]).toEqual([{}, []]);
+    },
+  );
+
+  test.each([
+    { status: 502, permission: false },
+    { status: 403, permission: true },
+  ])('a list that answers $status', async ({ status, permission }) => {
+    const { summary, said, code } = await report({
+      repo: { fail: () => new Response('{"message":"no"}', { status }) },
+    });
+    expect(code).toBe(0);
+    expect(summary).toContain(
+      `the results of the test jobs could not be read: GitHub answered ${status}`,
+    );
+    expect(said.includes('actions: read')).toBe(permission);
   });
 });
 

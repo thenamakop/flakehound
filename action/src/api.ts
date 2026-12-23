@@ -15,7 +15,7 @@ export class ApiError extends Error {
 export interface ApiOptions {
   url: string;
   token: string;
-  /** For all reads together (design 10.4). */
+  /** Of network time, for all requests together (design 10.4). */
   budgetMs: number;
   fetch: typeof fetch;
   now: () => number;
@@ -42,8 +42,33 @@ async function bytes(response: Response, most: number): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+/** A time limit that runs only while a request is open: local work does not use it up. */
+function networkClock(budgetMs: number) {
+  const over = new AbortController();
+  let left = budgetMs;
+  let open = 0;
+  let since = 0;
+  let timer: NodeJS.Timeout | undefined;
+  const stop = () => over.abort(new DOMException('the time limit is over', 'TimeoutError'));
+  return {
+    signal: over.signal,
+    start(): void {
+      if (open++ > 0) return;
+      since = performance.now();
+      if (left <= 0) stop();
+      else timer = setTimeout(stop, left);
+    },
+    end(): void {
+      if (--open > 0) return;
+      clearTimeout(timer);
+      left -= performance.now() - since;
+    },
+  };
+}
+
 export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
-  const deadline = AbortSignal.timeout(budgetMs);
+  const clock = networkClock(budgetMs);
+  const deadline = clock.signal;
   /** How far GitHub's clock is ahead of the runner's. */
   let ahead = 0;
 
@@ -93,6 +118,7 @@ export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
 
   /** Every failure leaves here as an `ApiError`, with no address and no token in it. */
   async function guarded<T>(work: () => Promise<T>): Promise<T> {
+    clock.start();
     try {
       return await within(work(), deadline);
     } catch (error) {
@@ -101,6 +127,8 @@ export function githubApi({ url, token, budgetMs, fetch, now }: ApiOptions) {
         throw new ApiError(`GitHub took more than ${budgetMs / 1000} s`, 'timeout');
       }
       throw new ApiError('GitHub could not be reached', 'other');
+    } finally {
+      clock.end();
     }
   }
 

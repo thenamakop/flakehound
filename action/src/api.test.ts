@@ -102,6 +102,31 @@ test('all reads together have one time limit', async () => {
   expect((await failure(api.get('/y'))).kind).toBe('timeout');
 });
 
+describe('the time limit counts network time only', () => {
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const slow = async () => {
+    await wait(60);
+    return json({});
+  };
+
+  test('local work between requests does not use it up', async () => {
+    const { api } = client(() => json({}), 100);
+    await wait(150);
+    await expect(api.get('/x')).resolves.toEqual({});
+  });
+
+  test('the time of requests after one another adds up', async () => {
+    const { api } = client(slow, 100);
+    await api.get('/x');
+    expect((await failure(api.get('/y'))).kind).toBe('timeout');
+  });
+
+  test('requests at the same time count once', async () => {
+    const { api } = client(slow, 100);
+    await expect(Promise.all([api.get('/x'), api.get('/y')])).resolves.toHaveLength(2);
+  });
+});
+
 describe('the clock of GitHub', () => {
   test('is the clock of the runner before any answer', () => {
     expect(client(() => json({})).api.githubNow()).toBe(Date.parse('2026-12-24T12:00:00Z'));

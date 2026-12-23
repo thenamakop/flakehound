@@ -566,6 +566,18 @@ export interface Sent {
   passed: boolean;
 }
 
+/** Results of this run's test jobs that are downloaded at the same time. */
+const DOWNLOADS = 10;
+
+export interface SentRecords {
+  sent: Sent[];
+  warnings: string[];
+  /** Artifacts of test jobs that could not be read. */
+  unread: number;
+  /** One of them was refused for a missing permission. */
+  denied: boolean;
+}
+
 /**
  * The records that the test jobs of this run uploaded: of each job key and shard, those of the
  * latest attempt. Earlier attempts are read with the history.
@@ -574,37 +586,53 @@ export async function sentRecords(
   api: Api,
   context: Context,
   { generation, maxBytes }: SearchOptions,
-): Promise<{ sent: Sent[]; warnings: string[] }> {
-  const sent: (Sent & { attempt: number })[] = [];
-  const warnings: string[] = [];
-  for (const artifact of await listArtifacts(api, context, context.runId)) {
+): Promise<SentRecords> {
+  const artifacts = (await listArtifacts(api, context, context.runId)).filter((artifact) => {
     const name = parseName(artifact.name);
-    if (!name || name.kind !== 'run' || name.key === 'all' || artifact.expired) continue;
-    if (name.attempt > context.runAttempt) continue;
-    try {
-      const zip = await api.download(
-        `/repos/${context.repository}/actions/artifacts/${artifact.id}/zip`,
-        4 * maxBytes,
-      );
-      const content = readZip(zip, (file) => file === `${name.key}.ndjson`, 4 * maxBytes);
-      const read = readHistory(content.get(`${name.key}.ndjson`) ?? '', { generation });
-      if (!('history' in read) || keyName(read.history.jobKey) !== name.key) {
-        throw new Error('skipped' in read ? read.skipped : 'it is of another job');
+    if (artifact.expired || name?.kind !== 'run' || name.key === 'all') return false;
+    return name.attempt <= context.runAttempt;
+  });
+
+  async function read(artifact: Artifact) {
+    const name = parseName(artifact.name);
+    const zip = await api.download(
+      `/repos/${context.repository}/actions/artifacts/${artifact.id}/zip`,
+      4 * maxBytes,
+    );
+    const content = readZip(zip, (file) => file === `${name?.key}.ndjson`, 4 * maxBytes);
+    const read = readHistory(content.get(`${name?.key}.ndjson`) ?? '', { generation });
+    if (!('history' in read) || keyName(read.history.jobKey) !== name?.key) {
+      throw new Error('skipped' in read ? read.skipped : 'it is of another job');
+    }
+    const found: (Sent & { attempt: number })[] = [];
+    const { jobKey, records, lists } = read.history;
+    for (const record of records) {
+      if (record.key.runId !== context.runId || record.source !== 'ci') continue;
+      const list = record.tests.kind === 'none' ? [] : lists.get(record.tests.testList);
+      found.push({
+        record: { record, list: list as string[] },
+        jobKey,
+        passed: name.passed,
+        attempt: record.key.runAttempt,
+      });
+    }
+    return found;
+  }
+
+  const sent: (Sent & { attempt: number })[] = [];
+  const warnings = new Set<string>();
+  let unread = 0;
+  let denied = false;
+  for (let next = 0; next < artifacts.length; next += DOWNLOADS) {
+    const batch = await Promise.allSettled(artifacts.slice(next, next + DOWNLOADS).map(read));
+    for (const result of batch) {
+      if (result.status === 'fulfilled') {
+        sent.push(...result.value);
+        continue;
       }
-      const { jobKey, records, lists } = read.history;
-      for (const record of records) {
-        if (record.key.runId !== context.runId || record.source !== 'ci') continue;
-        const list = record.tests.kind === 'none' ? [] : lists.get(record.tests.testList);
-        sent.push({
-          record: { record, list: list as string[] },
-          jobKey,
-          passed: name.passed,
-          attempt: record.key.runAttempt,
-        });
-      }
-    } catch (error) {
-      if (error instanceof ApiError && error.kind !== 'other') throw error;
-      warnings.push(`the results of a test job were skipped: ${(error as Error).message}`);
+      unread++;
+      denied ||= result.reason instanceof ApiError && result.reason.kind === 'permission';
+      warnings.add(`the results of a test job were skipped: ${(result.reason as Error).message}`);
     }
   }
   const place = ({ jobKey, record }: Sent) => `${keyName(jobKey)} ${record.record.key.shard}`;
@@ -612,5 +640,10 @@ export async function sentRecords(
   for (const one of sent) {
     latest.set(place(one), Math.max(one.attempt, latest.get(place(one)) ?? 0));
   }
-  return { sent: sent.filter((one) => one.attempt === latest.get(place(one))), warnings };
+  return {
+    sent: sent.filter((one) => one.attempt === latest.get(place(one))),
+    warnings: [...warnings],
+    unread,
+    denied,
+  };
 }
