@@ -172,6 +172,9 @@ importers:
       '@flakehound/core':
         specifier: workspace:*
         version: link:packages/core
+      '@flakehound/node':
+        specifier: workspace:*
+        version: link:packages/node
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
@@ -205,6 +208,12 @@ importers:
       fast-check:
         specifier: ^5.0.1
         version: 5.0.1
+
+  packages/node:
+    dependencies:
+      '@flakehound/core':
+        specifier: workspace:*
+        version: link:../core
 
 packages:
 

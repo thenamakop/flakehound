@@ -26,21 +26,23 @@ import {
   toRecord,
   upperLimit,
 } from '@flakehound/core';
-import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
-import { InputError, UsageError } from './errors.js';
-import { emit, emitJson, note, noteCommandOutput } from './output.js';
 import {
   addToHistory,
   commitOf,
   emptyHistory,
+  findReports,
+  InputError,
   loadConfig,
   loadHistory,
   localChanges,
   localJobKey,
   platform,
   projectRoot,
-} from './project.js';
-import { findReports, readReports } from './reports.js';
+  readReports,
+  UsageError,
+} from '@flakehound/node';
+import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
+import { emit, emitJson, note, noteCommandOutput } from './output.js';
 import { couldNotStart, type Finished, onStop, type Running, run } from './run.js';
 
 export const HISTORY_PATH = '.flakehound/rerun-history.jsonl';

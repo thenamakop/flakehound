@@ -12,10 +12,18 @@ import {
   type Span,
   type UnstableName,
 } from '@flakehound/core';
+import {
+  CONFIG_PATH,
+  findReports,
+  loadConfig,
+  loadHistory,
+  NO_CONFIG,
+  projectRoot,
+  readReports,
+  shownName,
+} from '@flakehound/node';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { asText, emit, emitJson, inMarkdown, inTerminal } from './output.js';
-import { CONFIG_PATH, loadConfig, loadHistory, NO_CONFIG, projectRoot } from './project.js';
-import { findReports, readReports, shownName } from './reports.js';
 
 /** A rule that takes longer on one name makes a job of 10,000 tests take minutes. */
 const SLOW_MS = 20;

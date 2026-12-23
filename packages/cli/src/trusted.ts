@@ -3,9 +3,16 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseQuarantine, type QuarantineEntry } from '@flakehound/core';
-import { InputError, UsageError } from './errors.js';
+import {
+  CONFIG_PATH,
+  type Config,
+  git,
+  InputError,
+  NO_CONFIG,
+  parseConfig,
+  UsageError,
+} from '@flakehound/node';
 import { note } from './output.js';
-import { CONFIG_PATH, type Config, git, NO_CONFIG, parseConfig } from './project.js';
 
 export const QUARANTINE_PATH = '.flakehound/quarantine.json';
 

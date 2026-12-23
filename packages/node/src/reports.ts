@@ -2,7 +2,16 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, globSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { type Dialect, type NormalizeRule, type ParsedJob, parseJUnit } from '@flakehound/core';
+import {
+  type Dialect,
+  isFailure,
+  keyOf,
+  type NewRecord,
+  type NormalizeRule,
+  type ParsedJob,
+  parseJUnit,
+  type Shown,
+} from '@flakehound/core';
 
 const fileStat = (path: string) => {
   try {
@@ -93,4 +102,58 @@ export async function readReports(
     },
   });
   return { job, messages, hash: hash.digest('hex'), writtenAt: new Date(Math.floor(newest)) };
+}
+
+/** What the reader has to say about the files, in the words of design 11.4. */
+export function readerWarnings(job: ParsedJob, dialectGiven: boolean): string[] {
+  const warnings = job.warnings.map((w) => `${w.report}: ${w.message}`);
+  const unknown = job.reports.filter((r) => r.dialect === 'generic').map((r) => r.report);
+  if (!dialectGiven && unknown.length > 0) {
+    const more = unknown.length > 1 ? `, and ${unknown.length - 1} more` : '';
+    warnings.push(
+      `runner not recognized, using general rules; set dialect to improve this (${unknown[0]}${more})`,
+    );
+  }
+  return warnings;
+}
+
+/** What a report shows beside the report object: messages, problems and ambiguous results. */
+export function shownWith(
+  read: ReadReports,
+  record: NewRecord,
+  current: (id: string) => string,
+): Omit<Shown, 'report'> {
+  const messages = new Map<string, string>();
+  const { tests } = record.record;
+  for (const row of tests.kind === 'none' ? [] : tests.rows) {
+    if (row.kind === 'skipped') continue;
+    const attempts = row.kind === 'attempts' ? row.attempts : row.outcomes;
+    const print = attempts.find(isFailure)?.fingerprint;
+    const text = print ? read.messages.get(print) : undefined;
+    if (text) messages.set(current(record.list[row.test] as string), text);
+  }
+  const ambiguous = new Map(
+    read.job.tests.flatMap((t) =>
+      t.kind === 'ambiguous'
+        ? [[current(keyOf(t.id)), { results: t.results.length, files: t.files }] as const]
+        : [],
+    ),
+  );
+  const problems = read.job.problems.map(({ suite, name, failure }) => ({
+    suite,
+    name,
+    message:
+      failure.fingerprint === undefined
+        ? (failure.message || failure.body).slice(0, 4096)
+        : (read.messages.get(failure.fingerprint ?? '') ?? ''),
+  }));
+  const outcomes = read.job.tests.map((t) => (t.kind === 'single' ? t.reported : null));
+  const run = {
+    tests: outcomes.length,
+    failed: read.job.tests.filter((t) =>
+      t.kind === 'single' ? isFailure({ outcome: t.reported }) : t.results.some(isFailure),
+    ).length,
+    skipped: outcomes.filter((o) => o === 'skipped').length,
+  };
+  return { run, messages, ambiguous, problems };
 }

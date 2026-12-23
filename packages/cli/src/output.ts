@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { fstatSync, writeFileSync } from 'node:fs';
 import { styleText } from 'node:util';
 import { codeSpan, cutText, forTerminal, type Span } from '@flakehound/core';
-import { UsageError } from './errors.js';
+import { UsageError } from '@flakehound/node';
 
 const redirectedToFile = (fd: number): boolean => {
   try {

@@ -1,7 +1,7 @@
 import { SettingsError } from '@flakehound/core';
+import { fallback, InputError, UsageError } from '@flakehound/node';
 import { analyzeCommand } from './analyze.js';
 import { doctorCommand } from './doctor.js';
-import { fallback, InputError, UsageError } from './errors.js';
 import { gateCommand } from './gate.js';
 import { HELP } from './help.js';
 import { note, print } from './output.js';

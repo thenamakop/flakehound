@@ -4,8 +4,6 @@ import {
   aliasMap,
   analyze,
   type History,
-  isFailure,
-  keyOf,
   type NewRecord,
   type ParsedJob,
   readSettings,
@@ -14,22 +12,29 @@ import {
   type Shown,
   toRecord,
 } from '@flakehound/core';
-import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
-import { InputError, UsageError } from './errors.js';
-import { emit, emitJson, note, paint } from './output.js';
 import {
   addToHistory,
   commitOf,
   emptyHistory,
+  findReports,
+  InputError,
   loadConfig,
   loadHistory,
   localChanges,
   localJobKey,
+  missingFiles,
   platform,
   projectRoot,
+  type ReadReports,
+  readerWarnings,
+  readReports,
   sha256,
-} from './project.js';
-import { findReports, missingFiles, type ReadReports, readReports, shownName } from './reports.js';
+  shownName,
+  shownWith,
+  UsageError,
+} from '@flakehound/node';
+import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
+import { emit, emitJson, note, paint } from './output.js';
 
 /** The record of these reports, made only from what is in them and the commit: no clock. */
 export function localRecord(
@@ -56,60 +61,6 @@ export function localRecord(
     },
     about.checkoutDir,
   );
-}
-
-/** What the reader has to say about the files, in the words of design 11.4. */
-export function readerWarnings(job: ParsedJob, dialectGiven: boolean): string[] {
-  const warnings = job.warnings.map((w) => `${w.report}: ${w.message}`);
-  const unknown = job.reports.filter((r) => r.dialect === 'generic').map((r) => r.report);
-  if (!dialectGiven && unknown.length > 0) {
-    const more = unknown.length > 1 ? `, and ${unknown.length - 1} more` : '';
-    warnings.push(
-      `runner not recognized, using general rules; set dialect to improve this (${unknown[0]}${more})`,
-    );
-  }
-  return warnings;
-}
-
-/** What a report shows beside the report object: messages, problems and ambiguous results. */
-export function shownWith(
-  read: ReadReports,
-  record: NewRecord,
-  current: (id: string) => string,
-): Omit<Shown, 'report'> {
-  const messages = new Map<string, string>();
-  const { tests } = record.record;
-  for (const row of tests.kind === 'none' ? [] : tests.rows) {
-    if (row.kind === 'skipped') continue;
-    const attempts = row.kind === 'attempts' ? row.attempts : row.outcomes;
-    const print = attempts.find(isFailure)?.fingerprint;
-    const text = print ? read.messages.get(print) : undefined;
-    if (text) messages.set(current(record.list[row.test] as string), text);
-  }
-  const ambiguous = new Map(
-    read.job.tests.flatMap((t) =>
-      t.kind === 'ambiguous'
-        ? [[current(keyOf(t.id)), { results: t.results.length, files: t.files }] as const]
-        : [],
-    ),
-  );
-  const problems = read.job.problems.map(({ suite, name, failure }) => ({
-    suite,
-    name,
-    message:
-      failure.fingerprint === undefined
-        ? (failure.message || failure.body).slice(0, 4096)
-        : (read.messages.get(failure.fingerprint ?? '') ?? ''),
-  }));
-  const outcomes = read.job.tests.map((t) => (t.kind === 'single' ? t.reported : null));
-  const run = {
-    tests: outcomes.length,
-    failed: read.job.tests.filter((t) =>
-      t.kind === 'single' ? isFailure({ outcome: t.reported }) : t.results.some(isFailure),
-    ).length,
-    skipped: outcomes.filter((o) => o === 'skipped').length,
-  };
-  return { run, messages, ambiguous, problems };
 }
 
 export async function analyzeCommand(args: string[]): Promise<number> {

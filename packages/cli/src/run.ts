@@ -1,7 +1,7 @@
 // Running the user's own command, and ending it with everything it started.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { UsageError } from './errors.js';
+import { UsageError } from '@flakehound/node';
 
 const windows = process.platform === 'win32';
 

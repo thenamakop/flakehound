@@ -1,6 +1,6 @@
 // The options that every command takes, and checks of option values.
 import type { ParseArgsOptionsConfig } from 'node:util';
-import { UsageError } from './errors.js';
+import { UsageError } from '@flakehound/node';
 
 export const COMMON = {
   format: { type: 'string', default: 'table' },
