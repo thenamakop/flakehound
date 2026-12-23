@@ -150,6 +150,27 @@ test('a process left behind does not cost the results', () => {
   expect(records(cwd)).toHaveLength(1);
 });
 
+test('no run is started that is not expected to finish in time', () => {
+  const cwd = folder();
+  const args = ['rerun', '--cmd', odd('slow'), '--junit', '{runDir}/r.xml', '--max-time', '3.6s'];
+  const { code, stdout } = cli([...args, '--format', 'json'], { cwd });
+  expect(code).toBe(4);
+  const summary = JSON.parse(stdout);
+  expect(summary.stopped).toBe('max-time');
+  // Every run that was started also finished.
+  expect(records(cwd)).toHaveLength(summary.runs);
+});
+
+test('a run that is cut off counts for nothing, also when it wrote a report', () => {
+  const cwd = folder();
+  const args = ['rerun', '--cmd', odd('stuck'), '--junit', '{runDir}/r.xml'];
+  const { code, stdout } = cli([...args, '--timeout', '2s', '--max-runs', '1'], { cwd });
+  expect(code).toBe(4);
+  expect(stdout).toContain('0 tests decided, 0 undecided after 1 run in ');
+  expect(stdout).toContain('timed out: run 1');
+  expect(() => records(cwd)).toThrow();
+});
+
 test('output that is shown is not cut in the middle of a word', () => {
   const { code, stderr } = cli(['rerun', '--cmd', odd('shout'), '--junit', 'r.xml']);
   expect(code).toBe(3);

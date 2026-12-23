@@ -1,15 +1,23 @@
-// Test commands that behave badly: node odd.mjs <linger|shout> <report>
+// Test commands that behave badly: node odd.mjs <linger|slow|stuck|shout> <report>
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const [what, report] = process.argv.slice(2);
-if (what === 'linger') {
+const passes = () => {
   mkdirSync(dirname(report), { recursive: true });
-  writeFileSync(
-    report,
-    '<testsuites><testsuite name="s"><testcase classname="c" name="a"/></testsuite></testsuites>',
-  );
+  const test = '<testcase classname="c" name="a"/>';
+  writeFileSync(report, `<testsuites><testsuite name="s">${test}</testsuite></testsuites>`);
+};
+
+if (what === 'slow') {
+  setTimeout(passes, 1000);
+} else if (what === 'stuck') {
+  // The report is written, and the command then never ends.
+  passes();
+  setInterval(() => {}, 1000);
+} else if (what === 'linger') {
+  passes();
   // Left behind with the folder of the run as its working folder.
   spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], {
     cwd: dirname(report),
