@@ -169,6 +169,9 @@ importers:
       '@biomejs/biome':
         specifier: ^2.6.11
         version: 2.6.11
+      '@flakehound/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
@@ -186,9 +189,6 @@ importers:
 
   packages/cli:
     devDependencies:
-      '@flakehound/core':
-        specifier: workspace:*
-        version: link:../core
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2

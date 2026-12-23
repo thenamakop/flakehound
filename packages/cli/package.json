@@ -8,16 +8,17 @@
     "flakehound": "dist/flakehound.js"
   },
   "files": [
-    "dist/flakehound.js"
+    "dist/flakehound.js",
+    "dist/THIRD-PARTY-NOTICES.txt"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 \"--banner:js=#!/usr/bin/env node\" --outfile=dist/flakehound.js"
+    "build": "tsc -b && node build.mjs",
+    "prepublishOnly": "pnpm build"
   },
   "devDependencies": {
-    "@flakehound/core": "workspace:*",
     "esbuild": "^0.28.2"
   }
 }

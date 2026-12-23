@@ -1,0 +1,37 @@
+// Builds the published file, and the texts that are published with it.
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { build } from 'esbuild';
+
+const { metafile } = await build({
+  entryPoints: ['src/index.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node24',
+  banner: { js: '#!/usr/bin/env node' },
+  outfile: 'dist/flakehound.js',
+  metafile: true,
+  logLevel: 'info',
+});
+
+/** The folder of each installed package whose code is in the bundle. */
+const folders = new Set(
+  Object.keys(metafile.inputs).flatMap(
+    (path) => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path) ?? [],
+  ),
+);
+
+const notices = [...folders].map((folder) => {
+  const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, 'utf8'));
+  // licenses/ holds the upstream text of a package that ships none.
+  const own = `licenses/${name.replace('/', '-')}-${version}.txt`;
+  const file = [`${folder}/LICENSE`, own].find((path) => existsSync(path));
+  if (!file) throw new Error(`no license text for ${name} ${version}: add ${own}`);
+  return `${name} ${version} (${license})\n\n${readFileSync(file, 'utf8').trim()}\n`;
+});
+
+writeFileSync(
+  'dist/THIRD-PARTY-NOTICES.txt',
+  `flakehound.js holds the code of these packages.\n\n${notices.sort().join('\n---\n\n')}`,
+);
+for (const file of ['LICENSE', 'README.md']) copyFileSync(`../../${file}`, file);

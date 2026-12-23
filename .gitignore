@@ -5,6 +5,9 @@ dist/
 coverage/
 *.tsbuildinfo
 *.tgz
+# Copied next to the package when it is built
+packages/cli/LICENSE
+packages/cli/README.md
 
 # Runtime and local data
 .env
