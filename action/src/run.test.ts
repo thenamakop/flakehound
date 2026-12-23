@@ -19,8 +19,12 @@ describe('before any work', () => {
   });
 
   test('pull_request_target fails a gate step', async () => {
-    const runner = fakeRunner({ mode: 'gate' }, { GITHUB_EVENT_NAME: 'pull_request_target' });
+    const runner = fakeRunner(
+      { mode: 'gate', reports: '*.xml' },
+      { GITHUB_EVENT_NAME: 'pull_request_target' },
+    );
     expect(await run(runner.env, runner.deps)).toBe(2);
+    expect(runner.warnings).toEqual([expect.stringContaining('this event is not supported')]);
   });
 
   test.each(['full', 'collect'])('mode %s needs reports', async (mode) => {

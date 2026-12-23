@@ -24,6 +24,7 @@ import {
   type Saving,
   saveRuns,
   searchHistories,
+  sentRecords,
 } from './history.js';
 import { type FakeArtifact, type FakeRun, fakeGitHub, HEAD, type Repo } from './testing.js';
 
@@ -580,6 +581,75 @@ async function write(repo: Repo, change: Partial<Context> = {}, settings = readS
   const runs = uploads[0]?.history.records.map((r) => Number(r.key.runId));
   return { ...result, uploads, runs, options, found };
 }
+
+describe('what may not be read or written over', () => {
+  const newer = {
+    name: artifactName('history', key, 1, 'ab'),
+    files: { [fileName(jobKey)]: '{"v":2}\n' },
+  };
+
+  test('a newer format is not written over, though an older one was read', async () => {
+    const { state } = await write({ runs: [await saved(1), { id: 2, artifacts: [newer] }] });
+    expect(state).toBe('record-only');
+  });
+
+  test('a history that could not be read is not written over', async () => {
+    const damaged = { name: newer.name, files: { [fileName(jobKey)]: '{' } };
+    const { state } = await write({ runs: [{ id: 1, artifacts: [damaged] }] });
+    expect(state).toBe('record-only');
+  });
+
+  test('the run itself is not one of the runs that are searched', async () => {
+    const { runs } = await search({ runs: [await saved(9000)] });
+    expect(runs).toEqual([]);
+  });
+
+  test('another environment of a removed commit is not compared with', async () => {
+    const other = { ...jobKey, environment: '{"node":"22"}' };
+    const history = full(await record(1, { of: other, sha: 'removed' }));
+    const { result } = await search({
+      runs: [{ id: 1, head_sha: 'removed', artifacts: [artifact(history)] }],
+    });
+    expect(result.others).toEqual([]);
+  });
+
+  test('only a trusted event writes, also on the default branch', async () => {
+    const { state } = await write({}, { event: 'issue_comment' });
+    expect(state).toBe('record-only');
+  });
+});
+
+describe('what a test job sent', () => {
+  /** An artifact of the running run, of the job key `of`, with a history of `content`. */
+  const sentBy = async (content: NewRecord, of = jobKey) => ({
+    name: artifactName('run', keyName(of), 1, 'ab'),
+    files: { [fileName(of)]: writeHistory(recordOnly(content, 1)) },
+  });
+  async function read(...artifacts: FakeArtifact[]) {
+    const { fetch } = fakeGitHub({ runs: [{ id: 9000, artifacts }] });
+    const api = githubApi({
+      url: 'https://api.test',
+      token: 't',
+      budgetMs: 5000,
+      fetch,
+      now: Date.now,
+    });
+    return sentRecords(api, context, { generation: 1, maxBytes: 100_000 });
+  }
+
+  test('a record of another run is left out', async () => {
+    const { sent } = await read(await sentBy(await record(1)), await sentBy(await record(9000)));
+    expect(sent.map((one) => one.record.record.key.runId)).toEqual(['9000']);
+  });
+
+  test('a file of another job than its name says is not read', async () => {
+    const other = { ...jobKey, job: 'unit-tests' };
+    const named = await sentBy(await record(9000, { of: other }), jobKey);
+    const { sent, unread, warnings } = await read(named);
+    expect([sent, unread]).toEqual([[], 1]);
+    expect(warnings).toEqual(['the results of a test job were skipped: it is of another job']);
+  });
+});
 
 describe('writing', () => {
   test('a trusted run merges, adds itself and uploads a full history', async () => {

@@ -1,4 +1,6 @@
 // The GitHub API client: where the token goes, how errors are named, and the time limit.
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, test } from 'vitest';
 import { ApiError, githubApi } from './api.js';
 
@@ -58,11 +60,28 @@ test('does not send the token to where a download is redirected', async () => {
 });
 
 test('a redirect of another request is not followed', async () => {
-  const { api, seen } = client(
-    () => new Response(null, { status: 301, headers: { location: 'https://other.test' } }),
-  );
-  await failure(api.get('/repos/o/r'));
-  expect(seen).toHaveLength(1);
+  // Real servers, because only the real fetch follows a redirect.
+  const reached: string[] = [];
+  const listen = async (answer: RequestListener) => {
+    const server = createServer(answer);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  };
+  const other = await listen((request, response) => {
+    reached.push(request.url ?? '');
+    response.end('{}');
+  });
+  const first = await listen((_request, response) => {
+    response.writeHead(301, { location: `${other.url}/moved` }).end();
+  });
+  try {
+    const api = githubApi({ url: first.url, token: 't', budgetMs: 5000, fetch, now: Date.now });
+    expect((await failure(api.get('/repos/o/r'))).status).toBe(301);
+    expect(reached).toEqual([]);
+  } finally {
+    first.server.close();
+    other.server.close();
+  }
 });
 
 test('a download over the limit is stopped', async () => {

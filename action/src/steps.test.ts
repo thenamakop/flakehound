@@ -267,6 +267,27 @@ describe('mode: collect and mode: report', () => {
     expect(summary).toContain('flaky');
   });
 
+  test('a record of this run is not judged against itself', async () => {
+    await collect('22');
+    // The report job alone is run again. The record is an earlier attempt and what was sent.
+    const { outputs } = await report({ attempt: 2 });
+    expect(Object.keys(outputs).sort()).toEqual(['failed-tests', 'history']);
+  });
+
+  test('not all tests are passing when a test job had failed', async () => {
+    writeFileSync('report.xml', suite(PASS));
+    const inPull = {
+      env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+      event: {
+        pull_request: { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } },
+      },
+    };
+    await collect('22', { ...inPull, inputs: { 'job-context': '77 failure' } });
+    // Nothing failed in the reports and not all passed: an old comment is left as it is.
+    const { asked } = await report(inPull);
+    expect(asked).not.toContain('/graphql');
+  });
+
   test('no records: what to do about it', async () => {
     const { code, outputs, summary } = await report();
     expect(code).toBe(0);
