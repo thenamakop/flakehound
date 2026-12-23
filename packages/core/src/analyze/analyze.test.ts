@@ -1,0 +1,257 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { describe, expect, test } from 'vitest';
+import type { History } from '../history/format.js';
+import { mergeHistories, recordOnly } from '../history/merge.js';
+import type { NewRecord, Row, RunRecord, StoredAttempt } from '../history/record.js';
+import { madeRecord } from '../history/testing.js';
+import { keyOf } from '../ingest/normalize.js';
+import { type AnalyzeOptions, analyze } from './analyze.js';
+
+const schema = JSON.parse(
+  readFileSync(new URL('../report/schema.json', import.meta.url), 'utf8'),
+) as object;
+const valid = new Ajv2020({ strict: true, allowUnionTypes: true }).compile(schema);
+
+const id = (name: string) => keyOf({ suite: 's', classname: 'c', name });
+const LIST = Array.from({ length: 10 }, (_, i) => id(`t${i}`));
+const T = (i: number) => LIST[i] as string;
+
+interface Run {
+  /** Tests by position: `F` fails, `FP` fails and passes a retry, `S` is skipped. */
+  rows?: Record<number, 'F' | 'FP' | 'S' | 'A'>;
+  runId?: string;
+  attempt?: number;
+  commit?: string;
+  list?: string[];
+  changes?: Partial<RunRecord>;
+}
+
+const stored = (letter: string): StoredAttempt => ({
+  outcome: letter === 'P' ? 'passed' : 'failed',
+  fingerprint: letter === 'P' ? null : 'f',
+  durationMs: 1000,
+});
+
+function made(n: number, run: Run = {}): NewRecord {
+  const rows: Row[] = Object.entries(run.rows ?? {}).map(([test, what]): Row => {
+    if (what === 'S') return { test: Number(test), kind: 'skipped' };
+    if (what === 'A') {
+      return { test: Number(test), kind: 'ambiguous', outcomes: [stored('F'), stored('P')] };
+    }
+    return {
+      test: Number(test),
+      kind: 'attempts',
+      attempts: [...what].map(stored),
+      reported: what === 'F' ? 'failed' : 'passed',
+    };
+  });
+  const base = madeRecord(n).record.key;
+  return madeRecord(
+    n,
+    {
+      key: { ...base, runId: run.runId ?? base.runId, runAttempt: run.attempt ?? 1 },
+      commit: { sha: run.commit ?? `c${n}`, from: 'checkout' },
+      jobDurationMs: 60_000,
+      ...run.changes,
+    },
+    rows,
+    run.list ?? LIST,
+  );
+}
+
+const history = (runs: Run[]): History =>
+  mergeHistories(runs.map((run, n) => recordOnly(made(n, run), 1)) as [History, ...History[]]);
+const passes = (n: number): Run[] => Array.from({ length: n }, () => ({}));
+
+const report = (h: History, options: AnalyzeOptions = {}) => {
+  const result = analyze(h, options);
+  expect(valid(JSON.parse(JSON.stringify(result))), JSON.stringify(valid.errors)).toBe(true);
+  return result;
+};
+const row = (result: ReturnType<typeof analyze>, i: number) =>
+  result.tests.find((t) => t.id === T(i));
+
+/** 0 flaky, 1 broken, 2 and 3 suspect and failing together, 4 one failure, 5 skipped. */
+const busy = (): History => {
+  const apart: Run[] = [1, 2, 3].flatMap((): Run[] => [{ rows: { 2: 'F', 3: 'F' } }, {}]);
+  const runs: Run[] = [
+    { rows: { 0: 'FP' } },
+    { rows: { 4: 'F' } },
+    ...apart,
+    { rows: { 1: 'F' } },
+    { rows: { 1: 'F' } },
+    { rows: { 1: 'F' } },
+  ];
+  return history(runs.map((run): Run => ({ ...run, rows: { ...run.rows, 5: 'S' } })));
+};
+
+describe('which tests are listed (design 4.4)', () => {
+  test('failures give a row, passes and skips are counted', () => {
+    const result = report(busy());
+    expect(result.tests.map((t) => [t.id, t.status]).sort()).toEqual([
+      [T(0), 'flaky'],
+      [T(1), 'broken'],
+      [T(2), 'suspect'],
+      [T(3), 'suspect'],
+      [T(4), 'insufficient data'],
+    ]);
+    expect(result.counts).toMatchObject({
+      tests: 10,
+      noFailureSeen: 4,
+      noFailureSeenStable: 0,
+      onlySkipped: 1,
+      onlyInMassFailures: 0,
+      byStatus: { flaky: 1, broken: 1, suspect: 2, 'insufficient data': 6, stable: 0 },
+    });
+  });
+
+  test('a test that only failed in an outage is not listed', () => {
+    const all = { 0: 'F', 1: 'F', 2: 'F', 3: 'F', 4: 'F' } as const;
+    const result = report(
+      history([
+        ...passes(2),
+        { rows: all, runId: 'x', commit: 'x' },
+        {
+          runId: 'x',
+          commit: 'x',
+          attempt: 2,
+        },
+      ]),
+    );
+    expect(result.tests).toEqual([]);
+    expect(result.counts.onlyInMassFailures).toBe(5);
+    expect(result.massFailures).toEqual([
+      expect.objectContaining({
+        runId: 'x',
+        failed: 5,
+        ran: 10,
+        states: { transient: 5, confirmed: 0, unsettled: 0, recurring: 0 },
+      }),
+    ]);
+  });
+});
+
+test('a stable test has no row, even after a failure', () => {
+  const h = history([{ rows: { 0: 'F' } }, ...passes(5)]);
+  const result = report(h, { settings: { failureRate: 0.5 } });
+  expect(result.tests).toEqual([]);
+  expect(result.counts).toMatchObject({ noFailureSeenStable: 9, byStatus: { stable: 10 } });
+});
+
+test('an outage in the current run is shown', () => {
+  const all = { 0: 'F', 1: 'F', 2: 'F', 3: 'F', 4: 'F' } as const;
+  const current = [made(20, { rows: all })];
+  expect(report(history(passes(2)), { current }).massFailures).toEqual([
+    expect.objectContaining({ runId: '1020', failed: 5 }),
+  ]);
+});
+
+test('rows are ordered by impact, then lost runs, then id (design 6.4)', () => {
+  const result = report(busy());
+  // Each lost run costs a minute: 2 and 3 share theirs. 0 costs its retry, one second.
+  expect(result.tests.map((t) => t.id)).toEqual([T(2), T(3), T(0), T(1), T(4)]);
+  expect(row(result, 2)?.impact).toMatchObject({ minutesPerWeek: 1.5, lostRuns: 3 });
+  expect(row(result, 1)?.impact).toBeNull();
+  expect(result.clusters).toEqual([
+    expect.objectContaining({ tests: [T(2), T(3)], runs: 3, minutesPerWeek: 3 }),
+  ]);
+});
+
+test('the current run gets verdicts, and its failures are grouped', () => {
+  // 8 passed on a retry: it is judged, but it did not fail, so it is in no group.
+  const current = [made(20, { rows: { 1: 'F', 6: 'F', 7: 'F', 8: 'FP' } })];
+  const result = report(busy(), { current, branch: 'master', pullRequest: true });
+  expect(result.failures.map((f) => [f.id, f.verdict])).toEqual([
+    [T(1), 'already-failing'],
+    [T(6), 'new'],
+    [T(7), 'new'],
+    [T(8), 'flaky-on-this-commit'],
+  ]);
+  expect(result.failureGroups).toEqual([{ fingerprint: 'f', tests: [T(1), T(6), T(7)] }]);
+  // The current run is no part of the statuses.
+  expect(row(result, 6)).toBeUndefined();
+});
+
+test('run problems and ambiguous tests get no verdict (design 4.7)', () => {
+  const current = [
+    made(20, { rows: { 8: 'A' }, changes: { runProblems: 2 } }),
+    made(21, { changes: { tests: { kind: 'none', reason: 'unreadable-report' } } }),
+  ];
+  const result = report(busy(), { current });
+  expect(result.failures).toEqual([]);
+  expect(result.unjudged).toEqual([{ id: T(8), reason: 'ambiguous' }]);
+  expect(result.ambiguous).toEqual([T(8)]);
+  expect(result.runProblems).toEqual([
+    expect.objectContaining({ runId: '1020', count: 2, noResults: null }),
+    expect.objectContaining({ runId: '1021', count: 0, noResults: 'unreadable-report' }),
+  ]);
+});
+
+test('old counts of both ids of a renamed test are added up', () => {
+  const counts = { passed: 3, failed: 1, firstSeen: '2026-05-01', evidence: null };
+  const before = id('before');
+  const h: History = {
+    ...history([{ rows: { 0: 'FP' } }]),
+    kind: 'full',
+    old: new Map([
+      [T(0), counts],
+      [before, { ...counts, firstSeen: '2026-04-01' }],
+    ]),
+  };
+  const aliases = [{ from: JSON.parse(before), to: JSON.parse(T(0)) }];
+  expect(row(report(h, { aliases }), 0)?.older).toEqual({
+    passed: 6,
+    failed: 2,
+    since: '2026-04-01',
+  });
+});
+
+test('another environment adds its cost and its message', () => {
+  const windows = history([1, 2, 3].map(() => ({ rows: { 6: 'F' } as const })));
+  const other: History = {
+    ...windows,
+    jobKey: { ...windows.jobKey, environment: 'windows' },
+    records: windows.records.map((r) => ({
+      ...r,
+      key: { ...r.key, jobKey: { ...r.key.jobKey, environment: 'windows' } },
+    })),
+  };
+  // A flaky test costs what it costs in every environment.
+  const flaky = history([{ rows: { 0: 'FP' } }, ...passes(2)]);
+  const elsewhere = { ...flaky, jobKey: other.jobKey };
+  expect(row(report(flaky, { others: [elsewhere] }), 0)?.impact).toMatchObject({
+    absorbed: 2,
+    environments: [flaky.jobKey.environment, 'windows'].sort(),
+  });
+
+  const result = report(history(passes(3)), { others: [other] });
+  // It passes here, so it has no row, and the message is still there.
+  expect(row(result, 6)).toBeUndefined();
+  expect(result.environments).toEqual([
+    { id: T(6), environment: 'windows', text: expect.stringContaining('3 of 3') },
+  ]);
+});
+
+test('the same input gives the same bytes', () => {
+  const current = [made(20, { rows: { 1: 'F', 6: 'F', 7: 'F' } })];
+  const hash = (h: History) =>
+    createHash('sha256')
+      .update(JSON.stringify(analyze(h, { current })))
+      .digest('hex');
+  const h = busy();
+  expect(hash({ ...h, records: [...h.records].reverse() })).toBe(hash(h));
+});
+
+test('a history without records gives an empty report', () => {
+  const h = { ...history(passes(1)), records: [], lists: new Map<string, string[]>() };
+  expect(report(h).window).toEqual({ records: 0, runs: 0, oldRuns: 0, from: null, to: null });
+});
+
+test('the schema rejects what the report may not hold', () => {
+  const good = JSON.parse(JSON.stringify(analyze(busy())));
+  expect(valid({ ...good, message: 'x' })).toBe(false);
+  expect(valid({ ...good, schemaVersion: 2 })).toBe(false);
+  expect(valid({ ...good, tests: [{ ...good.tests[0], message: 'x' }] })).toBe(false);
+});

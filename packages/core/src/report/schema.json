@@ -1,0 +1,679 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flakehound report, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "jobKey",
+    "window",
+    "settings",
+    "tests",
+    "counts",
+    "failures",
+    "unjudged",
+    "failureGroups",
+    "massFailures",
+    "clusters",
+    "environments",
+    "ambiguous",
+    "runProblems",
+    "warnings"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "jobKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workflow", "job", "environment"],
+      "properties": {
+        "workflow": {
+          "type": ["string", "null"]
+        },
+        "job": {
+          "type": ["string", "null"]
+        },
+        "environment": {
+          "type": "string"
+        }
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["records", "runs", "oldRuns", "from", "to"],
+      "properties": {
+        "records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "oldRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "from": {
+          "type": ["string", "null"]
+        },
+        "to": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "failureRate",
+        "confidence",
+        "rerunPassRate",
+        "brokenAfter",
+        "suspectStreaks",
+        "massMinFailures",
+        "massShare",
+        "recurringRuns",
+        "totalShare",
+        "environmentCommits",
+        "clusterRuns",
+        "clusterSimilarity",
+        "windowRuns",
+        "historyMaxBytes",
+        "historyMinRuns"
+      ],
+      "properties": {
+        "failureRate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rerunPassRate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "brokenAfter": {
+          "type": "number",
+          "minimum": 0
+        },
+        "suspectStreaks": {
+          "type": "number",
+          "minimum": 0
+        },
+        "massMinFailures": {
+          "type": "number",
+          "minimum": 0
+        },
+        "massShare": {
+          "type": "number",
+          "minimum": 0
+        },
+        "recurringRuns": {
+          "type": "number",
+          "minimum": 0
+        },
+        "totalShare": {
+          "type": "number",
+          "minimum": 0
+        },
+        "environmentCommits": {
+          "type": "number",
+          "minimum": 0
+        },
+        "clusterRuns": {
+          "type": "number",
+          "minimum": 0
+        },
+        "clusterSimilarity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "windowRuns": {
+          "type": "number",
+          "minimum": 0
+        },
+        "historyMaxBytes": {
+          "type": "number",
+          "minimum": 0
+        },
+        "historyMinRuns": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/test"
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tests",
+        "noFailureSeen",
+        "noFailureSeenStable",
+        "onlySkipped",
+        "onlyInMassFailures",
+        "byStatus"
+      ],
+      "properties": {
+        "tests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "noFailureSeen": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "noFailureSeenStable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "onlySkipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "onlyInMassFailures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byStatus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["broken", "stable", "flaky", "suspect", "insufficient data"],
+          "properties": {
+            "broken": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "stable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "flaky": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "suspect": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "insufficient data": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/verdict"
+      }
+    },
+    "unjudged": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "reason"],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/testId"
+          },
+          "reason": {
+            "enum": ["ambiguous", "colliding"]
+          }
+        }
+      }
+    },
+    "failureGroups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fingerprint", "tests"],
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/testId"
+            }
+          }
+        }
+      }
+    },
+    "massFailures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/massFailure"
+      }
+    },
+    "clusters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cluster"
+      }
+    },
+    "environments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "environment", "text"],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/testId"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ambiguous": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/testId"
+      }
+    },
+    "runProblems": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/runProblem"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "testId": {
+      "type": "string",
+      "description": "A JSON array of suite, classname and name."
+    },
+    "fingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "rules"],
+      "properties": {
+        "fingerprint": {
+          "type": ["string", "null"]
+        },
+        "rules": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "date", "fingerprints", "passesSince"],
+      "properties": {
+        "commit": {
+          "type": ["string", "null"]
+        },
+        "date": {
+          "type": "string"
+        },
+        "fingerprints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fingerprint"
+          }
+        },
+        "passesSince": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minutesPerWeek", "lostRuns", "absorbed", "notes", "environments"],
+      "properties": {
+        "minutesPerWeek": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "lostRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "absorbed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "enum": ["test time, not job time", "retry time estimated"]
+          }
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "partner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "runs"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/testId"
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "results",
+        "failedResults",
+        "passes",
+        "failures",
+        "streaks",
+        "passesInARow",
+        "failuresInARow",
+        "runsNeeded",
+        "evidence",
+        "lastFailure",
+        "older",
+        "impact",
+        "alsoFailsWith"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/testId"
+        },
+        "status": {
+          "enum": ["broken", "stable", "flaky", "suspect", "insufficient data"]
+        },
+        "results": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedResults": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "streaks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passesInARow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failuresInARow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runsNeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastFailure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fingerprint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "older": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["passed", "failed", "since"],
+              "properties": {
+                "passed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "since": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/impact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "alsoFailsWith": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/partner"
+          }
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "verdict", "text", "facts"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/testId"
+        },
+        "verdict": {
+          "enum": [
+            "transient-mass-failure",
+            "flaky-on-this-commit",
+            "already-failing",
+            "unsettled-mass-failure",
+            "flaky-history",
+            "new"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "massFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "runAttempt",
+        "shard",
+        "startedAt",
+        "ran",
+        "failed",
+        "togetherRuns",
+        "states"
+      ],
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "runAttempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shard": {
+          "type": ["string", "null"]
+        },
+        "startedAt": {
+          "type": "string"
+        },
+        "ran": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "togetherRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "states": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["transient", "confirmed", "unsettled", "recurring"],
+          "properties": {
+            "transient": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "confirmed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unsettled": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "recurring": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "cluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "tests", "cohesion", "runs", "common", "minutesPerWeek"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/testId"
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testId"
+          }
+        },
+        "cohesion": {
+          "type": "number",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "common": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "suite": {
+              "type": "string"
+            },
+            "classname": {
+              "type": "string"
+            },
+            "fingerprint": {
+              "type": "string"
+            }
+          }
+        },
+        "minutesPerWeek": {
+          "type": ["number", "null"],
+          "minimum": 0
+        }
+      }
+    },
+    "runProblem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "runAttempt", "shard", "count", "noResults"],
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "runAttempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shard": {
+          "type": ["string", "null"]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "noResults": {
+          "enum": ["no-report", "empty-report", "unreadable-report", null]
+        }
+      }
+    }
+  }
+}

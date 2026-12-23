@@ -181,14 +181,14 @@ describe('the order of design 4.7 and its conditions', () => {
     const rows: Row[] = [{ test: 0, kind: 'ambiguous', outcomes: [stored('P'), stored('a')] }];
     const ambiguous = madeRecord(500, { key: (one as NewRecord).record.key }, rows, LIST);
     const first = verdicts(past(passes(1)), [ambiguous], OPTIONS);
-    expect(first).toEqual({ verdicts: [], unjudged: [{ id: ID, reason: 'ambiguous' }] });
+    expect(first).toMatchObject({ verdicts: [], unjudged: [{ id: ID, reason: 'ambiguous' }] });
 
     // Two records of one run attempt that nothing tells apart.
     const twice = [{ t: { 0: 'a' } }, {}].map((run, i) =>
       record(500 + i, { ...run, commit: 'pr', runId: '500' }),
     );
     const second = verdicts(past(passes(1)), twice, OPTIONS);
-    expect(second).toEqual({ verdicts: [], unjudged: [{ id: ID, reason: 'colliding' }] });
+    expect(second).toMatchObject({ verdicts: [], unjudged: [{ id: ID, reason: 'colliding' }] });
   });
 
   test('tests are judged in id order, and only those that failed in this run', () => {

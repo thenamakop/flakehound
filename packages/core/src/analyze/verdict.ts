@@ -5,7 +5,7 @@ import { isFailure, type NewRecord, type RunRecord } from '../history/record.js'
 import { compare } from '../ingest/normalize.js';
 import { type StoredFingerprint, sameFailure } from './fingerprint.js';
 import { type MassFailure, massFailures } from './mass.js';
-import { observe } from './observe.js';
+import { type Observed, observe } from './observe.js';
 import type { Settings } from './settings.js';
 import { statuses, statusOf, type TestStatus } from './status.js';
 
@@ -58,12 +58,20 @@ function textOf(verdict: VerdictCode, branch: string, pullRequest: boolean): str
   }
 }
 
+export interface Judged {
+  verdicts: Verdict[];
+  unjudged: Unjudged[];
+  /** Of the history and the current run together, and what they were worked out from. */
+  massFailures: MassFailure[];
+  observed: Observed;
+}
+
 /** `history` is the trusted history. `current` holds the records of this workflow run. */
 export function verdicts(
   history: History,
   current: readonly NewRecord[],
   options: VerdictOptions,
-): { verdicts: Verdict[]; unjudged: Unjudged[] } {
+): Judged {
   const { settings, aliases = [], branch = 'the default branch', pullRequest = false } = options;
   const runIds = new Set(current.map(({ record }) => record.key.runId));
   const own = (record: RunRecord) => runIds.has(record.key.runId);
@@ -78,7 +86,7 @@ export function verdicts(
   const past = new Map(before.tests.map((t) => [t.id, t]));
   const together = new Map<number, MassFailure>(mass.list.map((m) => [m.at, m]));
 
-  const result: { verdicts: Verdict[]; unjudged: Unjudged[] } = { verdicts: [], unjudged: [] };
+  const result: Judged = { verdicts: [], unjudged: [], massFailures: mass.list, observed };
   for (const [id, seen] of [...observed.tests].sort(([a], [b]) => compare(a, b))) {
     const mine = seen.filter((s) => own(observed.records[s.at] as RunRecord));
     const failed = mine.filter((s) => s.attempts.some(isFailure));
