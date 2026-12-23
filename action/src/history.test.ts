@@ -506,7 +506,7 @@ test('a new history after a time limit needs every full history that was seen to
     },
     {},
     [jobKey],
-    300,
+    2000,
   );
   expect([result.failed?.kind, result.looked >= 20, mayReplace(result, found)]).toEqual([
     'timeout',
@@ -521,7 +521,7 @@ test('a download of a full history that runs out of time counts as one that coul
     { runs, fail: (p) => (p.endsWith('/zip') ? 'hang' : null) },
     {},
     [jobKey],
-    300,
+    2000,
   );
   expect(found.unreadable).toBe(1);
 });

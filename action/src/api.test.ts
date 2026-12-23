@@ -123,25 +123,26 @@ test('all reads together have one time limit', async () => {
 
 describe('the time limit counts network time only', () => {
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  // Real time, with 100 ms to spare on either side for a slow machine.
   const slow = async () => {
-    await wait(60);
+    await wait(200);
     return json({});
   };
 
   test('local work between requests does not use it up', async () => {
-    const { api } = client(() => json({}), 100);
-    await wait(150);
+    const { api } = client(() => json({}), 200);
+    await wait(300);
     await expect(api.get('/x')).resolves.toEqual({});
   });
 
   test('the time of requests after one another adds up', async () => {
-    const { api } = client(slow, 100);
+    const { api } = client(slow, 300);
     await api.get('/x');
     expect((await failure(api.get('/y'))).kind).toBe('timeout');
   });
 
   test('requests at the same time count once', async () => {
-    const { api } = client(slow, 100);
+    const { api } = client(slow, 300);
     await expect(Promise.all([api.get('/x'), api.get('/y')])).resolves.toHaveLength(2);
   });
 });
