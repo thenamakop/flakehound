@@ -1,5 +1,6 @@
 import { SettingsError } from '@flakehound/core';
 import { analyzeCommand } from './analyze.js';
+import { doctorCommand } from './doctor.js';
 import { fallback, InputError, UsageError } from './errors.js';
 import { gateCommand } from './gate.js';
 import { HELP } from './help.js';
@@ -19,6 +20,7 @@ const COMMANDS: Record<string, (args: string[]) => number | Promise<number>> = {
   rerun: rerunCommand,
   gate: gateCommand,
   quarantine: quarantineCommand,
+  doctor: doctorCommand,
   report: reportCommand,
 };
 

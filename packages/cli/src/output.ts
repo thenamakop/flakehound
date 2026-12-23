@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { fstatSync, writeFileSync } from 'node:fs';
 import { styleText } from 'node:util';
-import { cutText, forTerminal } from '@flakehound/core';
+import { codeSpan, cutText, forTerminal, type Span } from '@flakehound/core';
 import { UsageError } from './errors.js';
 
 const redirectedToFile = (fd: number): boolean => {
@@ -63,6 +63,19 @@ export function emitJson(value: unknown, out: string | undefined): void {
   if (out === undefined) process.stdout.write(text);
   else toFile(out, text);
 }
+
+const plain = (name: string): string => name.slice(0, 1000);
+
+/** A line of flakehound's own words and outside names, for a terminal or for Markdown. */
+export const inTerminal = (spans: readonly Span[]): string =>
+  spans.map((s) => (typeof s === 'string' ? s : forTerminal(plain(s.name)))).join('');
+
+export const inMarkdown = (spans: readonly Span[]): string =>
+  spans.map((s) => (typeof s === 'string' ? s : codeSpan(plain(s.name)))).join('');
+
+/** The same with nothing escaped, for JSON. */
+export const asText = (spans: readonly Span[]): string =>
+  spans.map((s) => (typeof s === 'string' ? s : s.name)).join('');
 
 const COLORS = {
   broken: 'red',

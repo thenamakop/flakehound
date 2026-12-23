@@ -8,6 +8,7 @@ Commands:
                                    Run the tests again until each one is decided
   gate <reports...> -- <command>   Run the tests, and let only quarantined failures pass
   quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list)
+  doctor [reports...]              Say why there is no answer yet, or why a name or setting fails
   report                           The HTML report (available in a later version)
 
 analyze:
@@ -56,6 +57,11 @@ quarantine:
   remove <id>
   list
   gate reads .flakehound/quarantine.json from the base commit, so an entry counts once merged.
+
+doctor:
+  --history <file>      Look at this history. Can repeat
+  --dialect, --max-tests, --out  As for analyze
+  doctor changes nothing. It exits with 3 if a report, the config or a history is damaged.
 
 report:
   --html <file>         Not available yet: exits with 2

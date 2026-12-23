@@ -10,7 +10,6 @@ import {
   codeSpan,
   type Decision,
   type FailureState,
-  forTerminal,
   gate,
   keyOf,
   matchFailures,
@@ -28,7 +27,7 @@ import {
 import { localRecord } from './analyze.js';
 import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
 import { fallback, UsageError } from './errors.js';
-import { emit, emitJson, note } from './output.js';
+import { asText, emit, emitJson, inMarkdown, inTerminal, note } from './output.js';
 import { emptyHistory, loadHistory, localJobKey, projectRoot } from './project.js';
 import { findReports, type ReadReports, readReports, shownName } from './reports.js';
 import { commandLine, couldNotStart, onStop, type Running, run } from './run.js';
@@ -199,12 +198,6 @@ function reasonFor({ id, match }: ReportedFailure): Span[] {
       return [];
   }
 }
-
-const inTerminal = (spans: readonly Span[]): string =>
-  spans.map((s) => (typeof s === 'string' ? s : forTerminal(s.name).slice(0, 1000))).join('');
-
-const inMarkdown = (spans: readonly Span[]): string =>
-  spans.map((s) => (typeof s === 'string' ? s : codeSpan(s.name.slice(0, 1000)))).join('');
 
 /** Entries of the working tree, only to explain why a failure stays red. */
 function notYetMerged(root: string, read: ReadReports, trusted: Trusted, today: string) {
@@ -383,9 +376,7 @@ export async function gateCommand(args: string[]): Promise<number> {
         result: decision.reason,
         exitCode: decision.code,
         base,
-        messages: lines.map((spans) =>
-          spans.map((s) => (typeof s === 'string' ? s : s.name)).join(''),
-        ),
+        messages: lines.map(asText),
         failures: matched.map(({ id, file, match }) => ({
           id: JSON.parse(id),
           short: shortId(id),
