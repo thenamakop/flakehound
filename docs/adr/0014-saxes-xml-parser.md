@@ -48,6 +48,7 @@ Use `saxes`, pinned to 6.0.0.
 The adapter around the parser has to do the following. Each rule needs a test.
 
 - Extend `SaxesParser` in a subclass. On a plain parser, the eighth handler made parsing about nine times slower (0.45 s to 3.95 s on the 104 MB report).
+- A subclass is not enough for every handler. Setting a `processinginstruction` handler with `on` as well took the 105 MB report from 0.62 s to 4.9 s, so that check is a method on the subclass's prototype.
 - Replace forbidden characters written as references (`&#x1B;`) by overriding `parseEntity`, and raw ones before each `write`. Both are counted. Line and column stay correct. `parseEntity` is internal to the library, which is why the version is pinned.
 - Enforce the depth and attribute limits itself.
 - Write in pieces of 64 KB, and between them check what `saxes` holds: shorten its text, and reject a report whose names, entity reference or attribute list grow past their limits. These are private fields of the library. A test covers each.
