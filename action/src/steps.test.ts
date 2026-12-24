@@ -682,3 +682,29 @@ test('a size message of a report job starts with the name of the job', async () 
   const { said, summary } = await report({ inputs: small });
   expect(`${said}\n${summary}`).toMatch(/job 'test' \(\{"node":"22"\}\): history is off/);
 });
+
+test('a report job with a damaged config.json saves no history', async () => {
+  await collect('22');
+  mkdirSync('.flakeverdict', { recursive: true });
+  writeFileSync('.flakeverdict/config.json', '{');
+  const { outputs, uploads } = await report();
+  expect([outputs.history, uploads]).toEqual(['not-saved', []]);
+});
+
+test("one job's history does not add to the other's, in a report job of two jobs", async () => {
+  // The same test passes on a retry in both jobs.
+  const retried = suite(PASS, '<testcase classname="c" name="checkout"><flakyFailure/></testcase>');
+  let summary = '';
+  for (const id of [1, 2]) {
+    const sha = String(id).repeat(40);
+    writeFileSync('report.xml', retried);
+    for (const job of ['test', 'lint']) {
+      await collect('22', { id, sha, env: { GITHUB_JOB: job }, inputs: { dialect: 'surefire' } });
+    }
+    ({ summary } = await report({ id, sha, inputs: { dialect: 'surefire' } }));
+  }
+  expect(summary).toContain('results from 2 test jobs');
+  // With the other job's history, each would count the other's retries too.
+  expect(summary).toContain('1 failure absorbed by retries');
+  expect(summary).not.toContain('2 failures absorbed by retries');
+});

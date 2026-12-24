@@ -1193,3 +1193,55 @@ test('a default branch that is not known is said, and not "no history yet"', asy
   const { messages } = await search({ runs: [] }, { defaultBranch: null });
   expect(messages).toEqual(['the default branch is not known, so no history was read']);
 });
+
+describe('files that are not what their name says', () => {
+  const named = (kind: 'history' | 'run', content: string): FakeArtifact => ({
+    name: artifactName(kind, key, 1, 'ab'),
+    files: { [fileName(jobKey, 1)]: content },
+  });
+
+  test('a history of another generation under this key is not one that could not be read', async () => {
+    const stale = named('history', writeHistory(full(await record(1))));
+    const { result, found } = await search(
+      { runs: [{ id: 1, artifacts: [stale] }] },
+      {},
+      [jobKey],
+      5000,
+      0,
+      1,
+    );
+    expect(found.unreadable).toBe(0);
+    const content = writeHistory(recordOnly(await record(2), 2));
+    const newer = { id: 2, artifacts: [named('history', content)] };
+    const after = await search({ runs: [newer] });
+    expect([after.found.unreadable, after.result.warnings]).toEqual([0, []]);
+    expect([result.warnings, mayReplace(after.result, after.found)]).toEqual([[], true]);
+  });
+
+  test('a damaged record file is not a history that could not be read', async () => {
+    const runs = [{ id: 1, artifacts: [named('run', 'not a history')] }];
+    const { result, found } = await search({ runs });
+    expect([result.warnings.length, found.unreadable, mayReplace(result, found)]).toEqual([
+      1,
+      0,
+      true,
+    ]);
+  });
+
+  test('a history of another job under this key is skipped, with a warning', async () => {
+    const other = full(await record(1, { of: { ...jobKey, job: 'e2e' } }));
+    const runs = [{ id: 1, artifacts: [named('history', writeHistory(other))] }];
+    const { result, found } = await search({ runs });
+    expect([found.histories, found.unreadable]).toEqual([[], 1]);
+    expect(result.warnings).toEqual([expect.stringContaining('a history of run 1 was skipped')]);
+  });
+});
+
+test('a record of an earlier attempt that could not be downloaded stops the search', async () => {
+  const earlier = artifact(recordOnly(await record(9000), 1));
+  const runs = [{ id: 9000, artifacts: [earlier] }];
+  const fail = (path: string) =>
+    path.endsWith('/zip') ? new Response('{}', { status: 429 }) : null;
+  const { result, found } = await search({ runs, fail }, { runAttempt: 2 });
+  expect([result.failed?.kind, mayReplace(result, found)]).toEqual(['rate-limit', false]);
+});
