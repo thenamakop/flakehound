@@ -302,7 +302,7 @@ If this job calls flakeverdict more than once, pass all report files to one call
 
 **Cost.** Until the input is added, such a project builds no history, and its tests show "insufficient data". Adding it changes the job key, so a clean history starts at once. A collision is visible only once both records can be read, so the first run may not show the warning. The quickstart example therefore includes the `environment` line.
 
-**Could the input fill itself in?** Not settled, so Phase 5 checks it with a real matrix run. An input default of `${{ toJSON(matrix) }}` in `action.yml` would remove the setup step. GitHub's [metadata syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax#inputsinput_iddefault) page describes a default only as a string, and the [context availability](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability) table lists workflow keys but not action metadata. The runner's own [schema](https://github.com/actions/runner/blob/main/src/Runner.Worker/action_yaml.json) does allow `matrix` there. If the real run works, the default is added and the quickstart line is dropped. A job without a matrix would then send `null`, which counts as no input.
+**Could the input fill itself in?** Not settled, so Phase 5 checks it with a real matrix run. An input default of `${{ toJSON(matrix) }}` in `action.yml` would remove the setup step. GitHub's [metadata syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax#inputsinput_iddefault) page describes a default only as a string, and the [context availability](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability) table lists workflow keys but not action metadata. The runner's own [schema](https://github.com/actions/runner/blob/main/src/Runner.Worker/action_yaml.json) does allow `matrix` there. It works: in a real run (24 December 2026) the default held the matrix as JSON. The default is **not in `action.yml` yet**: adding it changes the job key, and with it the history, of every matrix job that sets no input. A job without a matrix would send `null`, which counts as no input.
 
 **For Phase 5.** Artifact names must be unique within a run. The history artifact name must therefore differ for every matrix job even when the input is missing, so that a collision causes a warning and never a failed upload.
 
@@ -1417,7 +1417,7 @@ Both were tested with [GitHub's own Markdown renderer](https://docs.github.com/e
 | 24 names in a table, 5 of them with a backtick at the start or end | 24 of 24 | None | Yes, so masking can find it |
 | 4 messages in code blocks | 4 of 4 | None | Yes, so masking can find it |
 
-A secret that contains a table bar is the one case that a code span changes. Phase 5 turns these cases into tests, and checks the masking itself in a real run with a dummy secret in a message and in a test name.
+A secret that contains a table bar is the one case that a code span changes. Tests hold these cases. In a real run (24 December 2026) a dummy secret in a message and in a test name was masked in the job summary and in the log, and was plain in the test name in the history artifact.
 
 **Size limits.** Cutting text can split a secret, and masking then misses the first half. Text in a job summary is therefore cut only at a line break, or at a space if a single line is too long. If there is neither, the text is left out and the summary says so.
 
@@ -1426,7 +1426,7 @@ A secret that contains a table bar is the one case that a code span changes. Pha
 | One message in the job summary | 2,000 characters | Cut, with a visible "truncated" marker |
 | One name | 1,000 characters in the summary, 200 in a comment | Cut, with the short id after it |
 | Job summary | 1,000,000 bytes, because GitHub allows [1 MiB per step](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#step-isolation-and-limits) | Messages are left out first, then the least important rows: "and 340 more" |
-| Pull request comment | 60,000 characters. GitHub's own limit is believed to be 65,536 characters: **not confirmed, verify in Phase 5** | The least important rows are left out: "and N more" |
+| Pull request comment | 60,000 characters. GitHub's own limit was believed to be 65,536 characters. A real run stored comments of 65,537 characters whole (24 December 2026), so it is higher; ours stays | The least important rows are left out: "and N more" |
 
 **Workflow commands.** GitHub Actions reads lines such as `::error::` or `::add-mask::` in a log as commands. A test name could use this to fake an error or hide text. flakeverdict therefore prints report text only between a [`stop-commands`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands) line with a random token and the line that ends it. JSON output is the exception, because those two lines would stop a program from reading it. No line of the JSON starts with `::`, and `##[`, which starts a command anywhere in a line, is written as `##\u005b`.
 
@@ -1489,7 +1489,7 @@ Test names are shown everywhere. A name that contains a secret will be published
 | `gate` runs on | Commit |
 | --- | --- |
 | A pull request | The base commit named in the event |
-| A merge queue | The base commit named in the event (Phase 5 checks the field) |
+| A merge queue | The base commit named in the event (not checked on a real run: a merge queue needs an organization) |
 | The default branch | The commit of the run |
 | Any other branch or tag | The newest commit of the default branch, read through the API |
 | Another CI system, or a local machine | The commit given with `--base <commit>`. Without it, the quarantine counts as empty, and the message says how to add it |
@@ -1498,7 +1498,7 @@ Test names are shown everywhere. A name that contains a secret will be published
 * **Before the tests.** `flakeverdict gate -- <command>` fixes the commit id before it starts the command, and reads the files at that point if the checkout contains the commit. If it needs the API, it asks only after a test has failed, or, with `--fail-on-new-flaky`, after a test passed only on a retry. That is safe, because the content of a commit id can't change.
 * **The rules apply before the match.** `identity.normalize` and `aliases` of that commit decide the ids. Where the files come from the API after the reports were read, the reports are read a second time with them.
 * **If the files can't be read,** the quarantine counts as empty. If one of the two can't be read, neither is used.
-* **A missing file through the API.** GitHub can answer 404 also where the token may not read the repository. The Action therefore takes a 404 as "no such file" only if it can read the commit itself with the same token. Otherwise the message says that the quarantine could not be read, and names `contents: read`. **Phase 5 checks** what a private repository answers.
+* **A missing file through the API.** GitHub can answer 404 also where the token may not read the repository. The Action therefore takes a 404 as "no such file" only if it can read the commit itself with the same token. Otherwise the message says that the quarantine could not be read, and names `contents: read`. A private repository answered 403, not 404, for a file and for a commit without `contents: read` (a real run, 24 December 2026).
 * **A re-run uses the same event,** so an entry that was removed in the meantime can still apply until the pull request gets a new commit. Its expiry date still counts.
 
 New entries and aliases therefore count only after they are merged into the base branch. A pull request that targets another unmerged branch uses that branch's entries. A pull request to the default branch reads the default branch's own files. One gap stays: GitHub does not run the checks again when the base of a pull request is changed, so a result made with the entries of another branch stays until the next run. The example workflow for `gate` therefore also runs on `edited`.
@@ -1535,7 +1535,7 @@ The synthetic history is the one from section 8.2: 10,000 tests, 200 runs, one j
 | --- | --- | --- | --- | --- |
 | 100 MB JUnit file read with flat memory; speed published | 0.63 s and 110 MB of memory for 10,000 tests | 24.21 | Measured, reader | Yes, with the new wording in 10.3 |
 | 1,000,000 results analyzed in under 5 s | 0.54 s and 364 MB; 0.98 s and 507 MB for the full window of 2,000,000 | 24.21 | Measured, product | Yes |
-| Under 15 s added to a job with 10,000 tests | 0.83 s of local work, leaving about 14 s for the network | 24.24 | Local part measured. Network: not measured yet, Phase 5 | Likely (10.4) |
+| Under 15 s added to a job with 10,000 tests | 0.83 s of local work, leaving about 14 s for the network | 24.24 | Local part measured. On a real runner the whole step took 3 s (24 December 2026) | Likely (10.4) |
 | HTML report under 2 MB for 10,000 tests × 100 runs | 0.06 MB of data for 158 listed tests, and at most 1 MB of messages | 24.24 | Measured, data only | Yes, with the limits in 10.5 |
 | No console errors in the HTML report | | | Phase 6 | Not a size or speed |
 | `flakeverdict --version` p50 published | 69 ms, median of 10; an empty Node script takes 53 ms; 105 ms through the npm shim on Windows. Runs on the same laptop differed by up to 18 ms | 24.21 | Measured, installed package | No limit is set |
@@ -1656,7 +1656,7 @@ The final job needs 17 requests per run, and one more for each test job, to down
 
 `gate` uses the commit id from the pull request event and not the name `origin/<base>`. Tests that ran earlier in the same job can move a branch name in the checkout, but with `GIT_NO_REPLACE_OBJECTS=1` they can't change what a commit id shows. `actions/checkout` fetches [only one commit by default](https://github.com/actions/checkout#readme), so the docs page shows how to fetch the base commit too.
 
-Phase 5 tests both setups on a real matrix.
+Both setups ran on a real matrix (24 December 2026). Between 5 and 20 requests of the repository's limit were used from before a run of two test jobs and a report job to after it, with whatever else ran in that time.
 
 ### 10.5 Size of the HTML report
 
@@ -1751,7 +1751,7 @@ A report that is older than the start time is rejected. Freshness matters on sel
 
 * **Clocks.** The start time of the job comes from GitHub's clock, and the time of the file from the runner's. The Action compares the two clocks, using the `Date` header of the same API response, and corrects the difference.
 * **Limit of the Action.** It proves only that the file was written during this job. A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh. Running the command through `gate` has no such gap.
-* **The job's own entry.** The Action finds it through [`job.check_run_id`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context), which it takes, with the job status, from the input `job-context` (default `${{ job.check_run_id }} ${{ job.status }}`). If the id is missing, or the API has no such job, freshness counts as not proven. **Phase 5 checks** this in a real run.
+* **The job's own entry.** The Action finds it through [`job.check_run_id`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context), which it takes, with the job status, from the input `job-context` (default `${{ job.check_run_id }} ${{ job.status }}`). If the id is missing, or the API has no such job, freshness counts as not proven. A real run filled the input, and the API answered for that id (24 December 2026).
 
 **A report must show every failure that it counts.** A suite that holds no other suites declares `failures` and `errors`. It is compared with what it shows: the test cases that hold a failure, plus the test cases that hold an error, plus such elements directly in the suite. A case that holds both counts twice, because a runner can declare it once under each. Several elements of one kind in one case count once. When a suite declares more than it shows, a failure is missing from the report, and the missing one may not be quarantined. So, unless the runner passed, the report counts like one of several that was rejected: quarantine does not apply. It changes nothing for a passed run. No suite in the reports of the eight runners that the tests hold declares more than it shows.
 
@@ -1907,8 +1907,8 @@ These are accepted, and the user documentation lists them:
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakeverdict gate -- <test command>` does not have this gap and is recommended.
 * **100 runs that saved only record-only files, without a reset of `history.generation`,** keep a new history from starting while the key shows in them and the time runs out (section 8.3). It ends when those runs expire, 14 days by default.
 * **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 7 runs per hour on pull requests, or 11 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
-* **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
-* **Git LFS set up only in the repository** (`git lfs install --local`). When flakeverdict asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
+* **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it.
+* **Git LFS set up only in the repository** (`git lfs install --local`). When flakeverdict asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. It did not happen on a GitHub runner with `lfs: true` in the checkout (24 December 2026).
 * **A Go job whose re-run passed counts as a lost run.** A gotestsum report does not show what the runner decided, so a test with one failed entry counts as failed (section 3.5). With `--rerun-fails` the job may well have passed, and the impact score (section 6.2) then charges the whole job time instead of the time of the re-run. It can overstate what such a test costs, and it changes no status.
 
 ## 12. Scope

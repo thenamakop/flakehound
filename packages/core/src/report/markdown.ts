@@ -7,7 +7,7 @@ export type MarkdownForm = 'summary' | 'comment';
 const LIMITS = {
   // GitHub allows 1 MiB per step.
   summary: { name: 1000, message: 2000, size: 1_000_000, measure: Buffer.byteLength },
-  // GitHub's own limit is believed to be 65,536 characters; Phase 5 verifies it.
+  // Under GitHub's own limit: a real run stored a comment of 65,537 characters whole.
   comment: { name: 200, message: 0, size: 60_000, measure: (text: string) => text.length },
 } as const;
 
