@@ -5,11 +5,16 @@ import type { JobKey } from '@flakeverdict/core';
 const hash = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 12);
 
-/** The job and its environment, so that the other environments of a job are found by name. */
-export const keyName = ({ workflow, job, environment }: JobKey): string =>
-  `${hash([workflow, job])}.${hash(environment)}`;
+/**
+ * The job and its environment, so that the other environments of a job are found by name.
+ * `history.generation` is part of the job: an artifact of an older one does not show the key, so a
+ * raised generation is a new key.
+ */
+export const keyName = ({ workflow, job, environment }: JobKey, generation: number): string =>
+  `${hash([workflow, job, generation])}.${hash(environment)}`;
 
-export const fileName = (jobKey: JobKey): string => `${keyName(jobKey)}.ndjson`;
+export const fileName = (jobKey: JobKey, generation: number): string =>
+  `${keyName(jobKey, generation)}.ndjson`;
 
 export type Kind = 'history' | 'run';
 

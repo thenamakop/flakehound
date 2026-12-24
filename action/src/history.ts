@@ -151,7 +151,7 @@ export async function searchHistories(
   { generation, maxBytes, read }: SearchOptions,
 ): Promise<Search> {
   const search: Search = {
-    found: new Map(jobKeys.map((jobKey) => [keyName(jobKey), noFound(jobKey)])),
+    found: new Map(jobKeys.map((jobKey) => [keyName(jobKey, generation), noFound(jobKey)])),
     others: [],
     failed: null,
     looked: 0,
@@ -724,7 +724,7 @@ export async function saveRuns(
         content = compacted.content;
       }
     }
-    files.set(fileName(found.jobKey), content);
+    files.set(fileName(found.jobKey, generation), content);
   }
   if (leftOut) {
     messages.push('this run was not added to history, because it tested another commit');
@@ -801,7 +801,7 @@ export async function sentRecords(
     const text = content.get(`${name?.key}.ndjson`) ?? '';
     files.set(artifact.id, new Map([[name?.key ?? '', text]]));
     const read = readHistory(text, { generation });
-    if (!('history' in read) || keyName(read.history.jobKey) !== name?.key) {
+    if (!('history' in read) || keyName(read.history.jobKey, generation) !== name?.key) {
       throw new Error('skipped' in read ? read.skipped : 'it is of another job');
     }
     const found: (Sent & { attempt: number })[] = [];
@@ -832,7 +832,8 @@ export async function sentRecords(
     denied ||= result.reason instanceof ApiError && result.reason.kind === 'permission';
     warnings.add(`the results of a test job were skipped: ${(result.reason as Error).message}`);
   }
-  const place = ({ jobKey, record }: Sent) => `${keyName(jobKey)} ${record.record.key.shard}`;
+  const place = ({ jobKey, record }: Sent) =>
+    `${keyName(jobKey, generation)} ${record.record.key.shard}`;
   const latest = new Map<string, number>();
   const attempts = new Set<string>();
   const alike = new Set<string>();

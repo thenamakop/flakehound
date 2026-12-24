@@ -165,7 +165,7 @@ function judge(
   shown: NewRecord[],
 ): Judged {
   const { context, config, settings } = step;
-  const found = search.found.get(keyName(jobKey));
+  const found = search.found.get(keyName(jobKey, step.config.generation));
   if (!found) throw new Error('the history of this job key was not searched');
   const all = foundHistory(found) ?? emptyHistory(jobKey, config.generation);
   // What this run sent may be in the history already. It is judged, not judged against.
@@ -301,7 +301,12 @@ export async function full(step: Step): Promise<void> {
     ? await saveRuns(
         [judged.item],
         search,
-        saving(step, job.record.record.recordId, keyName(jobKey), inputs.job.status === 'success'),
+        saving(
+          step,
+          job.record.record.recordId,
+          keyName(jobKey, step.config.generation),
+          inputs.job.status === 'success',
+        ),
       )
     : { state: 'not-saved', messages: [], sizes: [] };
   await publish(step, search, [judged], saved, {
@@ -332,7 +337,12 @@ function collectUpload(step: Step, { record }: Job): Promise<Merged> {
   return saveRuns(
     [{ found: noFound(jobKey), records: [record] }],
     null,
-    saving(step, record.record.recordId, keyName(jobKey), step.inputs.job.status === 'success'),
+    saving(
+      step,
+      record.record.recordId,
+      keyName(jobKey, step.config.generation),
+      step.inputs.job.status === 'success',
+    ),
   );
 }
 
@@ -379,7 +389,7 @@ export async function report(step: Step): Promise<void> {
 
   const groups = new Map<string, { jobKey: JobKey; records: NewRecord[] }>();
   for (const { jobKey, record } of sent.sent) {
-    const key = keyName(jobKey);
+    const key = keyName(jobKey, step.config.generation);
     const group = groups.get(key) ?? { jobKey, records: [] };
     group.records.push(record);
     groups.set(key, group);

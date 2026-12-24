@@ -36,7 +36,7 @@ const jobKey: JobKey = {
   job: 'test',
   environment: '{"node":"24"}',
 };
-const key = keyName(jobKey);
+const key = keyName(jobKey, 1);
 
 const context: Context = {
   repository: 'o/r',
@@ -91,11 +91,11 @@ function full(...records: NewRecord[]): History {
 const artifact = (history: History, attempt = 1): FakeArtifact => ({
   name: artifactName(
     history.kind === 'full' ? 'history' : 'run',
-    keyName(history.jobKey),
+    keyName(history.jobKey, 1),
     attempt,
     history.records[0]?.recordId ?? 'ab',
   ),
-  files: { [fileName(history.jobKey)]: writeHistory(history) },
+  files: { [fileName(history.jobKey, 1)]: writeHistory(history) },
 });
 
 /** A trusted run that saved a full history with its own record. */
@@ -111,6 +111,7 @@ async function search(
   keys = [jobKey],
   budgetMs = 5000,
   delayMs = 0,
+  generation = 1,
 ) {
   const github = fakeGitHub(repo);
   let open = 0;
@@ -130,10 +131,10 @@ async function search(
     now: Date.now,
   });
   const result = await searchHistories(api, { ...context, ...change }, keys, {
-    generation: 1,
+    generation,
     maxBytes: 100_000,
   });
-  const found = result.found.get(key) as Found;
+  const found = result.found.get(keyName(jobKey, generation)) as Found;
   return {
     result,
     found,
@@ -284,7 +285,7 @@ describe('what is said when something is wrong', () => {
   test('one damaged file is skipped and the others are used', async () => {
     const damaged = {
       name: artifactName('history', key, 1, 'ab'),
-      files: { [fileName(jobKey)]: '{' },
+      files: { [fileName(jobKey, 1)]: '{' },
     };
     const { result, runs, messages } = await search({
       runs: [await saved(1), { id: 2, artifacts: [damaged] }],
@@ -297,7 +298,7 @@ describe('what is said when something is wrong', () => {
   test('a file that is too large is skipped', async () => {
     const big = {
       name: artifactName('history', key, 1, 'ab'),
-      files: { [fileName(jobKey)]: 'x'.repeat(500_000) },
+      files: { [fileName(jobKey, 1)]: 'x'.repeat(500_000) },
     };
     const { result, messages } = await search({ runs: [{ id: 1, artifacts: [big] }] });
     expect(result.warnings).toEqual([
@@ -311,7 +312,7 @@ describe('what is said when something is wrong', () => {
   test('a newer format', async () => {
     const newer = {
       name: artifactName('history', key, 1, 'ab'),
-      files: { [fileName(jobKey)]: '{"v":2}\n' },
+      files: { [fileName(jobKey, 1)]: '{"v":2}\n' },
     };
     const { messages } = await search({ runs: [await saved(1), { id: 2, artifacts: [newer] }] });
     expect(messages).toEqual(['history was written by a newer flakeverdict; update this one']);
@@ -539,7 +540,7 @@ describe('a new history after a time limit', () => {
   test('is not announced where a newer flakeverdict wrote a history', async () => {
     const newer = {
       name: artifactName('history', key, 1, 'ab'),
-      files: { [fileName(jobKey)]: '{"v":2}\n' },
+      files: { [fileName(jobKey, 1)]: '{"v":2}\n' },
     };
     const runs = [...(await without(2, 34)), { id: 40, artifacts: [newer] }];
     const { result, found, messages } = await search(
@@ -555,7 +556,7 @@ describe('a new history after a time limit', () => {
   test('needs every full history that was seen to be readable', async () => {
     const damaged = {
       name: artifactName('history', 'all', 1, 'ab'),
-      files: { [fileName(jobKey)]: '{' },
+      files: { [fileName(jobKey, 1)]: '{' },
     };
     expect(await timedOut([...(await without(1, 29)), { id: 30, artifacts: [damaged] }])).toBe(
       false,
@@ -589,7 +590,7 @@ describe('a run that can not write the history', () => {
   test('nor when no history that was found can be read', async () => {
     const damaged = {
       name: artifactName('history', key, 1, 'ab'),
-      files: { [fileName(jobKey)]: '{' },
+      files: { [fileName(jobKey, 1)]: '{' },
     };
     const { messages } = await search({ runs: [{ id: 1, artifacts: [damaged] }] }, pull);
     expect(messages).toEqual([
@@ -609,7 +610,7 @@ const addedName = `job 'test' ({"os":"windows"})`;
 /** A report job's history that can not be read at all, so it may hold any key. */
 const unreadableAll = () => ({
   name: artifactName('history', 'all', 1, 'ab'),
-  files: { [fileName(jobKey)]: 'x'.repeat(500_000) },
+  files: { [fileName(jobKey, 1)]: 'x'.repeat(500_000) },
 });
 
 /** The artifact of a report job: a history file for each job key. */
@@ -617,7 +618,7 @@ function allOf(histories: History[]): FakeArtifact {
   const kind = histories.some((history) => history.kind === 'full') ? 'history' : 'run';
   return {
     name: artifactName(kind, 'all', 1, histories[0]?.records[0]?.recordId ?? 'ab'),
-    files: Object.fromEntries(histories.map((h) => [fileName(h.jobKey), writeHistory(h)])),
+    files: Object.fromEntries(histories.map((h) => [fileName(h.jobKey, 1), writeHistory(h)])),
   };
 }
 
@@ -646,7 +647,7 @@ const matrixRuns = (first: number, last: number, keys: Parameters<typeof matrixR
 async function matrix(repo: Repo, { delayMs = 0, budgetMs = 10_000, keys = [jobKey, added] } = {}) {
   const searched = await search(repo, {}, keys, budgetMs, delayMs);
   const of = (key: JobKey) => {
-    const found = searched.result.found.get(keyName(key)) as Found;
+    const found = searched.result.found.get(keyName(key, 1)) as Found;
     const records = found.histories.flatMap((h) => h.records.map((r) => Number(r.key.runId)));
     return {
       replace: mayReplace(searched.result, found),
@@ -774,7 +775,7 @@ describe('a job key that is new, with a report job', () => {
       { event: 'pull_request', ref: 'refs/pull/1/merge' },
       [jobKey, added],
     );
-    expect(historyMessages(result, result.found.get(keyName(added)) as Found, 14)).toEqual([
+    expect(historyMessages(result, result.found.get(keyName(added, 1)) as Found, 14)).toEqual([
       `${addedName} is in none of the last 20 runs`,
     ]);
   });
@@ -794,7 +795,7 @@ test('records found while there is no full history are read before the time runs
 test('a record that can not be read does not stand for a history', async () => {
   const big = {
     name: artifactName('run', key, 1, 'ab'),
-    files: { [fileName(jobKey)]: 'x'.repeat(500_000) },
+    files: { [fileName(jobKey, 1)]: 'x'.repeat(500_000) },
   };
   const { result, found } = await search({ runs: [{ id: 1, artifacts: [big] }] });
   expect([found.unreadable, mayReplace(result, found)]).toEqual([0, true]);
@@ -847,7 +848,7 @@ async function write(repo: Repo, change: Partial<Context> = {}, settings = readS
     recordId: '11111111-1111-4111-8111-111111111111',
     name: key,
     async upload(name, [file = ''], folder) {
-      expect(basename(file)).toBe(fileName(jobKey));
+      expect(basename(file)).toBe(fileName(jobKey, 1));
       expect(file.startsWith(folder)).toBe(true);
       const read = readHistory(readFileSync(file, 'utf8'));
       if (!('history' in read)) throw new Error(read.skipped);
@@ -863,7 +864,7 @@ async function write(repo: Repo, change: Partial<Context> = {}, settings = readS
 describe('what may not be read or written over', () => {
   const newer = {
     name: artifactName('history', key, 1, 'ab'),
-    files: { [fileName(jobKey)]: '{"v":2}\n' },
+    files: { [fileName(jobKey, 1)]: '{"v":2}\n' },
   };
 
   test('a newer format is not written over, though an older one was read', async () => {
@@ -872,7 +873,7 @@ describe('what may not be read or written over', () => {
   });
 
   test('a history that could not be read is not written over', async () => {
-    const damaged = { name: newer.name, files: { [fileName(jobKey)]: '{' } };
+    const damaged = { name: newer.name, files: { [fileName(jobKey, 1)]: '{' } };
     const { state } = await write({ runs: [{ id: 1, artifacts: [damaged] }] });
     expect(state).toBe('record-only');
   });
@@ -900,8 +901,8 @@ describe('what may not be read or written over', () => {
 describe('what a test job sent', () => {
   /** An artifact of the running run, of the job key `of`, with a history of `content`. */
   const sentBy = async (content: NewRecord, of = jobKey) => ({
-    name: artifactName('run', keyName(of), 1, 'ab'),
-    files: { [fileName(of)]: writeHistory(recordOnly(content, 1)) },
+    name: artifactName('run', keyName(of, 1), 1, 'ab'),
+    files: { [fileName(of, 1)]: writeHistory(recordOnly(content, 1)) },
   });
   async function read(...artifacts: FakeArtifact[]) {
     const { fetch } = fakeGitHub({ runs: [{ id: 9000, artifacts }] });
@@ -999,8 +1000,8 @@ describe('what the second review of trust and history found', () => {
   const large = () => {
     const other: JobKey = { ...jobKey, job: 'e2e' };
     return {
-      name: artifactName('history', keyName(other), 1, 'ab'),
-      files: { [fileName(other)]: 'x'.repeat(500_000) },
+      name: artifactName('history', keyName(other, 1), 1, 'ab'),
+      files: { [fileName(other, 1)]: 'x'.repeat(500_000) },
     };
   };
 
@@ -1065,7 +1066,9 @@ describe('what the second review of trust and history found', () => {
       Array.from({ length: 105 }, async (_, i) => ({
         name: artifactName('run', key, 1, `${i.toString(16)}-a`),
         files: {
-          [fileName(jobKey)]: writeHistory(recordOnly(await record(9000, { id: 10_000 + i }), 1)),
+          [fileName(jobKey, 1)]: writeHistory(
+            recordOnly(await record(9000, { id: 10_000 + i }), 1),
+          ),
         },
       })),
     );
@@ -1080,4 +1083,39 @@ describe('what the second review of trust and history found', () => {
     const sent = await sentRecords(api, context, { generation: 1, maxBytes: 100_000 });
     expect(sent.sent).toHaveLength(105);
   }, 60_000);
+});
+
+describe('a raised history.generation', () => {
+  /** 100 runs that wrote histories of generation 1. */
+  const old = (run: (n: number) => Promise<FakeRun>) =>
+    Promise.all(Array.from({ length: 100 }, (_, i) => run(i + 1)));
+
+  test.each([
+    ['one job', (n: number) => saved(n)],
+    ['a report job', (n: number) => matrixRun(n, { full: [jobKey] })],
+  ])(
+    'with %s, starts a clean history in the first run, at 220 ms a request',
+    async (_setup, run) => {
+      const { result, found } = await search(
+        { runs: await old(run) },
+        {},
+        [jobKey],
+        10_000,
+        220,
+        2,
+      );
+      expect(result.failed).toBeNull();
+      expect([found.histories.length, found.unreadable, mayReplace(result, found)]).toEqual([
+        0,
+        0,
+        true,
+      ]);
+    },
+    60_000,
+  );
+
+  test('the key name holds it, so that no artifact of generation 1 shows the key', () => {
+    expect(keyName(jobKey, 2)).not.toBe(keyName(jobKey, 1));
+    expect(keyName(jobKey, 2).split('.')[1]).toBe(keyName(jobKey, 1).split('.')[1]);
+  });
 });

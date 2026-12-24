@@ -1175,14 +1175,14 @@ The records in the file get two more checks:
 
 Condition 5 also covers a tag with the same name as the default branch. Whether such a tag push shows that name as its branch is **not confirmed: verify in Phase 5.** After a force push to the default branch, runs of the removed commits no longer count.
 
-**Resetting a history.** `history.generation` in `.flakeverdict/config.json` is a number, 1 by default. Files with another generation are ignored. Raising it starts a clean history, for example after a harmful dependency was removed.
+**Resetting a history.** `history.generation` in `.flakeverdict/config.json` is a number, 1 by default. Files with another generation are ignored. Raising it starts a clean history, for example after a harmful dependency was removed. The number is part of the key in an artifact's name (section 8.7), so the artifacts of an older generation do not show the key: the search reads none of them for it, and does not wait for them.
 
 `pull_request_target` runs fail the first condition. The branch name alone is not enough: a fork can also have a branch called `master`, but its runs have a different event and head repository. Nothing inside the file is used to decide trust.
 
 **Finding them:**
 
 1. Ask for the last 100 runs of this workflow on the default branch, once for each of the three trusted events. That is three API calls, and it leaves out pull requests from forks, which would otherwise fill the list if their branch has the same name. Failed runs are included, because they hold the failures. Runs that have not finished are included too, because their test job may have uploaded its history already.
-2. Keep the trusted ones, newest first. When their artifacts are known, the creation time of the artifact decides the order.
+2. Keep the trusted ones, the one that started last first. A run that was run again counts from `run_started_at`, the start of its latest attempt, so the history that a re-run of an older run saved is read. Where GitHub gives no such time, `created_at` counts.
 3. For each run, look for the full and record-only artifacts of this job key, from every run attempt. If the run has histories from report jobs (section 10.4), all of them are read: there is one for each attempt and each report job.
 4. Stop after 5 runs with a usable **full** history (*tunable*), or after looking at 20 runs. If those 20 have no full history, keep looking through all 100, unless the key is new (below).
 5. Read the full histories first, up to 5 at a time. Record-only files found on the way are used too, except those whose record a full history that was read already holds. In a matrix that leaves out almost all of them.
@@ -1272,7 +1272,7 @@ At 15 MB, the full window fits about 22,000 to 47,000 tests. The low number assu
 
 A trusted run reads, merges, adds its record, compacts and uploads at the end of the job. Doing these steps together keeps short the time in which another run can be missed.
 
-* **The artifact name** is `flakeverdict-history-<hash of the job key>-<run attempt>-<recordId>`. The random `recordId` makes it unique even when two matrix jobs look the same, so an upload can't fail because of its name (section 2.6).
+* **The artifact name** is `flakeverdict-history-<hash of the job key>-<run attempt>-<recordId>`. The hash has two parts: one of the workflow, the job and `history.generation`, and one of the environment. The random `recordId` makes it unique even when two matrix jobs look the same, so an upload can't fail because of its name (section 2.6).
 * **A trusted run that can't read the history uploads a record-only file,** named `flakeverdict-run-...`, instead of a history. This happens when the API fails, or when none of the full histories it found can be read or checked (section 8.3). If at least one was read, it uploads a full history as usual.
 * **A record-only artifact of a job that had passed** when it was uploaded ends in `-passed`. The report job can't see the status of the test jobs, and needs it for the line "all tests passing" (section 11.6).
 * **Pull request runs also upload a record-only file,** and never a history. Only a re-run of the same workflow run reads it, to compare attempts. It affects verdicts on that pull request and nothing else. The trust check in section 8.3 keeps it out of the shared history, whatever its name or content.
@@ -1892,6 +1892,7 @@ These are accepted, and the user documentation lists them:
 
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakeverdict gate -- <test command>` does not have this gap and is recommended.
+* **100 runs that saved only record-only files, without a reset of `history.generation`,** keep a new history from starting while the key shows in them and the time runs out (section 8.3). It ends when those runs expire, 14 days by default.
 * **Large matrices can use up the API requests** (section 10.4). In the worst case, with 6 environments and 4 shards, the matrix setup allows 7 runs per hour on pull requests, or 11 when the checkout contains the base commit. Without the matrix setup it is 1. When the limit is reached, runs continue without history and nothing is lost for good.
 * **The count of entries that are not tests is not stored in history** (section 3.6). A report built only from stored records shows 0 for it. **Verify in Phase 5.**
 * **Git LFS set up only in the repository** (`git lfs install --local`). When flakeverdict asks git for local changes, a filter that only the repository names is not run, because a repository can name any program there, so an LFS file could be reported as changed, and the run would then count as made from a tree with local changes. **Verify in Phase 5,** on a real GitHub runner.
