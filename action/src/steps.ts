@@ -355,10 +355,13 @@ async function comment(
   const run = `[run ${runId}](${serverUrl}/${repository}/actions/runs/${runId}/attempts/${runAttempt})`;
   const sha = /^[0-9a-f]{40}$/.test(pull.headSha) ? pull.headSha.slice(0, 7) : 'unknown';
   const about = `commit ${sha}, ${run}, which has the full summary`;
+  // By its file, which is one: three workflows can all be named "Tests".
+  const file = context.workflow?.slice(context.workflow.lastIndexOf('/') + 1);
+  const who = `workflow ${part(file ?? 'unknown')}, job ${part(context.job ?? 'unknown')}`;
   const passed = `all tests passing in the latest run${own.map((n) => ` (${n})`).join('')}`;
   const text = failed
-    ? renderMarkdown(reports, 'comment', [about, ...notes])
-    : `${['## flakeverdict', passed, ...apart, about].join('\n\n')}\n`;
+    ? renderMarkdown(reports, 'comment', [who, about, ...notes])
+    : `${['## flakeverdict', who, passed, ...apart, about].join('\n\n')}\n`;
   // Its own time limit: the search may have used all of the step's.
   const api = client(context, inputs, deps, BUDGET_MS);
   return writeComment(api, context, { text, create: failed });
