@@ -4,14 +4,7 @@ import { appendFileSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import {
-  gate,
-  type ReportedFailure,
-  type Span,
-  shortId,
-  testName,
-  testsFailed,
-} from '@flakeverdict/core';
+import { gate, type ReportedFailure, type Span, shortId, testsFailed } from '@flakeverdict/core';
 import {
   baseCommit,
   emptyHistory,
@@ -20,13 +13,13 @@ import {
   gather,
   headline,
   judgeGate,
-  LISTED,
   loadHistory,
   localJobKey,
   missingFiles,
   notYetMerged,
   projectRoot,
   readTrusted,
+  summaryList,
   today,
   UsageError,
 } from '@flakeverdict/node';
@@ -243,11 +236,10 @@ export async function gateCommand(args: string[]): Promise<number> {
 function toSummary(main: Span[][], matched: readonly ReportedFailure[]): void {
   const path = process.env.GITHUB_STEP_SUMMARY;
   if (!path) return;
-  const names = matched.slice(0, LISTED).map((f) => `- ${inMarkdown([testName(f.id)])}`);
   try {
     appendFileSync(
       path,
-      `**flakeverdict gate:** ${main.map(inMarkdown).join(' ')}\n\n${names.join('\n')}\n`,
+      `**flakeverdict gate:** ${main.map(inMarkdown).join(' ')}\n\n${summaryList(matched)}\n`,
     );
   } catch (error) {
     note(`the job summary was not written: ${(error as Error).message}`);

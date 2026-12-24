@@ -90,7 +90,9 @@ test('a download over the limit is stopped', async () => {
       ? new Response(null, { status: 302, headers: { location: 'https://blob.test/x' } })
       : new Response('x'.repeat(101)),
   );
-  expect((await failure(api.download('/a/zip', 100))).message).toContain('over 100 bytes');
+  expect((await failure(api.download('/a/zip', 100))).message).toContain(
+    'over the size limit of 100 bytes',
+  );
 });
 
 test('an error of a download does not show where it went', async () => {

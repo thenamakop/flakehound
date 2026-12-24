@@ -24,7 +24,6 @@ import {
   type Judged,
   judgeGate,
   LARGEST,
-  LISTED,
   localJobKey,
   NO_CONFIG,
   notYetMerged,
@@ -32,6 +31,7 @@ import {
   projectRoot,
   QUARANTINE_PATH,
   readTrusted,
+  summaryList,
   type Trusted,
   today,
   UsageError,
@@ -282,9 +282,8 @@ export async function gateStep(
   }
   // A changed result is also written where the run is read (design 11.3).
   if (decision.reason === 'quarantined') {
-    const names = matched.slice(0, LISTED).map((f) => `- ${inMarkdown([testName(f.id)])}`);
     await deps.io.summary(
-      `**flakeverdict gate:** ${main.map(inMarkdown).join(' ')}\n\n${names.join('\n')}\n`,
+      `**flakeverdict gate:** ${main.map(inMarkdown).join(' ')}\n\n${summaryList(matched)}\n`,
     );
   }
   return decision.code;

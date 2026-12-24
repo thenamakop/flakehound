@@ -36,7 +36,8 @@ async function bytes(response: Response, most: number): Promise<Buffer> {
   let size = 0;
   for await (const chunk of response.body ?? []) {
     size += chunk.length;
-    if (size > most) throw new ApiError(`the download is over ${most} bytes`, 'other');
+    if (size > most)
+      throw new ApiError(`the download is over the size limit of ${most} bytes`, 'other');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);

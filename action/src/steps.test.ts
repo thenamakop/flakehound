@@ -669,3 +669,16 @@ describe('what a report job must not claim', () => {
     expect(said).not.toContain('will be added later');
   });
 });
+
+test('a size message of a report job starts with the name of the job', async () => {
+  // Long names that pack well: the history is over 2,000 bytes, and its zip far under 8,000.
+  const cases = Array.from(
+    { length: 50 },
+    (_, i) => `<testcase classname="c" name="${'x'.repeat(80)}${i}"/>`,
+  );
+  writeFileSync('report.xml', `<testsuite name="s">${cases.join('')}</testsuite>`);
+  const small = { 'history-max-size': '0.002' };
+  await collect('22', { inputs: small });
+  const { said, summary } = await report({ inputs: small });
+  expect(`${said}\n${summary}`).toMatch(/job 'test' \(\{"node":"22"\}\): history is off/);
+});

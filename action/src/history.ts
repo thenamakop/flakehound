@@ -147,6 +147,13 @@ function counted(history: History, artifact: Artifact, uploader: Run | null): Hi
   };
 }
 
+/** Bytes of the zip of one artifact, at most (*tunable*). */
+const MOST_ZIP = 256_000_000;
+
+/** A report job's artifact holds a history for each job key, so its zip may be that much larger. */
+export const zipLimit = (key: string, maxBytes: number, keys: number): number =>
+  key === 'all' ? Math.min(4 * maxBytes * keys, MOST_ZIP) : 4 * maxBytes;
+
 export async function searchHistories(
   api: Api,
   context: Context,
@@ -193,7 +200,7 @@ export async function searchHistories(
     const limit = 4 * maxBytes;
     const zip = await api.download(
       `/repos/${context.repository}/actions/artifacts/${artifact.id}/zip`,
-      limit,
+      zipLimit(parseName(artifact.name)?.key ?? '', maxBytes, search.found.size),
     );
     // Each name once: every read walks the whole zip.
     const names = new Set<string>();
@@ -610,6 +617,8 @@ export function historyMessages(
     messages.push(
       `no trusted run in the last ${retentionDays} days, starting fresh. A nightly run of this workflow keeps the history`,
     );
+  } else if (search.branch === null) {
+    messages.push('the default branch is not known, so no history was read');
   } else messages.push('no history yet');
   return messages;
 }
@@ -720,7 +729,9 @@ export async function saveRuns(
         settings,
         aliases,
       });
-      messages.push(...compacted.messages);
+      // A report job says which of its jobs a message is about.
+      const which = options.name === 'all' ? `job ${named(found.jobKey)}: ` : '';
+      messages.push(...compacted.messages.map((message) => `${which}${message}`));
       sizes.push({ bytes: compacted.bytes, runs: compacted.runs });
       if (compacted.content !== null) {
         kind = 'history';

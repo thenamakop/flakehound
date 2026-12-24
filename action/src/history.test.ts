@@ -1,4 +1,5 @@
 // Design 8.3, 8.7, 8.8 and 11.5, against a fake GitHub and a fake upload.
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -25,6 +26,7 @@ import {
   saveRuns,
   searchHistories,
   sentRecords,
+  zipLimit,
 } from './history.js';
 import { type FakeArtifact, type FakeRun, fakeGitHub, HEAD, type Repo } from './testing.js';
 
@@ -1148,4 +1150,46 @@ describe('a re-run of an older run', () => {
     const { found } = await search({ runs: await rerun({}) });
     expect(attempts(found)).toEqual([]);
   });
+});
+
+describe('the size limit of an artifact of a report job', () => {
+  const others = [
+    { ...jobKey, environment: '{"node":"18"}' },
+    { ...jobKey, environment: '{"node":"20"}' },
+  ];
+  /** A report job's history that zips to more than 4 x history-max-size, and less than 3 times that. */
+  const large = async () => {
+    const one = allOf([full(await record(1))]);
+    return { ...one, files: { ...one.files, padding: randomBytes(600_000).toString('base64') } };
+  };
+  const read = async (keys: JobKey[]) =>
+    search({ runs: [{ id: 1, artifacts: [await large()] }] }, {}, keys);
+
+  test('grows with the number of job keys', async () => {
+    const { result, found } = await read([jobKey, ...others]);
+    expect(result.warnings).toEqual([]);
+    expect(found.full.size).toBe(1);
+  });
+
+  test('an artifact over it is skipped, with a message that names the limit', async () => {
+    const { result, found } = await read([jobKey]);
+    expect(found.full.size).toBe(0);
+    expect(result.warnings).toEqual([
+      'a history of run 1 was skipped: the download is over the size limit of 400000 bytes',
+    ]);
+  });
+
+  test.each([
+    ['a test job', 'run', 15_000_000, 50, 60_000_000],
+    ['one job key', 'all', 15_000_000, 1, 60_000_000],
+    ['three job keys', 'all', 15_000_000, 3, 180_000_000],
+    ['many job keys', 'all', 15_000_000, 100, 256_000_000],
+  ])('%s', (_row, key, maxBytes, keys, expected) => {
+    expect(zipLimit(key, maxBytes, keys)).toBe(expected);
+  });
+});
+
+test('a default branch that is not known is said, and not "no history yet"', async () => {
+  const { messages } = await search({ runs: [] }, { defaultBranch: null });
+  expect(messages).toEqual(['the default branch is not known, so no history was read']);
 });

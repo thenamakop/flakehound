@@ -567,3 +567,16 @@ describe('--fail-on-new-flaky without a quarantine that was read', () => {
     expect(stdout).toContain('quarantine was not applied; add --base <commit>');
   });
 });
+
+test('a summary that can not list every quarantined failure says how many more there are', () => {
+  const names = Array.from({ length: 102 }, (_, i) => `t${i}`);
+  const { cwd, commit } = written(
+    names.map((name) => `${name}=fail`),
+    quarantine(...names.map((name) => entry(name))),
+  );
+  const summary = join(cwd, 'summary.md');
+  const past = '2000-01-01T00:00:00Z';
+  const args = ['gate', 'r.xml', '--base', commit, '--runner-exit=1', '--started-at', past];
+  expect(cli(args, { cwd, env: { GITHUB_STEP_SUMMARY: summary } }).code).toBe(0);
+  expect(readFileSync(summary, 'utf8')).toContain('- and 2 more');
+});

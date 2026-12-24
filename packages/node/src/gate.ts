@@ -26,6 +26,7 @@ import {
 import { readQuarantine, type Trusted } from './quarantine.js';
 import { localRecord } from './record.js';
 import { findReports, type ReadReports, readReports, shownName } from './reports.js';
+import { inMarkdown } from './spans.js';
 
 /** Failures that are listed. */
 export const LISTED = 100;
@@ -253,6 +254,13 @@ export function judgeGate({ read, state }: GateReports, options: JudgeOptions): 
   });
   const verdicts = new Map<string, Verdict>(report?.failures.map((v) => [v.id, v]));
   return { decision, matched, problems, missing, verdicts, flaky, unchecked };
+}
+
+/** The quarantined failures as the job summary lists them (design 11.3). */
+export function summaryList(matched: readonly ReportedFailure[]): string {
+  const names = matched.slice(0, LISTED).map((f) => `- ${inMarkdown([testName(f.id)])}`);
+  if (matched.length > LISTED) names.push(`- and ${matched.length - LISTED} more`);
+  return names.join('\n');
 }
 
 /** Each failure and why it is or is not excused, and each problem outside a test. */

@@ -1268,6 +1268,8 @@ The job summary always shows the current size: "history: 6.7 of 15 MB, 200 runs"
 
 At 15 MB, the full window fits about 22,000 to 47,000 tests. The low number assumes that failures grow with the number of tests, and the high one that they stay as measured above. This is an estimate from the measured parts, not a measurement. Larger projects need a higher limit.
 
+**The zip of a report job's artifact** holds one history for each job key. So the download may be 4 × `history-max-size` for each job key of the run, and at most 256 MB (*tunable*). An artifact over that is skipped, with a message that names the limit, and counts as a history that could not be read. At the sizes measured in section 8.2, 256 MB holds about 270 environments without shards (0.72 to 0.93 MB each) and about 140 with 4 shards (1.75 MB each). A matrix has at most 256 jobs.
+
 ### 8.7 Writing
 
 A trusted run reads, merges, adds its record, compacts and uploads at the end of the job. Doing these steps together keeps short the time in which another run can be missed.

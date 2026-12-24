@@ -721,3 +721,11 @@ describe('fail-on-new-flaky when quarantine can not be read', () => {
     expect([code, result]).toEqual([1, 'new-flaky']);
   });
 });
+
+test('a summary that can not list every quarantined failure says how many more there are', async () => {
+  const names = Array.from({ length: 102 }, (_, i) => `t${i}`);
+  report(names.map(failing).join(''));
+  const { code, summary } = await gate({ api: quarantined(...names) });
+  expect(code).toBe(0);
+  expect(summary).toContain('- and 2 more');
+});
