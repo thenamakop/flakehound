@@ -616,7 +616,7 @@ The first rule that matches decides the status:
 
 | Test | Shown as |
 | --- | --- |
-| No failure in the raw window | Never listed one by one. One line counts them: "N tests, no failures seen; M with enough runs to call stable" |
+| No failure in the raw window | Never listed one by one. One line counts them: "N tests with no failures seen; M of them with enough runs to call stable" |
 | At least one failure that counts, status `insufficient data` | Its own row: "n passes in a row so far, N needed" |
 | `broken`, `flaky` or `suspect` | Its own row |
 | Failures only inside transient mass failures | Not listed. Each mass failure is one line with its number of tests |

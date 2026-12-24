@@ -188,7 +188,7 @@ export function content(shown: Shown): Content {
   }
   if (window.records > 0) {
     head.push([
-      `in history: ${count(counts.noFailureSeen, 'test')}, no failures seen; ${counts.noFailureSeenStable} with enough runs to call stable`,
+      `in history: ${count(counts.noFailureSeen, 'test')} with no failures seen; ${counts.noFailureSeenStable.toLocaleString('en-US')} of them with enough runs to call stable`,
     ]);
   }
   if (counts.onlySkipped > 0) head.push([`${count(counts.onlySkipped, 'test')} only skipped`]);

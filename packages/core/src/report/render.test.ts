@@ -295,3 +295,14 @@ describe('lost runs that were added up over environments', () => {
     expect(renderMarkdown(costing({}))).not.toContain(added);
   });
 });
+
+test('the tests without a failure can not be read as all the tests', () => {
+  const report = flaky();
+  expect(renderMarkdown({ report })).toContain(
+    'in history: 2 tests with no failures seen; 0 of them with enough runs to call stable',
+  );
+  const counts = { ...report.counts, noFailureSeen: 9_900, noFailureSeenStable: 9_900 };
+  expect(renderMarkdown({ report: { ...report, counts } })).toContain(
+    '9,900 tests with no failures seen; 9,900 of them',
+  );
+});
