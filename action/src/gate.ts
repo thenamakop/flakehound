@@ -272,6 +272,11 @@ export async function gateStep(
   const outcome = decision.code === 0 ? 'pass' : 'fail';
   log(deps, [...lines.map(inTerminal), `flakeverdict gate: ${outcome} (exit ${decision.code})`]);
   deps.io.output('gate-result', decision.reason);
+  if (judged.unchecked) {
+    deps.io.warn(
+      'flakeverdict gate: fail-on-new-flaky was not checked, because quarantine could not be read; the log of this step says why',
+    );
+  }
   if (decision.code !== 0) {
     deps.io.error(`flakeverdict gate: fail (${decision.reason}); the log of this step says why`);
   }

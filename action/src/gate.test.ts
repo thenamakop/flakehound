@@ -694,3 +694,30 @@ describe('a report that counts more failures than it shows', () => {
     expect(said).not.toContain('declares');
   });
 });
+
+describe('fail-on-new-flaky when quarantine can not be read', () => {
+  const inputs = { 'fail-on-new-flaky': 'true', dialect: 'surefire' };
+  const down = (path: string) =>
+    path.includes('/contents/') ? new Response('{}', { status: 502 }) : null;
+
+  test('a passed run stays green, with a warning that says why', async () => {
+    report(retried('a'));
+    const { code, said } = await gate({ outcome: 'success', inputs, repo: { fail: down } });
+    expect(code).toBe(0);
+    expect(said).toContain('fail-on-new-flaky was not checked');
+    expect(said).toContain('quarantine could not be read');
+    expect(said).not.toContain('new flaky test');
+  });
+
+  test('a failed run stays red for its own reason', async () => {
+    report(failing('b') + retried('a'));
+    const { code, result } = await gate({ inputs, repo: { fail: down } });
+    expect([code, result]).toEqual([1, 'not-quarantined']);
+  });
+
+  test('a quarantine that is not there is one that was read', async () => {
+    report(retried('a'));
+    const { code, result } = await gate({ outcome: 'success', inputs, api: {} });
+    expect([code, result]).toEqual([1, 'new-flaky']);
+  });
+});

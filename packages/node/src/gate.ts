@@ -172,6 +172,8 @@ export interface Judged {
   verdicts: Map<string, Verdict>;
   /** The new flaky tests that are not quarantined, with `--fail-on-new-flaky`. */
   flaky: string[];
+  /** `--fail-on-new-flaky` was asked for and could not be checked. */
+  unchecked: boolean;
 }
 
 export interface JudgeOptions {
@@ -202,6 +204,10 @@ export function judgeGate({ read, state }: GateReports, options: JudgeOptions): 
         ? 'all quarantined'
         : 'none';
 
+  // Without the quarantine that could not be read, it is not known whether a flaky test is new:
+  // then the runner's own result stands.
+  const unchecked = options.failOnNewFlaky && trusted.problem !== null;
+
   // Verdicts, and the tests that are flaky by what this job's own reports show (design 11.2).
   let report: Report | null = null;
   let flaky: string[] = [];
@@ -219,7 +225,7 @@ export function judgeGate({ read, state }: GateReports, options: JudgeOptions): 
         pullRequest: options.pullRequest ?? false,
       },
     );
-    if (options.failOnNewFlaky) {
+    if (options.failOnNewFlaky && !unchecked) {
       const shown = new Set(
         report.failures.filter((v) => v.verdict === 'flaky-on-this-commit').map((v) => v.id),
       );
@@ -246,12 +252,12 @@ export function judgeGate({ read, state }: GateReports, options: JudgeOptions): 
     exitCode: options.exitCode,
   });
   const verdicts = new Map<string, Verdict>(report?.failures.map((v) => [v.id, v]));
-  return { decision, matched, problems, missing, verdicts, flaky };
+  return { decision, matched, problems, missing, verdicts, flaky, unchecked };
 }
 
 /** Each failure and why it is or is not excused, and each problem outside a test. */
 export function failureLines(
-  { matched, problems, missing, verdicts }: Judged,
+  { matched, problems, missing, verdicts, unchecked }: Judged,
   read: ReadReports | null,
   /** Ids that the working tree would excuse, to explain why they stay red. */
   unmerged: ReadonlySet<string> | null,
@@ -266,6 +272,9 @@ export function failureLines(
     ]);
   }
   if (missing.length > 10) lines.push([`and ${missing.length - 10} more such suites`]);
+  if (unchecked) {
+    lines.push(['fail-on-new-flaky was not checked, because quarantine could not be read']);
+  }
   for (const failure of matched.slice(0, LISTED)) {
     const verdict = verdicts.get(failure.id);
     lines.push([testName(failure.id), ` (${shortId(failure.id)})`]);

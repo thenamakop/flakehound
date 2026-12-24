@@ -1773,6 +1773,7 @@ The table below refers to four rules:
 | No report found | "no report matches reports/*.xml". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | The runner passed, but the report shows a failure | "the runner passed, but the report has N failures; is it an old file?" | 0 | No, stays green |
 | A new flaky test, with `--fail-on-new-flaky` | "new flaky test: ..., and --fail-on-new-flaky is set". This wins over quarantine | 1 | **Yes, green to red,** because the user asked for it |
+| `--fail-on-new-flaky`, and `.flakeverdict/` could not be read from the merged commit | "fail-on-new-flaky was not checked, because quarantine could not be read", and why. It is not known whether a flaky test is new | As without the option | No |
 | `gate` itself has an error | "flakeverdict failed: <reason>. Quarantine was not applied" | The runner's own code. If it is not known, 5 | No. Only by adding red if not known |
 
 These cases decide whether a failure counts as quarantined:
@@ -1787,7 +1788,7 @@ These cases decide whether a failure counts as quarantined:
 | The merged commit is not known, outside GitHub Actions | "quarantine was not applied; add --base <commit>" | 1 if a test failed | No, stays red |
 | A run problem, such as a file that failed to load | "problem outside any test: ...". It has no id, so it can't be quarantined | 1 | No, stays red |
 
-**A new flaky test** is one with definitive evidence in this job's own report, for example a pass on a runner retry, and no quarantine entry. This needs no history.
+**A new flaky test** is one with definitive evidence in this job's own report, for example a pass on a runner retry, and no quarantine entry. This needs no history. The entry is that of the merged commit. When its files could not be read, the check is not made, so an error of GitHub or git can't turn a passed run red. A quarantine file that does not exist was read: it is empty. Without a merged commit, outside GitHub Actions and without `--base`, nothing failed to be read, so the check is made against no entry.
 
 **Order of checks.** A missing or unusable `test-outcome` comes first, then errors in `gate` itself, then the runner's result, the reports, `--fail-on-new-flaky`, and quarantine last. A command that can't be started ends with 2, and one that is killed keeps the build red.
 

@@ -548,3 +548,22 @@ describe('a report that counts more failures than it shows', () => {
     expect(stdout).not.toContain('declares');
   });
 });
+
+describe('--fail-on-new-flaky without a quarantine that was read', () => {
+  const flags = ['--fail-on-new-flaky'];
+
+  test('a damaged quarantine file leaves a passed run green, with a warning', () => {
+    const files = { [FILE]: 'not json' };
+    const { code, stdout } = run(0, ['b=retry'], { files, flags });
+    expect(code).toBe(0);
+    expect(stdout).toContain('fail-on-new-flaky was not checked');
+    expect(stdout).not.toContain('new flaky test');
+  });
+
+  test('without --base nothing failed to be read, so it works as before', () => {
+    const { code, stdout } = run(0, ['b=retry'], { flags, base: false });
+    expect(code).toBe(1);
+    expect(stdout).toContain('new flaky test: s > c > b');
+    expect(stdout).toContain('quarantine was not applied; add --base <commit>');
+  });
+});

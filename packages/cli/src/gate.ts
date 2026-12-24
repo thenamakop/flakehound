@@ -199,7 +199,7 @@ export async function gateCommand(args: string[]): Promise<number> {
       'quarantine could not be read, so it was treated as empty: ',
       { name: trusted.problem },
     ]);
-  } else if (base === null && red) {
+  } else if (base === null && (red || flaky.length > 0)) {
     lines.push(['quarantine was not applied; add --base <commit>']);
   }
   const main = headline(decision, {
