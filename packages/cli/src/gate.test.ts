@@ -520,3 +520,31 @@ test.each([
   expect(cli(['gate', ...args, ...command], { cwd }).code).toBe(2);
   expect(existsSync(join(cwd, 'ran'))).toBe(false);
 });
+
+describe('a report that counts more failures than it shows', () => {
+  // `a` is quarantined, `b` passed, and the second failure is nowhere.
+  const short = () => {
+    const { cwd, commit } = written(['a=fail', 'b=pass']);
+    const content = readFileSync(join(cwd, 'r.xml'), 'utf8');
+    write(cwd, { 'r.xml': content.replace('name="s"', 'name="s" tests="3" failures="2"') });
+    return { cwd, commit };
+  };
+  const gateWith = (exit: number) => {
+    const { cwd, commit } = short();
+    const past = '2000-01-01T00:00:00Z';
+    const args = ['gate', 'r.xml', '--base', commit, `--runner-exit=${exit}`, '--started-at', past];
+    return cli(args, { cwd });
+  };
+
+  test('stays red, and names the file and both numbers', () => {
+    const { code, stdout } = gateWith(1);
+    expect(code).toBe(1);
+    expect(stdout).toContain('r.xml declares 2 failures and errors in the suite s and shows 1');
+  });
+
+  test('changes nothing for a passed run', () => {
+    const { code, stdout } = gateWith(0);
+    expect(code).toBe(0);
+    expect(stdout).not.toContain('declares');
+  });
+});

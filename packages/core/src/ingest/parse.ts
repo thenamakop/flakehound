@@ -13,6 +13,7 @@ import { ReportError } from './errors.js';
 import type {
   Dialect,
   Limits,
+  Missing,
   ParsedJob,
   ParseOptions,
   ReportSource,
@@ -51,6 +52,7 @@ interface FileResult {
   entries: Map<string, [Entry, ...Entry[]]>;
   problems: RunProblem[];
   warnings: Warning[];
+  missing: Missing[];
   /** What counts against `maxTests`: test cases, further results of one, entries outside any. */
   tests: number;
   /** Entries that are not tests and have no failure (design 3.6). */
@@ -135,7 +137,7 @@ async function readFile(
     });
   };
 
-  const { signs, notes } = await readReport(source, limits, budget, {
+  const { signs, notes, short } = await readReport(source, limits, budget, {
     stray(result, suites) {
       count(1);
       const inner = suites.at(-1);
@@ -210,7 +212,8 @@ async function readFile(
   if (dialect === 'vitest' && options.unclearVitestEntry !== 'failed-test') {
     moveBlockHooks(source.name, entries, problems, surelyTests);
   }
-  return { dialect, reason, entries, problems, warnings, tests, notTests };
+  const missing = short.map((suite) => ({ report: source.name, ...suite }));
+  return { dialect, reason, entries, problems, warnings, missing, tests, notTests };
 }
 
 function moveBlockHooks(
@@ -295,6 +298,7 @@ export async function parseJUnit(
     reports: [],
     warnings: [],
     rejected: [],
+    missing: [],
   };
 
   let testsRead = 0;
@@ -317,6 +321,7 @@ export async function parseJUnit(
     // One by one: spreading a long array into `push` overflows the stack.
     for (const problem of file.problems) job.problems.push(problem);
     for (const warning of file.warnings) job.warnings.push(warning);
+    job.missing.push(...file.missing.slice(0, 100 - job.missing.length));
     for (const [key, entries] of file.entries) {
       const result = combine(file.dialect, entries);
       const before = tests.get(key);

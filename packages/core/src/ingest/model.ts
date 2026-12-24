@@ -66,6 +66,16 @@ export interface ParsedJob {
   warnings: Warning[];
   /** Reports that were rejected as a whole. */
   rejected: ReportError[];
+  /** At most 100. */
+  missing: Missing[];
+}
+
+/** A suite that counts more failures and errors than it shows. */
+export interface Missing {
+  report: string;
+  suite: string;
+  declared: number;
+  shown: number;
 }
 
 export interface Limits {

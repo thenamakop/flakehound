@@ -30,6 +30,7 @@ const failed = (name: string, file: string | null = 'src/a.test.ts'): TestResult
 const job = (tests: TestResult[], change: Partial<ParsedJob> = {}): ParsedJob => ({
   tests,
   problems: [],
+  missing: [],
   notTests: 0,
   reports: [{ report: 'r.xml', dialect: 'vitest', reason: '' }],
   warnings: [],

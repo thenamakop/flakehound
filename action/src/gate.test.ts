@@ -666,3 +666,31 @@ describe('what the reviews found', () => {
     expect(said).toContain('is over 1000000 bytes');
   });
 });
+
+describe('a report that counts more failures than it shows', () => {
+  const short = () => {
+    write(
+      'report.xml',
+      `<testsuite name="s" tests="3" failures="2">${failing('a')}${passing('b')}</testsuite>`,
+    );
+    utimesSync(
+      join(folder, 'report.xml'),
+      new Date('2026-12-24T11:58:00Z'),
+      new Date('2026-12-24T11:58:00Z'),
+    );
+  };
+
+  test('stays red, and names the file and both numbers', async () => {
+    short();
+    const { code, result, said } = await gate({ api: quarantined('a') });
+    expect([code, result]).toEqual([1, 'partial-report']);
+    expect(said).toContain('report.xml declares 2 failures and errors in the suite s and shows 1');
+  });
+
+  test('changes nothing for a passed run', async () => {
+    short();
+    const { code, said } = await gate({ outcome: 'success', api: quarantined('a') });
+    expect(code).toBe(0);
+    expect(said).not.toContain('declares');
+  });
+});

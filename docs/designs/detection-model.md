@@ -1743,6 +1743,8 @@ A report that is older than the start time is rejected. Freshness matters on sel
 * **Limit of the Action.** It proves only that the file was written during this job. A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh. Running the command through `gate` has no such gap.
 * **The job's own entry.** The Action finds it through [`job.check_run_id`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context), which it takes, with the job status, from the input `job-context` (default `${{ job.check_run_id }} ${{ job.status }}`). If the id is missing, or the API has no such job, freshness counts as not proven. **Phase 5 checks** this in a real run.
 
+**A report must show every failure that it counts.** A suite that holds no other suites declares `failures` and `errors`. It is compared with what it shows: the test cases that hold a failure, plus the test cases that hold an error, plus such elements directly in the suite. A case that holds both counts twice, because a runner can declare it once under each. Several elements of one kind in one case count once. When a suite declares more than it shows, a failure is missing from the report, and the missing one may not be quarantined. So, unless the runner passed, the report counts like one of several that was rejected: quarantine does not apply. It changes nothing for a passed run. No suite in the reports of the eight runners that the tests hold declares more than it shows.
+
 The table below refers to four rules:
 
 1. The runner's result is an explicit input.
@@ -1766,6 +1768,7 @@ The table below refers to four rules:
 | Rejected report | "report.xml was rejected: <reason>. Quarantine does not apply". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | Old report | "report.xml is older than this test run, so it was rejected". Same order | 0, 1, 3 | No. Only by adding red if not given |
 | Several reports, and one is old or was rejected, or one name or pattern matches no file | Results from the others, and that file by name. Quarantine does not apply. The code is for no other failure, in the same order | 0, 1, 3 | No. Only by adding red if not given |
+| A suite declares more failures and errors than it shows, and the runner did not pass | "report.xml declares 2 failures and errors in the suite unit and shows 1, so a failure is missing from the report. Quarantine does not apply". The code is as for several reports with one rejected | 1, 3 | No. Only by adding red if not given |
 | The report's age is unknown, and every reported failure is quarantined | "quarantine is shown as advice only, because the report could be from an earlier run; use `flakeverdict gate -- <command>` or --started-at" | 1 | No, stays red |
 | No report found | "no report matches reports/*.xml". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | The runner passed, but the report shows a failure | "the runner passed, but the report has N failures; is it an old file?" | 0 | No, stays green |
@@ -1819,6 +1822,7 @@ Here the exit code is that of `analyze` on the command line. The Action shows th
 | --- | --- | --- | --- |
 | Oversized report | "report.xml has more than 1,000,000 tests, so it was rejected; split the job or raise max-tests" | 3 | No |
 | Damaged report, or one with a `DOCTYPE` | File, line and reason. Other files are still used | 3 | No |
+| A suite declares more failures and errors than it shows | `gate` says so and applies no quarantine, unless the runner passed (section 11.2). `analyze` and the history use the results that are there | 0 | No |
 | Illegal characters in a report | "report.xml: 14 illegal characters were replaced with �" | 0 | No |
 | Unsupported or contradictory encoding | "report.xml is UTF-8, but its XML declaration says ISO-8859-1". Other files are still used | 3 | No |
 | No report, or a report without tests | "no test results found", and the pattern that was used | 3 | No |

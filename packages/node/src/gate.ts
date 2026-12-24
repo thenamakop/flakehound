@@ -166,6 +166,8 @@ export interface Judged {
   decision: Decision;
   matched: ReportedFailure[];
   problems: ParsedJob['problems'];
+  /** Suites that count more failures than they show, where that keeps quarantine out. */
+  missing: ParsedJob['missing'];
   /** Of the failures of this job, by id. */
   verdicts: Map<string, Verdict>;
   /** The new flaky tests that are not quarantined, with `--fail-on-new-flaky`. */
@@ -229,26 +231,41 @@ export function judgeGate({ read, state }: GateReports, options: JudgeOptions): 
     }
   }
 
+  const runner = options.runner((read?.job.reports ?? []).map((r) => r.dialect));
+  // A failure that is counted and not shown may be one that is not quarantined. It changes nothing
+  // for a passed run.
+  const missing = runner === 'passed' ? [] : (read?.job.missing ?? []);
+  const whole = state === 'fresh' || state === 'unproven';
+
   const decision = gate({
-    runner: options.runner((read?.job.reports ?? []).map((r) => r.dialect)),
-    report: state,
+    runner,
+    report: missing.length > 0 && whole ? 'partial' : state,
     failures,
     newFlaky: flaky.length > 0,
     toolError: false,
     exitCode: options.exitCode,
   });
   const verdicts = new Map<string, Verdict>(report?.failures.map((v) => [v.id, v]));
-  return { decision, matched, problems, verdicts, flaky };
+  return { decision, matched, problems, missing, verdicts, flaky };
 }
 
 /** Each failure and why it is or is not excused, and each problem outside a test. */
 export function failureLines(
-  { matched, problems, verdicts }: Judged,
+  { matched, problems, missing, verdicts }: Judged,
   read: ReadReports | null,
   /** Ids that the working tree would excuse, to explain why they stay red. */
   unmerged: ReadonlySet<string> | null,
 ): Span[][] {
   const lines: Span[][] = [];
+  for (const { report, suite, declared, shown } of missing.slice(0, 10)) {
+    lines.push([
+      { name: report },
+      ` declares ${declared} failures and errors in the suite `,
+      { name: suite },
+      ` and shows ${shown}, so a failure is missing from the report. Quarantine does not apply`,
+    ]);
+  }
+  if (missing.length > 10) lines.push([`and ${missing.length - 10} more such suites`]);
   for (const failure of matched.slice(0, LISTED)) {
     const verdict = verdicts.get(failure.id);
     lines.push([testName(failure.id), ` (${shortId(failure.id)})`]);

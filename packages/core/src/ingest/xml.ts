@@ -155,8 +155,26 @@ function detectEncoding([a, b, c, d]: Uint8Array): Encoding | null {
   return a === 0 || b === 0 ? null : 'utf-8'; // a zero byte: UTF-16 or UTF-32 without a mark
 }
 
+/** A suite that counts more failures and errors than it shows. */
+export interface Short {
+  suite: string;
+  declared: number;
+  shown: number;
+}
+
+/** Suites of one report that are listed. */
+const MOST_SHORT = 100;
+
+/** A count as a suite declares it, where it is one. */
+const declaredBy = (value: string | undefined): number => {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
+
 export interface ReadResult {
   signs: Signs;
+  /** Suites without suites inside that count more than they show (design 11.2). */
+  short: Short[];
   /** Notes about the report, each a sentence that follows its name. */
   notes: string[];
 }
@@ -176,6 +194,9 @@ export async function readReport(
   const signs: Signs = { rootTag: '', rootAttributes: {}, goVersion: false };
   const open: string[] = [];
   const suites: RawSuite[] = [];
+  /** For each open suite: what it declares, what it shows, and whether it holds suites. */
+  const tallies: { declared: number; shown: number; holds: boolean }[] = [];
+  const short: Short[] = [];
   let seq = 0;
   let testcase: RawCase | null = null;
   let result: RawResult | null = null;
@@ -259,6 +280,10 @@ export async function readReport(
       );
     }
     if (tag.name === 'testsuite') {
+      const outer = tallies.at(-1);
+      if (outer) outer.holds = true;
+      const declared = declaredBy(attributes.failures) + declaredBy(attributes.errors);
+      tallies.push({ declared, shown: 0, holds: false });
       suites.push({
         seq: seq++,
         name: detach(attributes.name ?? ''),
@@ -301,16 +326,31 @@ export async function readReport(
     if (result && open.length === resultDepth) {
       result.body = detach(result.body.trim());
       budget.left -= result.type.length + result.message.length + result.body.length;
-      if (!testcase) handlers.stray(result, suites.slice());
-      else if (testcase.results.push(result) > limits.maxResults) {
+      const tally = tallies.at(-1);
+      if (!testcase) {
+        if (tally && (result.tag === 'failure' || result.tag === 'error')) tally.shown++;
+        handlers.stray(result, suites.slice());
+      } else if (testcase.results.push(result) > limits.maxResults) {
         fail(`a test case has more than ${count(limits.maxResults)} results`);
       }
       result = null;
     } else if (tag.name === 'testcase' && testcase) {
+      // A case with a failure and an error can be counted once under each.
+      const tally = tallies.at(-1);
+      if (tally) {
+        for (const kind of ['failure', 'error']) {
+          if (testcase.results.some((r) => r.tag === kind)) tally.shown++;
+        }
+      }
       handlers.testcase(testcase, signs);
       testcase = null;
     } else if (tag.name === 'testsuite') {
-      suites.pop();
+      const suite = suites.pop();
+      const tally = tallies.pop();
+      if (suite && tally && !tally.holds && tally.declared > tally.shown) {
+        const { declared, shown } = tally;
+        if (short.length < MOST_SHORT) short.push({ suite: suite.name, declared, shown });
+      }
     }
     open.pop();
     setCapture(wantsText());
@@ -383,5 +423,5 @@ export async function readReport(
   if (parser.replaced > 0) {
     notes.push(`${count(parser.replaced)} illegal characters were replaced with \ufffd`);
   }
-  return { signs, notes };
+  return { signs, notes, short };
 }

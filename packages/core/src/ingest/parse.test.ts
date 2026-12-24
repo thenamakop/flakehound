@@ -1,6 +1,7 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { parseJUnit } from './parse.js';
-import { find, outcomes, parse, report, suite } from './testing.js';
+import { find, outcomes, parse, parseFixture, report, suite } from './testing.js';
 
 const testcase = (children: string) =>
   suite(`<testcase classname="c" name="t" time="0.5">${children}</testcase>`);
@@ -196,5 +197,67 @@ describe('dialect choice (design 3.7)', () => {
   test('a dialect set by hand wins', async () => {
     const job = await parse('<testsuites name="jest tests"/>', { dialect: 'pytest' });
     expect(job.reports[0]).toMatchObject({ dialect: 'pytest', reason: 'set by hand' });
+  });
+});
+
+describe('a suite that counts more failures than it shows', () => {
+  const F = '<failure message="boom"/>';
+  const E = '<error message="bang"/>';
+  const of = (name: string, children = '') =>
+    `<testcase classname="c" name="${name}">${children}</testcase>`;
+  const missing = async (attributes: string, cases: string) =>
+    (await parse(`<testsuite name="s" ${attributes}>${cases}</testsuite>`)).missing;
+  const short = (declared: number, shown: number) => [
+    { report: 'report.xml', suite: 's', declared, shown },
+  ];
+
+  test.each([
+    ['one of two failures is not there', 'failures="2"', of('a', F) + of('b'), short(2, 1)],
+    ['a suite without test cases', 'failures="1" errors="1"', '', short(2, 0)],
+    ['several failures of one case are one', 'failures="2"', of('a', F + F), short(2, 1)],
+    ['a case with both counts twice', 'failures="1" errors="1"', of('a', F + E), []],
+    ['two errors of one case are one', 'errors="2"', of('a', E + E), short(2, 1)],
+    [
+      'a retry that passed is not a failure',
+      'failures="1"',
+      of('a', '<flakyFailure/>'),
+      short(1, 0),
+    ],
+    ['an error outside any test case counts', 'errors="1"', E + of('a'), []],
+    ['fewer declared than shown is fine', 'failures="0"', of('a', F) + of('b', E), []],
+    ['no counts', '', of('a', F), []],
+    ['a count that is no number', 'failures="many" errors="-1"', of('a'), []],
+  ])('%s', async (_row, attributes, cases, expected) => {
+    expect(await missing(attributes, cases)).toEqual(expected);
+  });
+
+  test('a suite that holds suites is not compared', async () => {
+    const inner = `<testsuite name="s" failures="1">${of('a', F)}</testsuite>`;
+    const job = await parse(
+      `<testsuites><testsuite name="all" failures="5">${inner}</testsuite></testsuites>`,
+    );
+    expect(job.missing).toEqual([]);
+  });
+
+  test('a rejected report adds nothing', async () => {
+    const job = await parse('<testsuite name="s" failures="1"></testsuite><more/>');
+    expect([job.rejected.length, job.missing]).toEqual([1, []]);
+  });
+
+  test('at most 100 are listed', async () => {
+    const one = '<testsuite name="s" failures="1"/>';
+    const job = await parse(`<testsuites>${one.repeat(150)}</testsuites>`);
+    expect(job.missing).toHaveLength(100);
+  });
+
+  test('no report of a real runner does', async () => {
+    const folder = new URL('../../test/fixtures/', import.meta.url);
+    const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => file.endsWith('.xml'));
+    expect(files.length).toBeGreaterThan(50);
+    for (const file of files) {
+      expect([file, (await parseFixture(file)).missing]).toEqual([file, []]);
+    }
   });
 });
