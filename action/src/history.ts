@@ -124,6 +124,9 @@ const listArtifacts = async (api: Api, context: Context, run: string | number) =
   return all.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 };
 
+/** A run that was run again holds what was saved last. */
+const lastStart = (run: Run): number => Date.parse(run.run_started_at ?? run.created_at);
+
 /** The records that count (design 8.3), or null for a file that must not be used. */
 function counted(history: History, artifact: Artifact, uploader: Run | null): History | null {
   const uploaded = Date.parse(artifact.created_at);
@@ -479,7 +482,7 @@ export async function searchHistories(
       const runs = lists
         .flatMap((list) => list.workflow_runs)
         .filter((run) => trustedRun(run, context) && String(run.id) !== context.runId)
-        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+        .sort((a, b) => lastStart(b) - lastStart(a))
         .slice(0, MOST_RUNS);
       for (let next = 0; next < runs.length && !enough(); ) {
         // 5 is the usual case. A longer search asks about 10 at a time.

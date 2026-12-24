@@ -12,6 +12,8 @@ export interface Run {
   status: string;
   conclusion: string | null;
   created_at: string;
+  /** The start of the latest attempt. */
+  run_started_at?: string;
   head_repository: { full_name: string } | null;
 }
 

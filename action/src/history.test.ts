@@ -1119,3 +1119,33 @@ describe('a raised history.generation', () => {
     expect(keyName(jobKey, 2).split('.')[1]).toBe(keyName(jobKey, 1).split('.')[1]);
   });
 });
+
+describe('a re-run of an older run', () => {
+  /** Run 1, run again after runs 2 to 6 saved histories: a failure first, then a pass. */
+  const rerun = async (change: Partial<FakeRun>) => {
+    const first = await record(1);
+    const second = await record(1, { id: 101 });
+    const again = {
+      ...second,
+      record: { ...second.record, key: { ...second.record.key, runAttempt: 2 } },
+    };
+    const run1 = { id: 1, artifacts: [artifact(full(first, again), 2)], ...change };
+    return [run1, ...(await Promise.all([2, 3, 4, 5, 6].map((n) => saved(n))))];
+  };
+  const attempts = (found: Found) =>
+    found.histories
+      .flatMap((history) => history.records)
+      .filter((r) => r.key.runId === '1')
+      .map((r) => r.key.runAttempt);
+
+  test('its history is read first, so its failure and pass reach the shared history', async () => {
+    const runs = await rerun({ run_started_at: '2026-12-02T00:00:00Z' });
+    const { found } = await search({ runs });
+    expect(attempts(found).sort()).toEqual([1, 2]);
+  });
+
+  test('a run without that time counts from when it was made', async () => {
+    const { found } = await search({ runs: await rerun({}) });
+    expect(attempts(found)).toEqual([]);
+  });
+});
