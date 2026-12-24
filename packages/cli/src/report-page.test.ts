@@ -38,6 +38,7 @@ function browser(data: string) {
       className: '',
       id: '',
       type: '',
+      name: '',
       value: '',
       href: '',
       checked: false,

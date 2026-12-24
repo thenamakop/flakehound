@@ -255,13 +255,13 @@ describe('the count lines', () => {
       { text: '39 flaky', status: 'flaky' },
       { text: '2 suspect', status: 'suspect' },
     ]);
-    expect(answer?.rest).toBe('600 tests without enough runs yet, 0 stable, 642 tests in all');
+    expect(answer?.rest).toBe('600 tests without enough runs yet, 642 tests in all');
   });
 
   test('leave out a status that no test has', () => {
     const { answer } = lines({ flaky: 1 });
     expect(answer?.lead).toEqual([{ text: '1 flaky', status: 'flaky' }]);
-    expect(answer?.rest).toBe('0 tests without enough runs yet, 0 stable, 1 test in all');
+    expect(answer?.rest).toBe('1 test in all');
   });
 
   test('say in words that there is none of the three', () => {
@@ -304,4 +304,9 @@ test('a long list of failures says how many the button opens', () => {
   // The number is of the items that the size limit left in.
   const big = section(30_000);
   expect(big?.more).toBe(`Show all ${big?.items.length.toLocaleString('en-US')} failures`);
+});
+
+test('the history counts stay out of the page, where the count lines say them', () => {
+  const [part] = dataOf(renderHtml(shownOf(flaky(['a'])))).parts;
+  expect(part?.head.join()).not.toContain('in history');
 });

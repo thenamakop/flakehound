@@ -143,6 +143,16 @@ export function page(): void {
     return element;
   }
 
+  /** Text whose dates a line break does not cut in two. */
+  function dated<T extends HTMLElement>(element: T, text: string): T {
+    const [first = '', ...rest] = text.split(/(\d{4}-\d\d-\d\d)/);
+    element.textContent = first;
+    rest.forEach((part, i) => {
+      element.append(i % 2 === 0 ? make('span', part, 'date') : part);
+    });
+    return element;
+  }
+
   function drawing(test: PageTest): HTMLElement {
     const box = make('div', undefined, 'strip');
     const { shown, width, paths } = strip(test.timeline, room);
@@ -188,7 +198,7 @@ export function page(): void {
         line.append(
           make('td', run.runId),
           make('td', String(run.runAttempt)),
-          make('td', run.startedAt.slice(0, 16).replace('T', ' ')),
+          dated(make('td'), run.startedAt.slice(0, 16).replace('T', ' ')),
           make('td', run.commit?.slice(0, 7) ?? ''),
           make('td', words[test.timeline[i] as string] ?? ''),
         );
@@ -304,8 +314,10 @@ export function page(): void {
     const list = make('ul');
     const entry = (item: PageItem) => {
       const line = make('li');
-      line.append(make('div', item.text, 'text'));
-      for (const detail of item.details) line.append(make('div', detail, 'quiet'));
+      line.append(dated(make('div', undefined, 'text'), item.text));
+      for (const detail of item.details) {
+        line.append(dated(make('div', undefined, 'quiet'), detail));
+      }
       if (item.message !== undefined) line.append(make('pre', item.message));
       if (item.note !== undefined) line.append(make('div', item.note, 'quiet'));
       list.append(line);
@@ -342,6 +354,7 @@ export function page(): void {
     const label = make('label', 'Name contains ');
     const input = make('input');
     input.type = 'search';
+    input.name = 'name';
     input.addEventListener('input', () => {
       choice.text = input.value;
       draw();
@@ -354,6 +367,7 @@ export function page(): void {
       const one = make('label');
       const tick = make('input');
       tick.type = 'checkbox';
+      tick.name = 'status';
       tick.checked = true;
       tick.addEventListener('change', () => {
         if (tick.checked) shownStatuses.add(status);
@@ -407,8 +421,8 @@ export function page(): void {
       });
       box.append(lead, make('p', part.answer.rest, 'quiet'));
     }
-    box.append(make('p', part.about));
-    for (const line of part.head) box.append(make('p', line));
+    box.append(dated(make('p'), part.about));
+    for (const line of part.head) box.append(dated(make('p'), line));
     const lists = part.sections.map((one) => ({ one, built: section(one) }));
     for (const { one, built } of lists) {
       if (one.fold === undefined) continue;

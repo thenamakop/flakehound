@@ -32,7 +32,7 @@ th[aria-sort=descending] button::after{content:" \\2193"}
 .broken{color:var(--broken)}
 .flaky{color:var(--flaky)}
 .suspect{color:var(--suspect)}
-.number{white-space:nowrap}
+.number,.date{white-space:nowrap}
 .history{width:612px}
 .strip{display:flex;flex-direction:column;align-items:flex-start}
 .strip svg{display:block}
@@ -44,6 +44,7 @@ body{padding:12px}
 table.tests,table.tests tbody,table.tests tr,table.tests td{display:block;width:auto}
 table.tests thead tr{display:flex;flex-wrap:wrap;gap:0 16px}
 table.tests th:last-child{display:none}
+table.tests thead tr::before{content:"Sort by"}
 table.tests td{border:0;padding:2px 0}
 table.tests tr{border-bottom:1px solid var(--line);padding:6px 0}
 .history{width:auto}

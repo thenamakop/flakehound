@@ -46,6 +46,8 @@ export interface Content {
   about: Span[];
   /** Never left out. */
   head: Span[][];
+  /** The line of `head` that counts history. A page leaves it out: its count lines say it. */
+  history?: Span[];
   /** Most important first. A size limit leaves out items from the end. */
   sections: Section[];
 }
@@ -218,10 +220,12 @@ function answerOf({ counts, window }: Report): Content['answer'] {
     status: '',
   };
   const { stable, 'insufficient data': few } = counts.byStatus;
-  return {
-    lead: lead.length > 0 ? lead : [none],
-    rest: `${count(few, 'test')} without enough runs yet, ${stable.toLocaleString('en-US')} stable, ${count(counts.tests, 'test')} in all`,
-  };
+  const rest = [
+    ...(few > 0 ? [`${count(few, 'test')} without enough runs yet`] : []),
+    ...(stable > 0 ? [`${stable.toLocaleString('en-US')} stable`] : []),
+    `${count(counts.tests, 'test')} in all`,
+  ];
+  return { lead: lead.length > 0 ? lead : [none], rest: rest.join(', ') };
 }
 
 function aboutOf({ jobKey, window, runs }: Report): Span[] {
@@ -266,11 +270,13 @@ export function content(shown: Shown): Content {
       `these reports: ${count(run.tests, 'test')}, ${run.failed} failed, ${run.skipped} skipped`,
     ]);
   }
-  if (window.records > 0) {
-    head.push([
-      `in history: ${count(counts.noFailureSeen, 'test')} with no failures seen; ${counts.noFailureSeenStable.toLocaleString('en-US')} of them with enough runs to call stable`,
-    ]);
-  }
+  const history: Span[] | undefined =
+    window.records > 0
+      ? [
+          `in history: ${count(counts.noFailureSeen, 'test')} with no failures seen; ${counts.noFailureSeenStable.toLocaleString('en-US')} of them with enough runs to call stable`,
+        ]
+      : undefined;
+  if (history) head.push(history);
   if (counts.onlySkipped > 0) head.push([`${count(counts.onlySkipped, 'test')} only skipped`]);
   if (counts.notTests > 0) {
     head.push([`${count(counts.notTests, 'entry', 'entries')} that are not tests`]);
@@ -424,6 +430,7 @@ export function content(shown: Shown): Content {
     answer: answerOf(report),
     about: aboutOf(report),
     head,
+    ...(history ? { history } : {}),
     sections: [
       failures,
       runProblems,

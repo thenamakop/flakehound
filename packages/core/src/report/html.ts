@@ -44,13 +44,16 @@ const written = (spans: readonly Span[]): string =>
 /** One report as the page shows it, without any limit on its rows. */
 function partOf(shown: Shown, messages: boolean): PagePart {
   const { report } = shown;
-  const { head, sections, answer, about } = content(shown);
+  const { head, history, sections, answer, about } = content(shown);
   const out: PagePart = {
     title: written([{ name: report.jobKey.environment }]),
     answer,
     about: written(about),
-    // The first line is the history line, which `about` says on the page.
-    head: head.slice(1).map(written),
+    // The first line is said by `about`, and the history counts by the count lines.
+    head: head
+      .slice(1)
+      .filter((line) => line !== history)
+      .map(written),
     runs: report.runs.slice(-LIMITS.runs).map((run) => ({
       ...run,
       runId: brief(run.runId, 40),
