@@ -1755,6 +1755,8 @@ A report that is older than the start time is rejected. Freshness matters on sel
 
 **A report must show every failure that it counts.** A suite that holds no other suites declares `failures` and `errors`. It is compared with what it shows: the test cases that hold a failure, plus the test cases that hold an error, plus such elements directly in the suite. A case that holds both counts twice, because a runner can declare it once under each. Several elements of one kind in one case count once. When a suite declares more than it shows, a failure is missing from the report, and the missing one may not be quarantined. So, unless the runner passed, the report counts like one of several that was rejected: quarantine does not apply. It changes nothing for a passed run. No suite in the reports of the eight runners that the tests hold declares more than it shows.
 
+**The counts at the top count too.** A `testsuites` element can declare `failures` and `errors` of its own. When they add up to more than the whole report shows, and no suite is named already, a failure is missing in the same way. One reporter adds these up in its own manner: gotestsum's `errors` at the top also counts lines that a build wrote, so in a Go report, one with a `go.version` property, only `failures` at the top is compared. A lost error that such a report counts only there is not seen.
+
 The table below refers to four rules:
 
 1. The runner's result is an explicit input.
@@ -1778,7 +1780,7 @@ The table below refers to four rules:
 | Rejected report | "report.xml was rejected: <reason>. Quarantine does not apply". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | Old report | "report.xml is older than this test run, so it was rejected". Same order | 0, 1, 3 | No. Only by adding red if not given |
 | Several reports, and one is old or was rejected, or one name or pattern matches no file | Results from the others, and that file by name. Quarantine does not apply. The code is for no other failure, in the same order | 0, 1, 3 | No. Only by adding red if not given |
-| A suite declares more failures and errors than it shows, and the runner did not pass | "report.xml declares 2 failures and errors in the suite unit and shows 1, so a failure is missing from the report. Quarantine does not apply". The code is as for several reports with one rejected | 1, 3 | No. Only by adding red if not given |
+| A suite, or the top of a report, declares more failures and errors than is shown, and the runner did not pass | "report.xml declares 2 failures and errors in the suite unit and shows 1, so a failure is missing from the report. Quarantine does not apply", or "declares 2 failures and errors at its top". The code is as for several reports with one rejected | 1, 3 | No. Only by adding red if not given |
 | The report's age is unknown, and every reported failure is quarantined | "quarantine is shown as advice only, because the report could be from an earlier run; use `flakeverdict gate -- <command>` or --started-at" | 1 | No, stays red |
 | No report found | "no report matches reports/*.xml". The code depends on the runner: passed, failed, not given | 0, 1, 3 | No. Only by adding red if not given |
 | The runner passed, but the report shows a failure | "the runner passed, but the report has N failures; is it an old file?" | 0 | No, stays green |

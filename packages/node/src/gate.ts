@@ -274,8 +274,8 @@ export function failureLines(
   for (const { report, suite, declared, shown } of missing.slice(0, 10)) {
     lines.push([
       { name: report },
-      ` declares ${declared} failures and errors in the suite `,
-      { name: suite },
+      ` declares ${declared} failures and errors `,
+      ...(suite === null ? ['at its top'] : ['in the suite ', { name: suite }]),
       ` and shows ${shown}, so a failure is missing from the report. Quarantine does not apply`,
     ]);
   }

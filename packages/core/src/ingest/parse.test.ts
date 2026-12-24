@@ -239,6 +239,35 @@ describe('a suite that counts more failures than it shows', () => {
     expect(job.missing).toEqual([]);
   });
 
+  const root = (attributes: string, suites: string) =>
+    parse(`<testsuites ${attributes}>${suites}</testsuites>`);
+  const one = (attributes: string, children: string) =>
+    `<testsuite name="s" ${attributes}>${of('a', children)}${of('b')}</testsuite>`;
+  const atTop = (declared: number, shown: number) => [
+    { report: 'report.xml', suite: null, declared, shown },
+  ];
+  const go = '<testsuite name="g"><properties><property name="go.version"/></properties></testsuite>';
+
+  test.each([
+    ['a failure that only the top counts', 'failures="2"', one('failures="1"', F), atTop(2, 1)],
+    ['an error that only the top counts', 'errors="2"', one('errors="1"', E), atTop(2, 1)],
+    ['a suite that is not there at all', 'failures="1"', one('', ''), atTop(1, 0)],
+    ['one of each is added up', 'failures="1" errors="1"', one('', F), atTop(2, 1)],
+    ['what the suites show', 'failures="1" errors="1"', one('', F + E), []],
+    ['fewer than the suites show', 'failures="0"', one('', F), []],
+    ['a failure outside any suite is shown too', 'errors="2"', E + one('', E), []],
+    // gotestsum's `errors` at the top also counts lines that the build wrote.
+    ['the errors at the top of a Go report', 'failures="1" errors="2"', go + one('', F), []],
+    ['the failures at the top of a Go report', 'failures="2"', go + one('', F), atTop(2, 1)],
+  ])('at the top of a report: %s', async (_row, attributes, suites, expected) => {
+    expect((await root(attributes, suites)).missing).toEqual(expected);
+  });
+
+  test('the top says nothing more where a suite is named already', async () => {
+    const job = await root('failures="2"', one('failures="2"', F));
+    expect(job.missing).toEqual(short(2, 1));
+  });
+
   test('a rejected report adds nothing', async () => {
     const job = await parse('<testsuite name="s" failures="1"></testsuite><more/>');
     expect([job.rejected.length, job.missing]).toEqual([1, []]);

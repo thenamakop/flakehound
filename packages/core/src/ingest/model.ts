@@ -70,10 +70,11 @@ export interface ParsedJob {
   missing: Missing[];
 }
 
-/** A suite that counts more failures and errors than it shows. */
+/** A suite, or a whole report, that counts more failures and errors than it shows. */
 export interface Missing {
   report: string;
-  suite: string;
+  /** null for the counts at the top of the report. */
+  suite: string | null;
   declared: number;
   shown: number;
 }

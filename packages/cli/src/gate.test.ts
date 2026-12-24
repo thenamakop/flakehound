@@ -547,6 +547,17 @@ describe('a report that counts more failures than it shows', () => {
     expect(code).toBe(0);
     expect(stdout).not.toContain('declares');
   });
+
+  test('a failure that only the top of the report counts stays red too', () => {
+    const { cwd, commit } = written(['a=fail', 'b=pass']);
+    const content = readFileSync(join(cwd, 'r.xml'), 'utf8');
+    write(cwd, { 'r.xml': `<testsuites tests="3" failures="2">${content}</testsuites>` });
+    const past = '2000-01-01T00:00:00Z';
+    const args = ['gate', 'r.xml', '--base', commit, '--runner-exit=1', '--started-at', past];
+    const { code, stdout } = cli(args, { cwd });
+    expect(code).toBe(1);
+    expect(stdout).toContain('r.xml declares 2 failures and errors at its top and shows 1');
+  });
 });
 
 describe('--fail-on-new-flaky without a quarantine that was read', () => {

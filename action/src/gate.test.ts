@@ -693,6 +693,16 @@ describe('a report that counts more failures than it shows', () => {
     expect(code).toBe(0);
     expect(said).not.toContain('declares');
   });
+
+  test('a failure that only the top of the report counts stays red too', async () => {
+    const inner = `<testsuite name="s">${failing('a')}${passing('b')}</testsuite>`;
+    write('report.xml', `<testsuites tests="3" failures="2">${inner}</testsuites>`);
+    const written = new Date('2026-12-24T11:58:00Z');
+    utimesSync(join(folder, 'report.xml'), written, written);
+    const { code, result, said } = await gate({ api: quarantined('a') });
+    expect([code, result]).toEqual([1, 'partial-report']);
+    expect(said).toContain('report.xml declares 2 failures and errors at its top and shows 1');
+  });
 });
 
 describe('fail-on-new-flaky when quarantine can not be read', () => {

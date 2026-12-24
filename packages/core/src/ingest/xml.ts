@@ -157,7 +157,8 @@ function detectEncoding([a, b, c, d]: Uint8Array): Encoding | null {
 
 /** A suite that counts more failures and errors than it shows. */
 export interface Short {
-  suite: string;
+  /** null for the counts at the top of the report. */
+  suite: string | null;
   declared: number;
   shown: number;
 }
@@ -173,7 +174,7 @@ const declaredBy = (value: string | undefined): number => {
 
 export interface ReadResult {
   signs: Signs;
-  /** Suites without suites inside that count more than they show (design 11.2). */
+  /** Where the report counts more than it shows (design 11.2). */
   short: Short[];
   /** Notes about the report, each a sentence that follows its name. */
   notes: string[];
@@ -197,6 +198,8 @@ export async function readReport(
   /** For each open suite: what it declares, what it shows, and whether it holds suites. */
   const tallies: { declared: number; shown: number; holds: boolean }[] = [];
   const short: Short[] = [];
+  /** Failures and errors that the whole report shows. */
+  let shown = 0;
   let seq = 0;
   let testcase: RawCase | null = null;
   let result: RawResult | null = null;
@@ -328,7 +331,10 @@ export async function readReport(
       budget.left -= result.type.length + result.message.length + result.body.length;
       const tally = tallies.at(-1);
       if (!testcase) {
-        if (tally && (result.tag === 'failure' || result.tag === 'error')) tally.shown++;
+        if (result.tag === 'failure' || result.tag === 'error') {
+          shown++;
+          if (tally) tally.shown++;
+        }
         handlers.stray(result, suites.slice());
       } else if (testcase.results.push(result) > limits.maxResults) {
         fail(`a test case has more than ${count(limits.maxResults)} results`);
@@ -337,10 +343,10 @@ export async function readReport(
     } else if (tag.name === 'testcase' && testcase) {
       // A case with a failure and an error can be counted once under each.
       const tally = tallies.at(-1);
-      if (tally) {
-        for (const kind of ['failure', 'error']) {
-          if (testcase.results.some((r) => r.tag === kind)) tally.shown++;
-        }
+      for (const kind of ['failure', 'error']) {
+        if (!testcase.results.some((r) => r.tag === kind)) continue;
+        shown++;
+        if (tally) tally.shown++;
       }
       handlers.testcase(testcase, signs);
       testcase = null;
@@ -422,6 +428,13 @@ export async function readReport(
   guard(() => parser.close());
   if (parser.replaced > 0) {
     notes.push(`${count(parser.replaced)} illegal characters were replaced with \ufffd`);
+  }
+  // The counts at the top, where no suite is named already. gotestsum's `errors` there also counts
+  // lines that the build wrote, so of a Go report only `failures` is compared.
+  if (signs.rootTag === 'testsuites' && short.length === 0) {
+    const { failures, errors } = signs.rootAttributes;
+    const declared = declaredBy(failures) + (signs.goVersion ? 0 : declaredBy(errors));
+    if (declared > shown) short.push({ suite: null, declared, shown });
   }
   return { signs, notes, short };
 }
