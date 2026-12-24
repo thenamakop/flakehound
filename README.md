@@ -158,6 +158,25 @@ flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-par
 * **Keep coverage, lint and other limits in their own steps.** `gate` sees one exit code, so it can't see a second reason for a failure.
 * **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the `--base` commit. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
 
+### Leaving quarantined tests out of the run
+
+`gate` runs every test and excuses the quarantined failures. cargo-nextest and pytest can also skip them:
+
+```sh
+# cargo-nextest: the file is one filterset expression
+flakeverdict quarantine export --format nextest --out quarantine.filter --base <commit>
+cargo nextest run -E "$(cat quarantine.filter)"
+
+# pytest: the file is a small plugin. Keep it in the project root and run from there
+flakeverdict quarantine export --format pytest --out quarantine_deselect.py --base <commit>
+python -m pytest -p quarantine_deselect
+```
+
+* **On a pull request, give `--base`.** Without it the list is read from the working tree, so a change could leave out the very test that it breaks. A skipped test tells nothing: prefer `gate` where you can.
+* **Exact names only.** An entry that the runner's syntax can't name exactly is reported and its test still runs. pytest needs the file of each test, which its reports hold with `junit_family=xunit1`.
+* **A removed test binary stops cargo-nextest** ("operator didn't match any binary IDs"). `flakeverdict quarantine remove <id>` fixes it. An entry for a removed test in a binary that is still there does nothing.
+* **Only active entries.** Run the export before each test run, so that an expired entry stops counting.
+
 `flakeverdict report --html report.html` writes what `analyze` says as one page, with a pass and fail timeline for each listed test. It takes the same report files and `--history`, which it only reads, so a history downloaded from a workflow artifact is enough:
 
 ```sh
@@ -180,7 +199,7 @@ Commands:
   rerun --cmd <command> --junit <file>
                                    Run the tests again until each one is decided
   gate <reports...> -- <command>   Run the tests, and let only quarantined failures pass
-  quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list)
+  quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list, export)
   doctor [reports...]              Say why there is no answer yet, or why a name or setting fails
   report [files...] --html <file>  Write the result as one HTML page
 
@@ -231,6 +250,12 @@ quarantine:
     --expires <date>     The first day on which the entry no longer counts, as YYYY-MM-DD
   remove <id>
   list
+  export                 Write the active entries as a list that a runner leaves out
+    --format <runner>    nextest or pytest
+    --out <file>         For pytest a module name such as quarantine_deselect.py
+    --base <commit>      Read the list from this commit, as gate does. Use it on pull requests
+    Run pytest from the folder that holds the file: python -m pytest -p quarantine_deselect
+    Run nextest with: cargo nextest run -E "$(cat <file>)"
   gate reads .flakeverdict/quarantine.json from the base commit, so an entry counts once merged.
 
 doctor:

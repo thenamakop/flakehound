@@ -51,6 +51,12 @@ export {
 } from './ingest/normalize.js';
 export { DEFAULT_LIMITS, parseJUnit } from './ingest/parse.js';
 export {
+  type Exported,
+  type ExportFormat,
+  type ExportOptions,
+  exportQuarantine,
+} from './quarantine/export.js';
+export {
   byEntry,
   formatQuarantine,
   idOf,

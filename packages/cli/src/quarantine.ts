@@ -1,10 +1,13 @@
-// `flakeverdict quarantine add`, `remove` and `list` (design 9.6). No other command writes the file.
-import { join } from 'node:path';
+// `flakeverdict quarantine add`, `remove`, `list` and `export` (design 9.6). No other command writes
+// the quarantine file.
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   aliasMap,
   byEntry,
   codeSpan,
+  type ExportFormat,
+  exportQuarantine,
   formatQuarantine,
   forTerminal,
   idOf,
@@ -16,6 +19,7 @@ import {
   testName,
 } from '@flakeverdict/core';
 import {
+  baseCommit,
   findReports,
   InputError,
   loadConfig,
@@ -23,6 +27,7 @@ import {
   QUARANTINE_PATH,
   readQuarantine,
   readReports,
+  readTrusted,
   save,
   today,
   UsageError,
@@ -37,6 +42,8 @@ const OPTIONS = {
   expires: { type: 'string' },
   dialect: { type: 'string' },
   'max-tests': { type: 'string' },
+  base: { type: 'string' },
+  out: { type: 'string' },
 } as const;
 
 type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>['values'];
@@ -160,11 +167,82 @@ function list(values: Values): number {
   return 0;
 }
 
+const KEYWORDS = new Set(
+  'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(
+    ' ',
+  ),
+);
+
+/** pytest loads the file with `-p`, so its name has to be a module name. */
+function moduleName(out: string): string {
+  const name = basename(out);
+  const module = name.slice(0, -'.py'.length);
+  if (!name.endsWith('.py') || !/^[A-Za-z_]\w*$/.test(module) || KEYWORDS.has(module)) {
+    throw new UsageError(
+      `--out must name a Python module that -p can load, such as quarantine_deselect.py: letters, digits and _, no digit first, no Python keyword, ending in .py`,
+    );
+  }
+  return module;
+}
+
+/** The list and the rules that decide its ids, from the base commit where one is named. */
+function exported(values: Values, root: string, out: string) {
+  const base = baseCommit(values.base, note);
+  if (base === null) {
+    note(
+      'read from the working tree; on a pull request give --base <commit>, or the change can leave its own tests out',
+    );
+    const { config, error } = loadConfig(root);
+    if (error) throw new InputError(`${error}; ${forTerminal(out)} was not updated`);
+    return { entries: readQuarantine(root), config };
+  }
+  const { entries, config, problem } = readTrusted(root, base);
+  if (problem) throw new InputError(`${problem}; ${forTerminal(out)} was not updated`);
+  return { entries, config };
+}
+
+function exportList(values: Values): number {
+  const { format, out } = values;
+  if (format !== 'nextest' && format !== 'pytest') {
+    throw new UsageError(
+      '--format must be nextest or pytest; with any other runner, gate lets quarantined failures pass',
+    );
+  }
+  if (out === undefined) throw new UsageError('give --out <file>');
+  const module = format === 'pytest' ? moduleName(out) : '';
+  const root = projectRoot();
+  if (resolve(out).startsWith(join(root, '.flakeverdict') + sep)) {
+    throw new UsageError('--out must not be in .flakeverdict');
+  }
+  const { entries, config } = exported(values, root, out);
+  const { aliases, rules } = config;
+  const made = exportQuarantine(format as ExportFormat, entries, {
+    today: today(),
+    aliases,
+    rules,
+    module,
+  });
+  save(resolve(out), made.content);
+  const lines = [
+    `${made.listed.length} quarantined ${made.listed.length === 1 ? 'test' : 'tests'} named in ${forTerminal(out)}`,
+    ...made.leftOut.map(({ id, why }) => `not named, so it still runs: ${named(id)}: ${why}`),
+    ...(format === 'pytest'
+      ? [`run it from ${forTerminal(dirname(resolve(out)))}: python -m pytest -p ${module}`]
+      : [
+          `run: cargo nextest run -E "$(cat ${forTerminal(out)})"`,
+          'nextest stops at an entry for a test binary that is gone; quarantine remove <id> fixes that',
+        ]),
+  ];
+  emit(`${lines.join('\n')}\n`, undefined);
+  return 0;
+}
+
 export async function quarantineCommand(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: OPTIONS });
   const [action, id, ...rest] = positionals;
   if (action === 'add') return add(values, id, rest);
   if (action === 'remove' && rest.length === 0) return remove(id);
   if (action === 'list' && id === undefined) return list(values);
-  throw new UsageError('use quarantine add <id> <reports...>, remove <id>, or list');
+  if (action === 'export' && id === undefined) return exportList(values);
+  throw new UsageError('use quarantine add <id> <reports...>, remove <id>, list, or export');
 }

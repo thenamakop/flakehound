@@ -1,9 +1,10 @@
 // `flakeverdict quarantine`, through the built bundle (ticket 26).
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { shortId } from '@flakeverdict/core';
 import { expect, test } from 'vitest';
-import { cli, folder, write } from './testing.js';
+import { cli, folder, repository, write } from './testing.js';
 
 const FILE = '.flakeverdict/quarantine.json';
 const SHORT = shortId(JSON.stringify(['s', 'c', 'a']));
@@ -149,4 +150,94 @@ test('other commands do not write the file', () => {
   cli(['analyze', 'r.xml', '--history', 'h.jsonl'], { cwd });
   cli(['gate', 'r.xml', '--runner-exit', '1'], { cwd });
   expect(read(cwd)).toBe(before);
+});
+
+const entryOf = (id: string[], file?: string) => ({
+  id,
+  ...(file ? { file } : {}),
+  reason: 'r',
+  owner: 'o',
+  addedAt: '2026-01-01',
+  expiresAt: '2999-01-01',
+});
+const listOf = (...entries: unknown[]) => JSON.stringify({ version: 1, entries });
+const exportAs = (cwd: string, format: string, out: string, rest: string[] = []) =>
+  cli(['quarantine', 'export', '--format', format, '--out', out, ...rest], { cwd });
+
+test('export writes the list of one runner, and says what it can not name', () => {
+  const cwd = folder();
+  write(cwd, {
+    [FILE]: listOf(entryOf(['shop', 'shop', 'a']), entryOf(['pytest', 'tests.x', 'b'])),
+  });
+  const done = exportAs(cwd, 'nextest', 'skip.filter');
+  expect(done.code).toBe(0);
+  expect(readFileSync(join(cwd, 'skip.filter'), 'utf8')).toBe(
+    'not ((binary_id(=shop) & test(=a)))\n',
+  );
+  expect(done.stdout).toContain('not named, so it still runs: pytest > tests.x > b');
+  expect(done.stdout).toContain('quarantine remove <id>');
+  expect(done.stderr).toContain('--base');
+});
+
+test.each(['vitest', 'jest'])('export for %s names gate and writes nothing', (format) => {
+  const cwd = folder();
+  write(cwd, { [FILE]: listOf() });
+  const done = exportAs(cwd, format, 'skip.txt');
+  expect(done.code).toBe(2);
+  expect(done.stderr).toContain('gate');
+  expect(existsSync(join(cwd, 'skip.txt'))).toBe(false);
+});
+
+test.each(['skip.txt', 'my-list.py', '1st.py', 'class.py', 'a.b.py', '.flakeverdict/x.py'])(
+  'export for pytest refuses --out %s',
+  (out) => {
+    const cwd = folder();
+    write(cwd, { [FILE]: listOf() });
+    expect(exportAs(cwd, 'pytest', out).code).toBe(2);
+    expect(existsSync(join(cwd, out))).toBe(false);
+  },
+);
+
+test('export --base reads the commit, not what a change did to the file', () => {
+  const { cwd, commit } = repository({ [FILE]: listOf(entryOf(['shop', 'shop', 'a'])) });
+  write(cwd, { [FILE]: listOf(entryOf(['shop', 'shop', 'broken_by_this_change'])) });
+  expect(exportAs(cwd, 'nextest', 'skip.filter', ['--base', commit]).code).toBe(0);
+  expect(readFileSync(join(cwd, 'skip.filter'), 'utf8')).toContain('test(=a)');
+});
+
+test.each([
+  ['the checkout does not hold', {}, 'f'.repeat(40)],
+  ['holds a damaged list', { [FILE]: '{' }, null],
+])('export leaves the old file and says so for a commit that %s', (_, files, other) => {
+  const { cwd, commit } = repository(files);
+  write(cwd, { 'skip.filter': 'old\n' });
+  const done = exportAs(cwd, 'nextest', 'skip.filter', ['--base', other ?? commit]);
+  expect(done.code).toBe(3);
+  expect(done.stderr).toContain('skip.filter was not updated');
+  expect(readFileSync(join(cwd, 'skip.filter'), 'utf8')).toBe('old\n');
+});
+
+const python = ['python', 'python3'].find(
+  (name) => spawnSync(name, ['-m', 'pytest', '--version']).status === 0,
+);
+
+test.skipIf(!python)('pytest leaves out exactly the listed test, and counts it', () => {
+  const cwd = folder();
+  write(cwd, {
+    'test_shop.py': 'def test_a():\n    pass\n\ndef test_ab():\n    pass\n',
+    [FILE]: listOf(
+      entryOf(['pytest', 'test_shop', 'test_a'], 'test_shop.py'),
+      entryOf(['pytest', 'test_shop', 'test_"q" \\ \n)]+1'], 'test_shop.py'),
+    ),
+  });
+  expect(exportAs(cwd, 'pytest', 'quarantine_deselect.py').code).toBe(0);
+  const run = spawnSync(
+    python as string,
+    ['-m', 'pytest', '-p', 'quarantine_deselect', '-v', '-p', 'no:cacheprovider'],
+    { cwd, encoding: 'utf8' },
+  );
+  expect(run.status, run.stdout + run.stderr).toBe(0);
+  expect(run.stdout).toContain('test_shop.py::test_ab PASSED');
+  expect(run.stdout).not.toContain('test_shop.py::test_a PASSED');
+  expect(run.stdout).toContain('1 passed, 1 deselected');
 });

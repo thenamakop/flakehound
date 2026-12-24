@@ -7,7 +7,7 @@ Commands:
   rerun --cmd <command> --junit <file>
                                    Run the tests again until each one is decided
   gate <reports...> -- <command>   Run the tests, and let only quarantined failures pass
-  quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list)
+  quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list, export)
   doctor [reports...]              Say why there is no answer yet, or why a name or setting fails
   report [files...] --html <file>  Write the result as one HTML page
 
@@ -58,6 +58,12 @@ quarantine:
     --expires <date>     The first day on which the entry no longer counts, as YYYY-MM-DD
   remove <id>
   list
+  export                 Write the active entries as a list that a runner leaves out
+    --format <runner>    nextest or pytest
+    --out <file>         For pytest a module name such as quarantine_deselect.py
+    --base <commit>      Read the list from this commit, as gate does. Use it on pull requests
+    Run pytest from the folder that holds the file: python -m pytest -p quarantine_deselect
+    Run nextest with: cargo nextest run -E "$(cat <file>)"
   gate reads .flakeverdict/quarantine.json from the base commit, so an entry counts once merged.
 
 doctor:
