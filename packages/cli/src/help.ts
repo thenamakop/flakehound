@@ -9,7 +9,7 @@ Commands:
   gate <reports...> -- <command>   Run the tests, and let only quarantined failures pass
   quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list)
   doctor [reports...]              Say why there is no answer yet, or why a name or setting fails
-  report                           The HTML report (available in a later version)
+  report [files...] --html <file>  Write the result as one HTML page
 
 analyze:
   --history <file>      Read this history file, and add these reports to it
@@ -66,7 +66,10 @@ doctor:
   doctor changes nothing. It exits with 3 if a report, the config or a history is damaged.
 
 report:
-  --html <file>         Not available yet: exits with 2
+  --html <file>         The page to write. It needs no network to open
+  --history <file>      Read this history file. It is not changed
+  --no-messages         Leave out failure messages, for a page that others can read
+  --sha, --dialect, --max-tests  As for analyze
 
 Every command:
   --format <format>     table (default), json or md

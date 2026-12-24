@@ -2,7 +2,7 @@
 
 **Find the tests that lie.** flakeverdict reads the JUnit XML your test runner already writes, separates *flaky* tests (pass and fail on the same code) from *broken* ones, tells you how confident it is, and reruns suspects until each one is decided or a limit is reached.
 
-> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone, and the [GitHub Action](#github-action) by the SHA of a commit. The HTML report is planned. The [plan](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md) has the full design and roadmap.
+> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone, and the [GitHub Action](#github-action) by the SHA of a commit. The [plan](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md) has the full design and roadmap.
 
 ## Why
 
@@ -20,7 +20,7 @@ Most tools for this are hosted services. flakeverdict is open source, needs no s
 | Confirm locally | `flakeverdict rerun` runs your test command until each test is decided or a limit is reached, and stops early when it can |
 | Report on pull requests | A GitHub Action that keeps history in workflow artifacts (no server, no database), writes a job summary and one updatable PR comment |
 | Quarantine known flakes | A quarantine file: known-flaky failures stop failing the build, but stay visible and expire |
-| Show the history (planned) | A single self-contained HTML report with per-test pass/fail timelines and failure clusters |
+| Show the history | A single self-contained HTML report with per-test pass/fail timelines and failure clusters |
 
 ## How it works
 
@@ -158,7 +158,13 @@ flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-par
 * **Keep coverage, lint and other limits in their own steps.** `gate` sees one exit code, so it can't see a second reason for a failure.
 * **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the `--base` commit. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
 
-The HTML report is not built yet.
+`flakeverdict report --html report.html` writes what `analyze` says as one page, with a pass and fail timeline for each listed test. It takes the same report files and `--history`, which it only reads, so a history downloaded from a workflow artifact is enough:
+
+```sh
+flakeverdict report --html report.html --history history.ndjson
+```
+
+The page opens from a disk without network access. It holds failure messages unless `--no-messages` is given, and says so at the top. **Don't publish a page with messages**: they can hold secrets, and nothing masks them there.
 
 ### Commands, options and exit codes
 
@@ -176,7 +182,7 @@ Commands:
   gate <reports...> -- <command>   Run the tests, and let only quarantined failures pass
   quarantine add <id> <reports...> Record a known flaky test (also: remove <id>, list)
   doctor [reports...]              Say why there is no answer yet, or why a name or setting fails
-  report                           The HTML report (available in a later version)
+  report [files...] --html <file>  Write the result as one HTML page
 
 analyze:
   --history <file>      Read this history file, and add these reports to it
@@ -233,7 +239,10 @@ doctor:
   doctor changes nothing. It exits with 3 if a report, the config or a history is damaged.
 
 report:
-  --html <file>         Not available yet: exits with 2
+  --html <file>         The page to write. It needs no network to open
+  --history <file>      Read this history file. It is not changed
+  --no-messages         Leave out failure messages, for a page that others can read
+  --sha, --dialect, --max-tests  As for analyze
 
 Every command:
   --format <format>     table (default), json or md
@@ -266,7 +275,7 @@ Exit codes:
 | 3 | Detection engine with explicit confidence | Done |
 | 4 | CLI: analyze, rerun, gate, quarantine | Done |
 | 5 | GitHub Action with artifact-based history | Done |
-| 6 | HTML report and quarantine gate | Planned; `gate` and quarantine are done |
+| 6 | HTML report and quarantine gate | In progress; the report, `gate` and quarantine are done |
 | 7 | Evaluation on a seeded benchmark, plus dogfooding | Planned |
 | 8 | Documentation, demo and v0.1.0 release candidate | Planned |
 

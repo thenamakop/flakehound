@@ -292,12 +292,6 @@ test
   expect(existsSync(join(cwd, 'ran.txt'))).toBe(false);
 });
 
-test('report --html is for a later version: 2', () => {
-  const { code, stderr } = cli(['report', '--html', 'out.html']);
-  expect(code).toBe(2);
-  expect(stderr).toContain('available in a later version');
-});
-
 test('no name reaches a CI log as a command or with control characters', () => {
   const name = '&#10;::error::fake&#x9;##[error]x&#x202E;';
   const cwd = project({ 'a.xml': failing(name) });

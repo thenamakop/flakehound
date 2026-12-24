@@ -6,14 +6,10 @@ import { gateCommand } from './gate.js';
 import { HELP } from './help.js';
 import { note, print } from './output.js';
 import { quarantineCommand } from './quarantine.js';
+import { reportCommand } from './report.js';
 import { rerunCommand } from './rerun.js';
 
 const VERSION = '0.0.0';
-
-/** `report --html` comes later (design 12.2). */
-function reportCommand(): number {
-  throw new UsageError('report --html is available in a later version');
-}
 
 const COMMANDS: Record<string, (args: string[]) => number | Promise<number>> = {
   analyze: analyzeCommand,
