@@ -80,8 +80,6 @@ jobs:
 
 Change `main` to your default branch, because history is only read from runs of that branch, and change the test steps to yours. The nightly run matters: a test that passes one night and fails the next on the same commit is flaky.
 
-With `html-report: true` the step also uploads the result as one HTML page. It holds test names and no failure messages, and it is one more artifact each run: [the HTML report](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md#the-html-report).
-
 Other setups: a [matrix with one report job](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/matrix.yml), and [quarantine with `gate`](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/gate.yml). Inputs, outputs, permissions and how history is kept: [docs/github-action.md](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md).
 
 ### What you see
@@ -104,6 +102,35 @@ The job summary and the comment give a verdict for each failure, and list the fl
 * **A pull request from a fork gets no comment,** only the job summary.
 * **In a matrix, use one report job.** A test job that never ran its `collect` step may go unnoticed.
 * **Merge queues and pull requests from forks were not tried** on real GitHub.
+
+## The HTML report
+
+One page with what failed, what is flaky and how often, and a pass and fail timeline for each listed test. It needs no server and no network.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/thenamakop/flakeverdict/master/docs/images/report-dark.png">
+  <img src="https://raw.githubusercontent.com/thenamakop/flakeverdict/master/docs/images/report-light.png" alt="The HTML report: 1 broken and 11 flaky tests of 640, a filter by name and status, and a table with each listed test's failure count and a timeline of its runs">
+</picture>
+
+From a clone or an installed command, with report files, a history, or both. `--history` is only read, so a history downloaded from a workflow artifact is enough:
+
+```sh
+flakeverdict report --html report.html --history history.ndjson
+```
+
+The page holds failure messages unless `--no-messages` is given, and says so at the top. **Don't publish a page with messages**: they can hold secrets, and nothing masks them there.
+
+In the GitHub Action, set `html-report: true`:
+
+```yaml
+      - uses: thenamakop/flakeverdict@<full commit SHA>
+        if: ${{ !cancelled() }}
+        with:
+          reports: junit.xml
+          html-report: true
+```
+
+The run then also uploads the page, and the job summary links to it. It holds test names and no failure messages: [details](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md#the-html-report).
 
 ## Command line
 
@@ -166,26 +193,36 @@ flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-par
 
 ```sh
 # cargo-nextest: the file is one filterset expression
-flakeverdict quarantine export --format nextest --out quarantine.filter --base <commit>
+flakeverdict quarantine export --format nextest --out quarantine.filter --base "$(git rev-parse origin/main)"
 cargo nextest run -E "$(cat quarantine.filter)"
 
 # pytest: the file is a small plugin. Keep it in the project root and run from there
-flakeverdict quarantine export --format pytest --out quarantine_deselect.py --base <commit>
+flakeverdict quarantine export --format pytest --out quarantine_deselect.py --base "$(git rev-parse origin/main)"
 python -m pytest -p quarantine_deselect
+```
+
+With `tests::checkout` quarantined, of two tests, the cargo-nextest file holds this, and the run leaves the test out:
+
+```text
+not ((binary_id(=shop) & test(=tests::checkout)))
+
+    Starting 1 test across 1 binary (1 test skipped)
+        PASS [   0.018s] (1/1) shop tests::search
+     Summary [   0.018s] 1 test run: 1 passed, 1 skipped
+```
+
+The same for `test_checkout` with pytest:
+
+```text
+test_shop.py .                                                           [100%]
+
+======================= 1 passed, 1 deselected in 0.04s =======================
 ```
 
 * **On a pull request, give `--base`.** Without it the list is read from the working tree, so a change could leave out the very test that it breaks. A skipped test tells nothing: prefer `gate` where you can.
 * **Exact names only.** An entry that the runner's syntax can't name exactly is reported and its test still runs. pytest needs the file of each test, which its reports hold with `junit_family=xunit1`.
 * **A removed test binary stops cargo-nextest** ("operator didn't match any binary IDs"). `flakeverdict quarantine remove <id>` fixes it. An entry for a removed test in a binary that is still there does nothing.
 * **Only active entries.** Run the export before each test run, so that an expired entry stops counting.
-
-`flakeverdict report --html report.html` writes what `analyze` says as one page, with a pass and fail timeline for each listed test. It takes the same report files and `--history`, which it only reads, so a history downloaded from a workflow artifact is enough:
-
-```sh
-flakeverdict report --html report.html --history history.ndjson
-```
-
-The page opens from a disk without network access. It holds failure messages unless `--no-messages` is given, and says so at the top. **Don't publish a page with messages**: they can hold secrets, and nothing masks them there.
 
 ### Commands, options and exit codes
 
@@ -302,7 +339,7 @@ Exit codes:
 | 3 | Detection engine with explicit confidence | Done |
 | 4 | CLI: analyze, rerun, gate, quarantine | Done |
 | 5 | GitHub Action with artifact-based history | Done |
-| 6 | HTML report and quarantine gate | In progress; the report, `gate` and quarantine are done |
+| 6 | HTML report and quarantine gate | Done |
 | 7 | Evaluation on a seeded benchmark, plus dogfooding | Planned |
 | 8 | Documentation, demo and v0.1.0 release candidate | Planned |
 

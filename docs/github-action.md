@@ -83,7 +83,7 @@ On a pull request, a comment is written when a test failed, or when a retry abso
 
 ## The HTML report
 
-With `html-report: true`, the `full` step, or the `report` job of a matrix, also uploads the result as one HTML page: an artifact of its own, `flakeverdict-report-<attempt>-<random>.html`, without a zip around it. The job summary links to it. The pull request comment does not change.
+With `html-report: true`, the `full` step, or the `report` job of a matrix, also uploads the result as one HTML page: an artifact of its own, `flakeverdict-report-<attempt>-<random>.html`, without a zip around it. The job summary links to it. The link needs a GitHub sign-in, and stops working when the artifact expires (`retention-days`). The pull request comment does not change.
 
 * **It holds test names**, verdicts, counts, the environments and the pass and fail history of the listed tests. It holds **no failure messages**, because others can read the artifacts of a public repository. A test name that contains a secret is published.
 * **It has no quarantine list.** The checked-out file can be edited by a pull request. `flakeverdict report --html` on your machine shows the list.
