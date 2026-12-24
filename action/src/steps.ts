@@ -243,8 +243,9 @@ async function publish(
   if (extra.failed !== null) deps.io.output('failed-tests', String(extra.failed));
   if (judged.some((one) => one.report.window.records > 0)) {
     for (const status of ['flaky', 'suspect', 'broken'] as const) {
-      const total = judged.reduce((sum, one) => sum + one.report.counts.byStatus[status], 0);
-      deps.io.output(`${status}-tests`, String(total));
+      // A test counts once, however many jobs of a matrix saw it.
+      const rows = judged.flatMap((one) => one.report.tests).filter((t) => t.status === status);
+      deps.io.output(`${status}-tests`, String(new Set(rows.map((t) => t.id)).size));
     }
   }
   deps.io.output('history', saved.state);

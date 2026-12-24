@@ -708,3 +708,19 @@ test("one job's history does not add to the other's, in a report job of two jobs
   expect(summary).toContain('1 failure absorbed by retries');
   expect(summary).not.toContain('2 failures absorbed by retries');
 });
+
+test('a test that is flaky or broken in both jobs of a matrix counts once in the outputs', async () => {
+  const both = suite(
+    '<testcase classname="c" name="pays"><flakyFailure/></testcase>',
+    '<testcase classname="c" name="tax"><failure message="m">m</failure></testcase>',
+  );
+  let outputs: Record<string, string> = {};
+  for (const id of [1, 2, 3, 4]) {
+    const sha = String(id).repeat(40);
+    writeFileSync('report.xml', both);
+    for (const node of ['22', '24'])
+      await collect(node, { id, sha, inputs: { dialect: 'surefire' } });
+    ({ outputs } = await report({ id, sha, inputs: { dialect: 'surefire' } }));
+  }
+  expect([outputs['flaky-tests'], outputs['broken-tests']]).toEqual(['1', '1']);
+});
