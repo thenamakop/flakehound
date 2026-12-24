@@ -237,7 +237,7 @@ function withoutEarlier({ context }: Step, search: Search, judged: readonly Judg
 /** "Re-run all jobs" removes the artifacts of the earlier attempts, so what failed there is gone. */
 function goneLine(keys: readonly JobKey[], all: number, name: (key: JobKey) => string): string {
   const which = keys.length === all ? '' : ` for ${some(keys, name)}`;
-  return `no results of an earlier attempt of this run were found${which}, so a test that failed there and passed now is not shown as flaky. "Re-run all jobs" removes them, "Re-run failed jobs" keeps them. An earlier attempt may also have uploaded nothing`;
+  return `no results of an earlier attempt of this run were found${which}, so a test that failed there and passed now is not shown as flaky. "Re-run all jobs" removes them, "Re-run failed jobs" keeps them. An earlier attempt may also have uploaded nothing, or its files have expired`;
 }
 
 /** The environments that sent results in the newest history, and whose key is not judged now. */

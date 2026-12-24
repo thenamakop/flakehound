@@ -753,6 +753,10 @@ describe('a re-run that finds nothing of an earlier attempt', () => {
     expect([code, outputs['failed-tests'], outputs.history]).toEqual([0, '1', 'saved']);
     expect(summary).toContain(`${GONE}, so a test that failed there and passed now`);
     expect(summary).toContain('"Re-run all jobs" removes them, "Re-run failed jobs" keeps them');
+    // A listed artifact that has expired is not read either, so that cause is named too.
+    expect(summary).toContain(
+      'An earlier attempt may also have uploaded nothing, or its files have expired',
+    );
     expect(warnings.filter((w) => w.includes(GONE))).toHaveLength(1);
   });
 
