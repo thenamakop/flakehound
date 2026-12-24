@@ -12,7 +12,7 @@ A flaky test passes and fails on the same version of the code. Common causes are
 
 Why it matters:
 
-- **Scale.** Flaky tests are reported behind about 4.56% of test failures at Google and about 5% for Microsoft's Windows and Dynamics products ([Gruber et al., citing both](https://par.nsf.gov/servlets/purl/10273428)).
+- **Scale.** Flaky tests are reported behind about 4.56% of test failures at Google and about 5% for Microsoft's Windows and Dynamics products ([Alshammari et al., citing both](https://par.nsf.gov/servlets/purl/10273428)).
 - **Order dependence is common.** In the iDFlakies dataset of 422 flaky tests, 50.5% were order-dependent ([Lam et al., 2019](https://cs.gmu.edu/~winglam/publications/2019/LamETAL19iDFlakies.pdf)).
 - **Flakes cluster.** A 2025 study found that 75% of flaky tests fail together with others that share a root cause, which it calls *systemic flakiness* ([Parry et al.](https://eprints.whiterose.ac.uk/id/eprint/236252/1/3756681.3756945.pdf)).
 - **The human cost.** Developers learn to re-run red builds, which hides real regressions behind "probably flaky".

@@ -2,15 +2,15 @@
 
 **Find the tests that lie.** flakeverdict reads the JUnit XML your test runner already writes, separates *flaky* tests (pass and fail on the same code) from *broken* ones, tells you how confident it is, and reruns suspects until each one is decided or a limit is reached.
 
-> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone; the GitHub Action and the HTML report are planned. The [plan](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md) has the full design and roadmap.
+> Status: **pre-alpha, in active development.** Nothing is published yet. The command line works from a clone, and the [GitHub Action](#github-action) by the SHA of a commit. The HTML report is planned. The [plan](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md) has the full design and roadmap.
 
 ## Why
 
-A flaky test fails for reasons unrelated to the change under test: a race, a timeout, shared state, the order tests ran in. Teams learn to click "re-run" and stop trusting red builds, which defeats the point of CI. Published studies put flaky tests behind roughly 1 in 20 test failures at large companies, and they tend to fail together in clusters that share one root cause.
+A flaky test fails for reasons unrelated to the change under test: a race, a timeout, shared state, the order tests ran in. Teams learn to click "re-run" and stop trusting red builds, which defeats the point of CI. Google has reported that flaky tests cause 4.56% of its test failures, and Microsoft about 5% for Windows and Dynamics ([both cited by Alshammari et al.](https://par.nsf.gov/servlets/purl/10273428)). They often fail together: in a study of 810 flaky tests in 24 Java projects, 75% belonged to a cluster of tests whose failures co-occur ([Parry et al., 2025](https://eprints.whiterose.ac.uk/id/eprint/236252/1/3756681.3756945.pdf)).
 
 Most tools for this are hosted services. flakeverdict is open source, needs no server or database, and works with any test runner that can write JUnit XML.
 
-## What it does (planned v0.1.0)
+## What it does
 
 | Capability | How |
 | --- | --- |
@@ -20,7 +20,7 @@ Most tools for this are hosted services. flakeverdict is open source, needs no s
 | Confirm locally | `flakeverdict rerun` runs your test command until each test is decided or a limit is reached, and stops early when it can |
 | Report on pull requests | A GitHub Action that keeps history in workflow artifacts (no server, no database), writes a job summary and one updatable PR comment |
 | Quarantine known flakes | A quarantine file: known-flaky failures stop failing the build, but stay visible and expire |
-| Show the history | A single self-contained HTML report with per-test pass/fail timelines and failure clusters |
+| Show the history (planned) | A single self-contained HTML report with per-test pass/fail timelines and failure clusters |
 
 ## How it works
 
@@ -33,6 +33,75 @@ Most tools for this are hosted services. flakeverdict is open source, needs no s
 ```
 
 The core rule: if the same test both passed and failed on the same commit, it is flaky. Everything statistical (suspects, confidence, rerun budgets) builds on that, and the [evaluation](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md#9-evaluation-plan) measures precision and recall on a benchmark of tests with known, seeded flakiness.
+
+## GitHub Action
+
+The Action runs after your tests. It reads the JUnit XML, keeps a history in workflow artifacts, writes a job summary and keeps one comment on the pull request. It needs no server and no database.
+
+There is no release yet. Use it by the full SHA of a commit: a branch or a tag can be moved to other code later, and the Action is given your workflow token, while a full SHA always names the same code.
+
+For one test job ([docs/examples/single-job.yml](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/single-job.yml)):
+
+```yaml
+# One job runs the tests, so one step does everything.
+# Replace <full commit SHA> with the commit of the release that you use.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A nightly run of the same code is what shows that a test is flaky.
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read # the code, and the commit of a history on a private repository
+  actions: read # earlier histories, and the start of the job
+  pull-requests: write # the comment
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the tests need no token in the checkout
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx vitest run --reporter=default --reporter=junit --outputFile=junit.xml
+      # Also after failed tests: those are the runs that say the most.
+      - uses: thenamakop/flakeverdict@<full commit SHA>
+        if: ${{ !cancelled() }}
+        with:
+          reports: junit.xml
+```
+
+Change `main` to your default branch, because history is only read from runs of that branch, and change the test steps to yours. The nightly run matters: a test that passes one night and fails the next on the same commit is flaky.
+
+Other setups: a [matrix with one report job](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/matrix.yml), and [quarantine with `gate`](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/gate.yml). Inputs, outputs, permissions and how history is kept: [docs/github-action.md](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md).
+
+### What you see
+
+The job summary and the comment give a verdict for each failure, and list the flaky tests. These lines are cut from a real pull request comment:
+
+- ` tests/shop.test.js > shop > pays `: ` flaky on this commit `
+  - ` failed 2 of 6 runs on master, same failure fingerprint `
+
+| Status | Test | Detail |
+| --- | --- | --- |
+| flaky | ` tests/shop.test.js > shop > pays ` | failed 3 of 7 runs (15.8% to 75.0%); passed and failed on ` 00b6182 `; about 0.2 min per week (3 lost runs) |
+| flaky | ` tests/database.test.js > database > opens a connection ` | failed 2 of 7 runs (8.2% to 64.1%); passed and failed on ` 00b6182 `; about 0.1 min per week (2 lost runs) |
+
+### Limits
+
+* **Use "Re-run failed jobs".** It keeps the first attempt. "Re-run all jobs" makes GitHub delete it, so a test that failed and then passed is not seen.
+* **A secret in a test name is stored unmasked** in the history artifact.
+* **The `gate` example also runs when a pull request's description is edited.** That runs the tests again and can turn a flaky failure green. Skipping the job is no fix, because GitHub counts a skipped job as passed.
+* **A pull request from a fork gets no comment,** only the job summary.
+* **In a matrix, use one report job.** A test job that never ran its `collect` step may go unnoticed.
+* **Merge queues and pull requests from forks were not tried** on real GitHub.
 
 ## Command line
 
@@ -89,7 +158,7 @@ flakeverdict gate packages/a/junit.xml packages/b/junit.xml --base $(git rev-par
 * **Keep coverage, lint and other limits in their own steps.** `gate` sees one exit code, so it can't see a second reason for a failure.
 * **An entry counts once it is on the base branch.** `gate` takes `.flakeverdict/quarantine.json` from the `--base` commit. An entry in your working tree excuses nothing, so a change can't quarantine its own failures. Merge the entry first, in its own pull request.
 
-The GitHub Action and the HTML report are not built yet.
+The HTML report is not built yet.
 
 ### Commands, options and exit codes
 
@@ -185,21 +254,21 @@ Exit codes:
 
 ## Runner notes
 
-**pytest-rerunfailures:** its reports don't say why a test was rerun, so flakeverdict treats rerun tests as ambiguous and can't classify them. Turn reruns off for the runs flakeverdict reads, and get evidence from CI job re-runs or `flakeverdict rerun` instead.
+**pytest-rerunfailures:** its reports don't say why a test was rerun, so flakeverdict treats rerun tests as ambiguous and can't classify them. Turn reruns off for the runs flakeverdict reads, and get evidence from CI job re-runs ("Re-run failed jobs" on GitHub) or `flakeverdict rerun` instead.
 
 ## Roadmap
 
-| Phase | Deliverable |
-| --- | --- |
-| 0 | Workspace, CI, repository hygiene |
-| 1 | Reviewed detection-model design and decisions |
-| 2 | Safe, streaming, dialect-aware JUnit ingestion |
-| 3 | Detection engine with explicit confidence |
-| 4 | CLI: analyze, rerun, gate, quarantine |
-| 5 | GitHub Action with artifact-based history |
-| 6 | HTML report and quarantine gate |
-| 7 | Evaluation on a seeded benchmark, plus dogfooding |
-| 8 | Documentation, demo and v0.1.0 release candidate |
+| Phase | Deliverable | Status |
+| --- | --- | --- |
+| 0 | Workspace, CI, repository hygiene | Done |
+| 1 | Reviewed detection-model design and decisions | Done |
+| 2 | Safe, streaming, dialect-aware JUnit ingestion | Done |
+| 3 | Detection engine with explicit confidence | Done |
+| 4 | CLI: analyze, rerun, gate, quarantine | Done |
+| 5 | GitHub Action with artifact-based history | Done |
+| 6 | HTML report and quarantine gate | Planned; `gate` and quarantine are done |
+| 7 | Evaluation on a seeded benchmark, plus dogfooding | Planned |
+| 8 | Documentation, demo and v0.1.0 release candidate | Planned |
 
 ## Design documents
 

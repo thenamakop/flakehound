@@ -1441,7 +1441,7 @@ A failure message can contain a secret, such as a connection string. GitHub's do
 | Files in artifacts | **Not mentioned** | No promise found in the pages above or in the [secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) |
 | Comments sent through the API | **Not mentioned** | Same |
 
-flakeverdict treats "not mentioned" as "not masked". This was read in the documentation and, for summaries, in the runner's source. It was not tested in a real run. flakeverdict can't mask secrets itself, because an action can't list the repository's secrets.
+flakeverdict treats "not mentioned" as "not masked". This was read in the documentation and, for summaries, in the runner's source. A real run (24 December 2026) confirmed it for a job summary, the log and a test name in an artifact. Comments were not tried. flakeverdict can't mask secrets itself, because an action can't list the repository's secrets.
 
 The history already stores no messages, only fingerprints (section 2.4). A fingerprint is a hash, so the text can't be read from it. A short or guessable message can still be confirmed by hashing guesses.
 
