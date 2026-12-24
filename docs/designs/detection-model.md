@@ -962,7 +962,7 @@ For Surefire, the time of the attempt that passed is used for each failed attemp
 * **Pull request runs.** Only trusted runs on the default branch are in the history, but most time is lost on pull requests. The score is labelled "on master" (with the real branch name), and the real cost is higher.
 * **People's time.** Waiting for a re-run usually costs more than the CI minutes.
 * **Money.** Runner prices differ, so minutes are not converted.
-* **Certainty.** A score based on one or two lost runs is a rough guess. The number of lost runs is always shown next to it: "about 12 min per week (4 lost runs)".
+* **Certainty.** A score based on one or two lost runs is a rough guess. The number of lost runs is always shown next to it: "about 12 min per week (4 lost runs)", and "under 0.1 min per week" where the number would round to 0. The score and its lost runs are of all environments, the failure rate next to them is of one, so a line whose sum holds another environment ends with "added up over all environments".
 
 The score assumes that each lost run was repeated once. It does not check whether someone did.
 

@@ -276,3 +276,22 @@ describe('a cost that rounds to nothing', () => {
     expect(text).toContain('3 runs, under 0.1 min per week');
   });
 });
+
+describe('lost runs that were added up over environments', () => {
+  const added = ', added up over all environments';
+
+  test('say so', () => {
+    const report = flaky();
+    const environments = [report.jobKey.environment, 'another'];
+    const text = renderMarkdown(costing({ lostRuns: 2, environments }));
+    expect(text).toContain(`about 1 min per week (2 lost runs)${added}`);
+  });
+
+  test('and where the only one is another environment', () => {
+    expect(renderMarkdown(costing({ environments: ['another'] }))).toContain(added);
+  });
+
+  test('not where this environment is the only one', () => {
+    expect(renderMarkdown(costing({}))).not.toContain(added);
+  });
+});

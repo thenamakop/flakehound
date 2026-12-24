@@ -91,7 +91,7 @@ function perWeek(minutes: number): string {
   return shown === 0 ? 'under 0.1 min per week' : `about ${shown} min per week`;
 }
 
-function cost(test: ReportTest): string[] {
+function cost(test: ReportTest, environment: string): string[] {
   const { impact } = test;
   if (!impact) return [];
   const lost = count(impact.lostRuns, 'lost run');
@@ -99,9 +99,13 @@ function cost(test: ReportTest): string[] {
     impact.minutesPerWeek === null
       ? `cost unknown (${lost})`
       : `${perWeek(impact.minutesPerWeek)} (${lost})`;
+  // The failures and runs of the line are of this environment only; the cost is not.
+  const added = impact.environments.some((other) => other !== environment)
+    ? ', added up over all environments'
+    : '';
   const absorbed =
     impact.absorbed > 0 ? [`${count(impact.absorbed, 'failure')} absorbed by retries`] : [];
-  return [[time, ...impact.notes].join(', '), ...absorbed];
+  return [[`${time}${added}`, ...impact.notes].join(', '), ...absorbed];
 }
 
 function testDetail(test: ReportTest, report: Report): Span[] {
@@ -135,7 +139,7 @@ function testDetail(test: ReportTest, report: Report): Span[] {
       `before this window: failed ${test.older.failed} of ${count(runs, 'run')} since ${test.older.since}`,
     );
   }
-  facts.push(...cost(test));
+  facts.push(...cost(test, report.jobKey.environment));
   // "passed and failed on " is one fact with the commit that follows it.
   const spans: Span[] = facts.flatMap((fact, i) => {
     const before = facts[i - 1];
