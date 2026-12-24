@@ -278,6 +278,8 @@ describe('mode: collect and mode: report', () => {
     // Node 22 still fails. Node 24 passed this time, after it had failed: that is flaky.
     expect(outputs['failed-tests']).toBe('1');
     expect(summary).toContain('flaky on this commit');
+    // Node 22 was not run again: its results of attempt 1 are still there.
+    expect(summary).not.toContain('no results of an earlier attempt');
   });
 
   test('a record of this run is not judged against itself', async () => {
@@ -723,4 +725,116 @@ test('a test that is flaky or broken in both jobs of a matrix counts once in the
     ({ outputs } = await report({ id, sha, inputs: { dialect: 'surefire' } }));
   }
   expect([outputs['flaky-tests'], outputs['broken-tests']]).toEqual(['1', '1']);
+});
+
+// "Re-run all jobs" removes the artifacts of the earlier attempts.
+describe('a re-run that finds nothing of an earlier attempt', () => {
+  const GONE = 'no results of an earlier attempt of this run were found';
+  const inPull = (comments: FakeComment[]) => ({
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+    event: {
+      pull_request: { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } },
+    },
+    repo: { comments },
+  });
+  const passing = () =>
+    writeFileSync('report.xml', suite(PASS, '<testcase classname="c" name="checkout"/>'));
+  const seed = (name: string, files: Record<string, string> = {}) =>
+    runs.push({
+      id: 1,
+      head_sha: HEAD,
+      artifacts: [{ name, files }],
+    });
+  const UUID = '00000000-0000-4000-8000-000000000000';
+
+  test('full: said in the summary and as a warning, and nothing else changes', async () => {
+    seed(`flakeverdict-history-all-2-${UUID}`);
+    const { code, outputs, summary, warnings } = await step({ attempt: 2 });
+    expect([code, outputs['failed-tests'], outputs.history]).toEqual([0, '1', 'saved']);
+    expect(summary).toContain(`${GONE}, so a test that failed there and passed now`);
+    expect(summary).toContain('"Re-run all jobs" removes them, "Re-run failed jobs" keeps them');
+    expect(warnings.filter((w) => w.includes(GONE))).toHaveLength(1);
+  });
+
+  test('full: a comment that says all tests are passing says it too', async () => {
+    const comments: FakeComment[] = [];
+    await step({ ...inPull(comments), inputs: { 'job-context': '77 failure' } });
+    (runs[0]?.artifacts ?? []).length = 0;
+    passing();
+    await step({ ...inPull(comments), attempt: 2 });
+    expect(comments[0]?.body).toContain(`all tests passing in the latest run\n\n${GONE}`);
+  });
+
+  test('full: a passing run gets no new comment for it', async () => {
+    const comments: FakeComment[] = [];
+    passing();
+    const { summary } = await step({ ...inPull(comments), attempt: 2 });
+    expect(summary).toContain(GONE);
+    expect(comments).toEqual([]);
+  });
+
+  test('full: not said where the earlier attempt is listed, or in a first attempt', async () => {
+    const first = await step();
+    const second = await step({ attempt: 2 });
+    expect(`${first.summary}${second.summary}`).not.toContain(GONE);
+  });
+
+  test('a record that another run saved before the re-run counts as found', async () => {
+    await step();
+    await step({ id: 2 });
+    (runs[0]?.artifacts ?? []).length = 0;
+    passing();
+    const { summary, warnings } = await step({ attempt: 2 });
+    expect(`${summary}${warnings.join()}`).not.toContain(GONE);
+    expect(summary).toContain('flaky on this commit');
+  });
+
+  test('not said where the list of this run could not be read', async () => {
+    const fail = (path: string) =>
+      path.endsWith('/runs/1/artifacts') ? new Response('{}', { status: 403 }) : null;
+    const { summary } = await step({ attempt: 2, repo: { fail } });
+    expect(summary).not.toContain(GONE);
+  });
+
+  test("a report job's artifact that does not hold the job is not one of its results", async () => {
+    seed(`flakeverdict-history-all-1-${UUID}`);
+    expect((await step({ attempt: 2 })).summary).toContain(GONE);
+  });
+
+  test("a report job's artifact that can't be read may hold the job", async () => {
+    seed(`flakeverdict-history-all-1-${UUID}`);
+    const fail = (path: string) =>
+      path.endsWith('/zip') ? new Response('{}', { status: 410 }) : null;
+    const { summary } = await step({ attempt: 2, repo: { fail } });
+    expect(summary).toContain('was skipped');
+    expect(summary).not.toContain(GONE);
+  });
+
+  test('report: said in the summary and the comment', async () => {
+    const comments: FakeComment[] = [];
+    await collect('22', { ...inPull(comments), attempt: 2 });
+    const { code, outputs, summary } = await report({ ...inPull(comments), attempt: 2 });
+    expect([code, outputs['failed-tests']]).toEqual([0, '1']);
+    expect(summary).toContain(GONE);
+    expect(comments[0]?.body).toContain(GONE);
+  });
+
+  test('one line for 24 job keys, without names when it is true of all of them', async () => {
+    for (let node = 0; node < 24; node++) await collect(String(node), { attempt: 2 });
+    const { summary, warnings } = await report({ attempt: 2 });
+    expect(summary.split(GONE)).toHaveLength(2);
+    expect(summary).toContain(`${GONE}, so`);
+    expect(warnings.filter((w) => w.includes(GONE))).toHaveLength(1);
+  }, 60_000);
+
+  test('five of 24 job keys are named where it is true of some', async () => {
+    await collect('a');
+    await collect('b');
+    for (let node = 10; node < 34; node++) await collect(String(node), { attempt: 2 });
+    const { summary } = await report({ attempt: 2 });
+    const named = [10, 11, 12, 13, 14]
+      .map((node) => `job \` test \` (\` {"node":"${node}"} \`)`)
+      .join(', ');
+    expect(summary).toContain(`${GONE} for ${named} and 19 more, so`);
+  }, 60_000);
 });

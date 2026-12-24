@@ -61,6 +61,8 @@ export interface Found {
   appeared: boolean;
   /** The key is new: the search does not go on for it (design 8.3). */
   isNew: boolean;
+  /** An artifact of an earlier attempt of this run is listed for the key. */
+  earlier: boolean;
 }
 
 export const noFound = (jobKey: JobKey): Found => ({
@@ -74,6 +76,7 @@ export const noFound = (jobKey: JobKey): Found => ({
   reports: 0,
   appeared: false,
   isNew: false,
+  earlier: false,
 });
 
 /** `AT_ONCE` or `size` of them at a time; the results are in the order of the items. */
@@ -101,6 +104,8 @@ export interface Search {
   branch: string | null;
   /** This run may write the history. */
   writes: boolean;
+  /** This run is a re-run, and the list of its own artifacts was read. */
+  listedOwn: boolean;
 }
 
 export interface SearchOptions {
@@ -170,6 +175,7 @@ export async function searchHistories(
     warnings: [],
     branch: context.defaultBranch,
     writes: trustedWriter(context),
+    listedOwn: false,
   };
   const jobs = new Set([...search.found.keys()].map((key) => key.split('.')[0]));
   const commits = defaultBranchCommits(api, context);
@@ -471,10 +477,17 @@ export async function searchHistories(
         const name = parseName(artifact.name);
         if (!name || artifact.expired || name.attempt >= context.runAttempt) continue;
         if (name.key !== 'all' && !search.found.has(name.key)) continue;
-        const [result] = await download([artifact]);
-        const failed = take(artifact, null, result as Download);
+        const [result] = (await download([artifact])) as [Download];
+        const failed = take(artifact, null, result);
         if (failed) throw failed;
+        // A file named for a key is enough. A report job's file is for the keys it holds, and for
+        // every key when it can't be read.
+        for (const [key, found] of search.found) {
+          const held = result.status === 'rejected' || result.value.has(key);
+          if (name.key === key || (name.key === 'all' && held)) found.earlier = true;
+        }
       }
+      search.listedOwn = true;
     }
     const { repository, defaultBranch, workflow } = context;
     if (defaultBranch !== null && workflow !== null) {
@@ -547,7 +560,7 @@ export async function searchHistories(
   return search;
 }
 
-const named = ({ job, environment }: JobKey) => `'${job ?? 'unknown'}' (${environment})`;
+export const named = ({ job, environment }: JobKey) => `'${job ?? 'unknown'}' (${environment})`;
 
 /** What is said about the history of one job key, in the words of design 8.8 and 11.5. */
 export function historyMessages(

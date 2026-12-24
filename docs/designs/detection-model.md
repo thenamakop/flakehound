@@ -402,7 +402,7 @@ Three details matter:
 | Jest | Only the final result | **No** |
 | pytest with pytest-rerunfailures | One extra entry per rerun, with the same name and no failure element. The last entry has the result | **No.** The earlier failures are not written. The repeated id is ambiguous (section 1.5) and is never read as attempts |
 
-**What the setup guide recommends.** Turn on runner retries only where the report shows the earlier attempts: cargo-nextest, Maven Surefire, gotestsum, and Playwright with `includeRetries: true`. For Vitest, Jest and pytest, use job re-runs, the nightly run and `flakeverdict rerun` instead.
+**What the setup guide recommends.** Turn on runner retries only where the report shows the earlier attempts: cargo-nextest, Maven Surefire, gotestsum, and Playwright with `includeRetries: true`. For Vitest, Jest and pytest, use job re-runs, the nightly run and `flakeverdict rerun` instead. On GitHub Actions the re-run must be "Re-run failed jobs": "Re-run all jobs" removes what the earlier attempt uploaded (section 8.3).
 
 The guide also carries a warning: **retries that are already turned on in Vitest, Jest or pytest hide flaky tests from flakeverdict.** The test fails, passes on retry, and the report shows a pass. `doctor` can't detect this from a Vitest or Jest report.
 
@@ -1189,6 +1189,14 @@ Condition 5 also covers a tag with the same name as the default branch. Whether 
 
 **Earlier attempts of the current run are always read,** in every kind of run and before the steps above. A failure in attempt 1 and a pass in attempt 2 is the best evidence there is, and the run list may not show it yet. A report job has read the records of its test jobs already and doesn't download them again.
 
+**"Re-run all jobs" removes the earlier attempt's artifacts.** GitHub deletes them, so the re-run can't compare with them (observed on real runs, 24 December 2026; [community discussion 17854](https://github.com/orgs/community/discussions/17854)). "Re-run failed jobs" keeps them, and then a test that failed and passed on the re-run is flaky on this commit. In the first case the earlier results are there only if another run had saved them into its history in between. A re-run therefore says that no results of an earlier attempt were found when, for a job key, all of these hold:
+
+* the run attempt is above 1, and the list of this run's artifacts was read;
+* the list has no artifact of an earlier attempt for the key. A report job's artifact counts for the keys it holds, and for every key when it can't be read;
+* neither a record of this run nor one in a history that was found has this run's id and a lower attempt.
+
+It is one line, whatever the number of keys: with no job named when it is true of all of them, and else with 5 names and "and N more". It claims no more than that, because an earlier attempt may also have uploaded nothing. It is in the job summary, in a warning and in the pull request comment (section 11.6), and changes no exit code, output or verdict. On the default branch "Re-run all jobs" also loses the first attempt's record for the history.
+
 **A new job key is recognised.** A matrix value or a job that was just added has no history anywhere. Without a rule, the search would look for one in 100 runs, run out of time, and do the same on the next run. So with a report job, a key counts as new when 20 runs in a row, going back in time, don't show it at all, and the report job's history was read in at least 5 of them (*tunable*). Then the search stops looking for it, it may start a history, and the records found on the way go into it. Any sign of the key starts the count again from that run: a full history, a record in a report job's history, or an artifact with the key in its name. A run that is still going, or was cancelled, and does not show the key is not counted, as it may not have got to upload anything. A history that could not be read or checked before the count was complete, or was listed and not reached, blocks it, since it may hold the key. What fails after that doesn't count against it. The price is that a key that was missing from 20 runs in a row starts again.
 
 **A new project starts at once.** If the newest 20 **finished** runs have no flakeverdict artifact of any kind, the search ends there and a new history starts. Cancelled runs and runs in progress don't count toward these 20, because a burst of pushes could otherwise hide an existing history. The search asks about 10 runs at a time. If it reaches the time limit (section 10.4) after 20 runs in a row that don't show the job key, and it saw no full history, not even one that could not be read or was not reached, a new one starts as well. Otherwise a large project could time out on every run and never get a history. The price is that a history further back than the search got is lost. That only makes answers slower, while a search that never ends would mean no history at all.
@@ -1277,7 +1285,7 @@ A trusted run reads, merges, adds its record, compacts and uploads at the end of
 * **The artifact name** is `flakeverdict-history-<hash of the job key>-<run attempt>-<recordId>`. The hash has two parts: one of the workflow, the job and `history.generation`, and one of the environment. The random `recordId` makes it unique even when two matrix jobs look the same, so an upload can't fail because of its name (section 2.6).
 * **A trusted run that can't read the history uploads a record-only file,** named `flakeverdict-run-...`, instead of a history. This happens when the API fails, or when none of the full histories it found can be read or checked (section 8.3). If at least one was read, it uploads a full history as usual.
 * **A record-only artifact of a job that had passed** when it was uploaded ends in `-passed`. The report job can't see the status of the test jobs, and needs it for the line "all tests passing" (section 11.6).
-* **Pull request runs also upload a record-only file,** and never a history. Only a re-run of the same workflow run reads it, to compare attempts. It affects verdicts on that pull request and nothing else. The trust check in section 8.3 keeps it out of the shared history, whatever its name or content.
+* **Pull request runs also upload a record-only file,** and never a history. Only a re-run of the same workflow run reads it, to compare attempts, and after "Re-run all jobs" there is nothing left to read (section 8.3). It affects verdicts on that pull request and nothing else. The trust check in section 8.3 keeps it out of the shared history, whatever its name or content.
 * **With a report job** (section 10.4), the test jobs upload record-only files, and the report job does the steps above once for all job keys. Its artifact is named `flakeverdict-history-all-<run attempt>-<recordId>` and holds one history file for each job key. If it can't read the history, it uploads the run's records as a record-only artifact.
 * **Permissions.** Reading needs `actions: read`. Without it, flakeverdict works without history and says how to add it.
 
@@ -1870,7 +1878,7 @@ History problems never change an exit code:
 
 A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is. With a report job the line also says how many test jobs sent results, because a job that sent nothing can't be noticed otherwise. It is not written when the results of a test job could not be read.
 
-Each comment names the commit and the run it describes. If an update fails, the old comment could be wrong, so the job summary starts with a warning: "the pull request comment could not be updated; it still describes commit ffac537".
+A re-run that finds nothing of an earlier attempt (section 8.3) says so under the "all tests passing" line, which then does not stand alone. It does not write a new comment for that. Each comment names the commit and the run it describes. If an update fails, the old comment could be wrong, so the job summary starts with a warning: "the pull request comment could not be updated; it still describes commit ffac537".
 
 As in 11.4, a CI step that runs `rerun` directly fails with the codes below.
 
@@ -1892,6 +1900,7 @@ As in 11.4, a CI step that runs `rerun` directly fails with the codes below.
 
 These are accepted, and the user documentation lists them:
 
+* **"Re-run all jobs" hides what the earlier attempt saw.** GitHub deletes its artifacts, so a test that failed and then passed on one commit is not found, unless another run had saved the first attempt's record in between. On the default branch that record is lost for the history too. "Re-run failed jobs" keeps it (section 8.3).
 * **A `gate` process that is killed from outside turns the step red,** even if the tests passed (section 11.1). It can't choose its exit code. This is the safe direction.
 * **The Action proves only that a report was written during this job.** A report from an earlier step of the same job, or one that is checked in to the repository, still looks fresh (section 11.2). `flakeverdict gate -- <test command>` does not have this gap and is recommended.
 * **100 runs that saved only record-only files, without a reset of `history.generation`,** keep a new history from starting while the key shows in them and the time runs out (section 8.3). It ends when those runs expire, 14 days by default.

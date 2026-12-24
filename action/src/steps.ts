@@ -4,6 +4,7 @@ import {
   aliasMap,
   analyze,
   codeSpan,
+  cutText,
   type History,
   isFailure,
   type JobKey,
@@ -31,6 +32,7 @@ import {
   historyMessages,
   type Item,
   type Merged,
+  named,
   noFound,
   type Saving,
   type Search,
@@ -196,6 +198,48 @@ function sizeNote({ bytes, runs }: Merged['sizes'][number], step: Step, saved: M
   return `history: ${size} of ${megabytes(step.inputs.historyMaxBytes)} MB, ${runs} ${runs === 1 ? 'run' : 'runs'}${which}`;
 }
 
+/** A part of a job key, as text of its own in a line that is written as it is. */
+function part(text: string): string {
+  const { text: kept, cut } = cutText(text, 200);
+  if (!cut) return codeSpan(kept);
+  return kept ? `${codeSpan(kept)} …` : '(too long to show)';
+}
+const shownKey = ({ job, environment }: JobKey): string =>
+  `job ${part(job ?? 'unknown')} (${part(environment)})`;
+
+/** Job keys that are named in one line, at most. */
+const NAMED_KEYS = 5;
+
+function some(keys: readonly JobKey[], name: (key: JobKey) => string): string {
+  const names = keys.map(name).sort();
+  const first = names.slice(0, NAMED_KEYS).join(', ');
+  return names.length > NAMED_KEYS ? `${first} and ${names.length - NAMED_KEYS} more` : first;
+}
+
+/**
+ * The job keys of a re-run for which nothing of an earlier attempt is there to compare with: no
+ * artifact of it, and no record of it in a history that another run saved (design 8.3).
+ */
+function withoutEarlier({ context }: Step, search: Search, judged: readonly Judged[]): JobKey[] {
+  if (!search.listedOwn) return [];
+  return judged.flatMap(({ jobKey, item: { found, records } }) => {
+    const seen = [
+      ...records.map((one) => one.record),
+      ...found.histories.flatMap((history) => history.records),
+    ];
+    const there = seen.some(
+      ({ key }) => key.runId === context.runId && key.runAttempt < context.runAttempt,
+    );
+    return found.earlier || there ? [] : [jobKey];
+  });
+}
+
+/** "Re-run all jobs" removes the artifacts of the earlier attempts, so what failed there is gone. */
+function goneLine(keys: readonly JobKey[], all: number, name: (key: JobKey) => string): string {
+  const which = keys.length === all ? '' : ` for ${some(keys, name)}`;
+  return `no results of an earlier attempt of this run were found${which}, so a test that failed there and passed now is not shown as flaky. "Re-run all jobs" removes them, "Re-run failed jobs" keeps them. An earlier attempt may also have uploaded nothing`;
+}
+
 /** The summary, the outputs and the messages, once the history was saved or not. */
 async function publish(
   step: Step,
@@ -238,7 +282,18 @@ async function publish(
   }
 
   const largest = [...saved.sizes].sort((a, b) => b.bytes - a.bytes)[0];
-  const notes = [...(extra.notes ?? []), ...(largest ? [sizeNote(largest, step, saved)] : [])];
+  // Lines of the summary and of either comment, on their own.
+  const apart: string[] = [];
+  const gone = withoutEarlier(step, search, judged);
+  if (gone.length > 0) {
+    deps.io.warn(goneLine(gone, judged.length, named));
+    apart.push(goneLine(gone, judged.length, shownKey));
+  }
+  const notes = [
+    ...(extra.notes ?? []),
+    ...apart,
+    ...(largest ? [sizeNote(largest, step, saved)] : []),
+  ];
 
   if (extra.failed !== null) deps.io.output('failed-tests', String(extra.failed));
   if (judged.some((one) => one.report.window.records > 0)) {
@@ -256,7 +311,7 @@ async function publish(
         report.failures.length + report.unjudged.length > 0 ||
         report.runProblems.some((problem) => problem.count > 0),
     );
-  const unsent = await comment(step, reports, notes, failed, extra);
+  const unsent = await comment(step, reports, notes, failed, { ...extra, apart });
   if (unsent) {
     deps.io.warn(unsent.replaceAll('**', ''));
     notes.unshift(unsent);
@@ -271,7 +326,7 @@ async function comment(
   reports: Shown[],
   notes: string[],
   failed: boolean,
-  { passing, notes: own = [] }: { passing: boolean; notes?: string[] },
+  { passing, notes: own = [], apart }: { passing: boolean; notes?: string[]; apart: string[] },
 ): Promise<string | null> {
   const { context, inputs, deps } = step;
   // Without a sign of either, an old comment is left as it is.
@@ -280,9 +335,10 @@ async function comment(
   const run = `[run ${runId}](${serverUrl}/${repository}/actions/runs/${runId}/attempts/${runAttempt})`;
   const sha = /^[0-9a-f]{40}$/.test(pull.headSha) ? pull.headSha.slice(0, 7) : 'unknown';
   const about = `commit ${sha}, ${run}, which has the full summary`;
+  const passed = `all tests passing in the latest run${own.map((n) => ` (${n})`).join('')}`;
   const text = failed
     ? renderMarkdown(reports, 'comment', [about, ...notes])
-    : `## flakeverdict\n\nall tests passing in the latest run${own.map((n) => ` (${n})`).join('')}\n\n${about}\n`;
+    : `${['## flakeverdict', passed, ...apart, about].join('\n\n')}\n`;
   // Its own time limit: the search may have used all of the step's.
   const api = client(context, inputs, deps, BUDGET_MS);
   return writeComment(api, context, { text, create: failed });
