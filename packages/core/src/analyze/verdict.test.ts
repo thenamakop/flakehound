@@ -157,10 +157,19 @@ describe('the order of design 4.7 and its conditions', () => {
     const streaks = [{ t: { 0: 'a' } }, {}, { t: { 0: 'a' } }, {}, { t: { 0: 'a' } }, {}];
     expect(judged(streaks, current({ t: { 0: 'a' } }))).toMatchObject({
       verdict: 'new',
+      text: 'failed on master before with the same failure',
       facts: [
         'suspect on master: 3 separate failure streaks',
         'failed 3 of 6 runs on master, same failure fingerprint',
       ],
+    });
+  });
+
+  test('one that failed only in the latest run with the same failure is not called new', () => {
+    const found = judged([{}, { t: { 0: 'a' } }], current({ t: { 0: 'a' } }));
+    expect(found).toMatchObject({
+      verdict: 'new',
+      text: 'failed on master before with the same failure',
     });
   });
 

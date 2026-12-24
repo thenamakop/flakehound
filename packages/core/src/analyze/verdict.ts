@@ -43,7 +43,11 @@ export interface VerdictOptions {
 
 const runs = (n: number): string => `${n} ${n === 1 ? 'run' : 'runs'}`;
 
-function textOf(verdict: VerdictCode, branch: string, pullRequest: boolean): string {
+/** `seen`: the latest failure on the branch is the same one. The verdict stays, not the words. */
+function textOf(
+  verdict: VerdictCode,
+  { branch, pullRequest, seen }: { branch: string; pullRequest: boolean; seen: boolean },
+): string {
   switch (verdict) {
     case 'transient-mass-failure':
       return 'failed together, passed on re-run: an outage or an intermittent fault; this change is not ruled out';
@@ -56,6 +60,7 @@ function textOf(verdict: VerdictCode, branch: string, pullRequest: boolean): str
     case 'flaky-history':
       return 'failing here, has a flaky history';
     case 'new':
+      if (seen) return `failed on ${branch} before with the same failure`;
       return pullRequest ? 'new failure on this PR' : 'new failure';
   }
 }
@@ -182,7 +187,12 @@ export function verdicts(
       const total = known.passes + known.failures;
       facts.push(`failed ${known.failures} of ${runs(total)} on ${branch}${same}`);
     }
-    result.verdicts.push({ id, verdict, text: textOf(verdict, branch, pullRequest), facts });
+    result.verdicts.push({
+      id,
+      verdict,
+      text: textOf(verdict, { branch, pullRequest, seen: lastMatches }),
+      facts,
+    });
   }
   return result;
 }

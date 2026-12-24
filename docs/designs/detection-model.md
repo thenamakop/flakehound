@@ -681,7 +681,7 @@ Each test with a failure in the current run gets a verdict. The first match appl
 Ambiguous ids, colliding records and run problems get no verdict and are listed separately.
 
 * **A verdict never changes the build result.** Every failure stays red unless section 11 allows a quarantine entry to apply.
-* **Facts from history are shown with the verdict,** without a conclusion: "failed 4 of 200 runs on master, same failure fingerprint". For a suspect test, or one that failed only in the latest run on master, the verdict stays "new failure" and the fact is listed.
+* **Facts from history are shown with the verdict,** without a conclusion: "failed 4 of 200 runs on master, same failure fingerprint". For a suspect test, or one that failed only in the latest run on master, the verdict stays "new failure" and the fact is listed. Where the latest failure on master has the same fingerprint, the words are not "new failure", which would contradict that fact, but "failed on master before with the same failure". The verdict itself, its code in the report and the rules do not change.
 * **A different fingerprint is treated as new.** If a test is broken on master for one reason and fails here for another, the verdict is "new failure on this PR", with the fact "already failing on master with a different failure". The same holds for flaky tests: "flaky before, but with a different failure". This keeps a new bug from hiding behind an old one.
 * **Which fingerprints are compared.** For `broken`, the latest failure in the sample. For flaky evidence, any failure that is part of the evidence. If the current run has several failed attempts, each of them must match.
 
