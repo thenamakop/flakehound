@@ -183,7 +183,7 @@ const UNLOADABLE = new Set([
 ]);
 
 const shellWord = (text: string): string =>
-  /^[\w./\\:-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
+  /^[\w./:-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
 
 function moduleName(out: string): string {
   const name = basename(out);

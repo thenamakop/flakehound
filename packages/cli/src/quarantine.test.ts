@@ -269,3 +269,10 @@ test('the command to run nextest holds a file name with a space together', () =>
   const done = exportAs(cwd, 'nextest', 'my list.filter');
   expect(done.stdout).toContain(`run: cargo nextest run -E "$(cat 'my list.filter')"`);
 });
+
+test('the command to run nextest keeps the backslashes of a path', () => {
+  const cwd = folder();
+  write(cwd, { 'sub/keep': '' });
+  const done = exportAs(cwd, 'nextest', 'sub\\skip.filter');
+  expect(done.stdout).toContain(`run: cargo nextest run -E "$(cat 'sub\\skip.filter')"`);
+});
