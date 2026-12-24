@@ -241,14 +241,11 @@ function goneLine(keys: readonly JobKey[], all: number, name: (key: JobKey) => s
 }
 
 /** The environments that sent results in the newest history, and whose key is not judged now. */
-function silent({ config }: Step, search: Search, judged: readonly Judged[]): JobKey[] {
-  const now = new Set(judged.map(({ jobKey }) => keyName(jobKey, config.generation)));
+function silent({ config }: Step, search: Search): JobKey[] {
+  // `others` holds only environments that were not asked for: none of them sent results now.
   return search.others
     .map((history) => history.jobKey)
-    .filter((jobKey) => {
-      const key = keyName(jobKey, config.generation);
-      return search.newest?.has(key) && !now.has(key);
-    });
+    .filter((jobKey) => search.newest?.has(keyName(jobKey, config.generation)));
 }
 
 /** The summary, the outputs and the messages, once the history was saved or not. */
@@ -303,7 +300,7 @@ async function publish(
     apart.push(goneLine(gone, judged.length, shownKey));
   }
   // Not a warning: many projects run a smaller matrix on a pull request.
-  const missing = extra.allSent ? silent(step, search, judged) : [];
+  const missing = extra.allSent ? silent(step, search) : [];
   if (missing.length > 0) {
     apart.push(
       `no results in this run from ${some(missing, shownKey)}, which sent results in the newest history`,

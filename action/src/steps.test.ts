@@ -793,6 +793,23 @@ describe('a re-run that finds nothing of an earlier attempt', () => {
     expect(summary).toContain('flaky on this commit');
   });
 
+  test('the first attempt of another run does not count as one of this run', async () => {
+    await step();
+    passing();
+    expect((await step({ id: 2, attempt: 2 })).summary).toContain(GONE);
+  });
+
+  test('an earlier file named for the job counts, also when nothing in it can be read', async () => {
+    await collect('22');
+    for (const artifact of runs.at(-1)?.artifacts ?? []) {
+      for (const file of Object.keys(artifact.files)) artifact.files[file] = 'x';
+    }
+    await collect('22', { attempt: 2 });
+    const { summary } = await report({ attempt: 2 });
+    expect(summary).toContain('could not be read');
+    expect(summary).not.toContain(GONE);
+  });
+
   test('not said where the list of this run could not be read', async () => {
     const fail = (path: string) =>
       path.endsWith('/runs/1/artifacts') ? new Response('{}', { status: 403 }) : null;
