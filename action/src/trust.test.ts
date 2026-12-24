@@ -80,7 +80,9 @@ describe('commits of the default branch', () => {
     const { commits, paths } = branch(300);
     expect(await commits.compare('commit-150', 5)).toEqual({ on: 'yes' });
     // The full ref: a tag of the same name can't be meant.
-    expect(paths).toEqual(['/repos/o/r/compare/commit-150...refs%2Fheads%2Fmaster?per_page=1&page=2']);
+    expect(paths).toEqual([
+      '/repos/o/r/compare/commit-150...refs%2Fheads%2Fmaster?per_page=1&page=2',
+    ]);
   });
 
   test.each(['diverged', 'behind'])('a commit that is %s is not on the branch', async (status) => {

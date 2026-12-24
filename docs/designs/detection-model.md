@@ -1878,7 +1878,7 @@ History problems never change an exit code:
 | No test failed, but a retry absorbed a flaky failure | Write one | Update it |
 | Everything passed | Write nothing | Replace its text with one line: "all tests passing in the latest run" |
 
-A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is. With a report job the line also says how many test jobs sent results, because a job that sent nothing can't be noticed otherwise. It is not written when the results of a test job could not be read.
+A comment is never deleted, so the discussion around it stays readable. The "all tests passing" line is written only when the reports could be read and the runner is not known to have failed. In the Action, that also needs the job status from `job-context` (section 11.2): without it, the line is not written. Otherwise an existing comment is left as it is. With a report job the line also says how many test jobs sent results, because a job that sent nothing can't be noticed otherwise. An environment that sent results in the newest history of a report job, and sent none now, is named below it and in the summary, without saying why: many projects run a smaller matrix on pull requests, so it is a note and no warning. One line names up to 5, then "and N more". It is left out where the results of a job could not be read. It is not written when the results of a test job could not be read.
 
 A re-run that finds nothing of an earlier attempt (section 8.3) says so under the "all tests passing" line, which then does not stand alone. It does not write a new comment for that. Each comment names the commit and the run it describes. If an update fails, the old comment could be wrong, so the job summary starts with a warning: "the pull request comment could not be updated; it still describes commit ffac537".
 
@@ -1892,7 +1892,7 @@ As in 11.4, a CI step that runs `rerun` directly fails with the codes below.
 | Writing the comment fails in an unexpected way | A warning, and the job summary as usual | 0 | No |
 | Comment too large | The most important rows, and "and N more" | 0 | No |
 | Summary too large | The most important rows, and "and 340 more" | 0 | No |
-| A test job of a matrix sent no record | "results from 23 test jobs". Phase 5 checks whether the missing job can be named | 0 | No |
+| A test job of a matrix sent no record | "results from 23 test jobs", and, where its environment sent results in the newest history, "no results in this run from job `test` (`{"node":22}`), which sent results in the newest history" | 0 | No |
 | The record of a test job can't be read | "results from 20 of 24 test jobs; 4 could not be read", and no `failed-tests` output | 0 | No |
 | `rerun` reached its time or run limit | "3 tests decided, 1 undecided after 41 runs in 30 min" | 4 | No |
 | The command of `rerun` or `gate` can't be started | The command and the system's error | 2 | No |

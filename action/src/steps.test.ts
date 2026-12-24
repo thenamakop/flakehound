@@ -838,3 +838,112 @@ describe('a re-run that finds nothing of an earlier attempt', () => {
     expect(summary).toContain(`${GONE} for ${named} and 19 more, so`);
   }, 60_000);
 });
+
+describe('environments that sent results before and none now', () => {
+  const LINE = 'which sent results in the newest history';
+  const job = (node: number | string) => `job \` test \` (\` {"node":"${node}"} \`)`;
+  const inPull = (comments: FakeComment[]) => ({
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+    event: {
+      pull_request: { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } },
+    },
+    repo: { comments },
+  });
+  /** A run of the matrix on the default branch, with its report job. */
+  const onMaster = async (id: number, ...nodes: (number | string)[]) => {
+    for (const node of nodes) await collect(String(node), { id });
+    return report({ id });
+  };
+
+  test('named in the summary and the comment, and not as a warning', async () => {
+    await onMaster(1, 22, 24);
+    const comments: FakeComment[] = [];
+    await collect('24', { ...inPull(comments), id: 2 });
+    const { summary, warnings } = await report({ ...inPull(comments), id: 2 });
+    const line = `no results in this run from ${job(22)}, ${LINE}`;
+    expect(summary).toContain(line);
+    expect(comments[0]?.body).toContain(line);
+    expect(warnings.join()).not.toContain(LINE);
+  });
+
+  test('named under all tests passing, in a comment that is there already', async () => {
+    await onMaster(1, 22, 24);
+    const comments: FakeComment[] = [];
+    await collect('24', { ...inPull(comments), id: 2, inputs: { 'job-context': '77 failure' } });
+    await report({ ...inPull(comments), id: 2 });
+    writeFileSync('report.xml', suite(PASS));
+    await collect('24', { ...inPull(comments), id: 3 });
+    await report({ ...inPull(comments), id: 3 });
+    expect(comments[0]?.body).toMatch(/all tests passing in the latest run[^\n]*\n\nno results in/);
+  });
+
+  test('not named where every one of them sent results', async () => {
+    await onMaster(1, 22, 24);
+    expect((await onMaster(2, 22, 24)).summary).not.toContain(LINE);
+  });
+
+  test('only the newest history counts', async () => {
+    await onMaster(1, 22, 24);
+    expect((await onMaster(2, 24)).summary).toContain(job(22));
+    expect((await onMaster(3, 24)).summary).not.toContain(LINE);
+  });
+
+  test('not named where the results of a job could not be read', async () => {
+    await onMaster(1, 22, 24);
+    await collect('22', { id: 2 });
+    for (const artifact of runs.at(-1)?.artifacts ?? []) {
+      for (const file of Object.keys(artifact.files)) artifact.files[file] = 'x';
+    }
+    await collect('24', { id: 2 });
+    const { summary } = await report({ id: 2 });
+    expect(summary).toContain('could not be read');
+    expect(summary).not.toContain(LINE);
+  });
+
+  test('not named by a job that does everything itself', async () => {
+    await onMaster(1, 22, 24);
+    expect((await step({ id: 2 })).summary).not.toContain(LINE);
+  });
+
+  test('five of 24 are named, on one line', async () => {
+    const nodes = Array.from({ length: 29 }, (_, i) => i + 10);
+    await onMaster(1, ...nodes);
+    const { summary } = await onMaster(2, ...nodes.slice(24));
+    const five = [10, 11, 12, 13, 14].map(job).join(', ');
+    expect(summary).toContain(`no results in this run from ${five} and 19 more, ${LINE}`);
+    expect(summary.split(LINE)).toHaveLength(2);
+  }, 60_000);
+});
+
+describe('a comment names its workflow and job', () => {
+  const pull = (comments: FakeComment[], env: NodeJS.ProcessEnv = {}) => ({
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge', ...env },
+    event: {
+      pull_request: { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } },
+    },
+    repo: { comments },
+  });
+  const WHO = 'workflow ` ci.yml `, job ` test `';
+
+  test('first, whether tests failed or all of them passed', async () => {
+    const comments: FakeComment[] = [];
+    await step({ ...pull(comments), inputs: { 'job-context': '77 failure' } });
+    expect(comments[0]?.body).toContain(`## flakeverdict\n\n${WHO}  \ncommit `);
+    writeFileSync('report.xml', suite(PASS));
+    await step({ ...pull(comments), id: 2 });
+    expect(comments[0]?.body).toContain(`## flakeverdict\n\n${WHO}\n\nall tests passing`);
+  });
+
+  test('as text that can do nothing, and no longer than a name in a comment', async () => {
+    const comments: FakeComment[] = [];
+    const env = {
+      GITHUB_WORKFLOW_REF: 'o/r/.github/workflows/<img>`x.yml@refs/heads/master',
+      GITHUB_JOB: 'a '.repeat(300),
+    };
+    await step(pull(comments, env));
+    const line = comments[0]?.body.split('\n').find((l) => l.startsWith('workflow ')) ?? '';
+    expect(line).toContain('workflow `` <img>`x.yml ``, job ` a a ');
+    expect(line).toContain('…');
+    expect(line.length).toBeLessThan(300);
+  });
+});

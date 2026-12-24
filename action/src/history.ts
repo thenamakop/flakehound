@@ -104,6 +104,8 @@ export interface Search {
   branch: string | null;
   /** This run may write the history. */
   writes: boolean;
+  /** The keys in the newest history of a report job: the environments that sent results then. */
+  newest: Set<string> | null;
   /** This run is a re-run, and the list of its own artifacts was read. */
   listedOwn: boolean;
 }
@@ -176,6 +178,7 @@ export async function searchHistories(
     branch: context.defaultBranch,
     writes: trustedWriter(context),
     listedOwn: false,
+    newest: null,
   };
   const jobs = new Set([...search.found.keys()].map((key) => key.split('.')[0]));
   const commits = defaultBranchCommits(api, context);
@@ -458,6 +461,13 @@ export async function searchHistories(
       if (result.status !== 'fulfilled') continue;
       for (const key of result.value.keys()) shown.add(key);
       report ||= parseName(artifact.name)?.key === 'all';
+    }
+    // Runs are applied newest first, so the first report job's history that is met is the newest.
+    const reports = item.histories.filter(([artifact]) => parseName(artifact.name)?.key === 'all');
+    if (reports.length > 0) {
+      search.newest ??= new Set(
+        reports.flatMap(([, one]) => (one.status === 'fulfilled' ? [...one.value.keys()] : [])),
+      );
     }
     // Refused or not trusted: nothing of it is left to read.
     for (const artifact of relevant) pending.delete(artifact);

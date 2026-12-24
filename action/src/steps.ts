@@ -240,6 +240,17 @@ function goneLine(keys: readonly JobKey[], all: number, name: (key: JobKey) => s
   return `no results of an earlier attempt of this run were found${which}, so a test that failed there and passed now is not shown as flaky. "Re-run all jobs" removes them, "Re-run failed jobs" keeps them. An earlier attempt may also have uploaded nothing`;
 }
 
+/** The environments that sent results in the newest history, and whose key is not judged now. */
+function silent({ config }: Step, search: Search, judged: readonly Judged[]): JobKey[] {
+  const now = new Set(judged.map(({ jobKey }) => keyName(jobKey, config.generation)));
+  return search.others
+    .map((history) => history.jobKey)
+    .filter((jobKey) => {
+      const key = keyName(jobKey, config.generation);
+      return search.newest?.has(key) && !now.has(key);
+    });
+}
+
 /** The summary, the outputs and the messages, once the history was saved or not. */
 async function publish(
   step: Step,
@@ -253,6 +264,8 @@ async function publish(
     notes?: string[];
     /** The reports were read, and the runner is not known to have failed. */
     passing: boolean;
+    /** A report job read what every test job sent, so it knows which sent nothing. */
+    allSent?: boolean;
   },
 ): Promise<void> {
   const { deps, inputs } = step;
@@ -288,6 +301,13 @@ async function publish(
   if (gone.length > 0) {
     deps.io.warn(goneLine(gone, judged.length, named));
     apart.push(goneLine(gone, judged.length, shownKey));
+  }
+  // Not a warning: many projects run a smaller matrix on a pull request.
+  const missing = extra.allSent ? silent(step, search, judged) : [];
+  if (missing.length > 0) {
+    apart.push(
+      `no results in this run from ${some(missing, shownKey)}, which sent results in the newest history`,
+    );
   }
   const notes = [
     ...(extra.notes ?? []),
@@ -483,5 +503,6 @@ export async function report(step: Step): Promise<void> {
       sent.sent.every((one) => one.passed) &&
       passedAll(records),
     notes: [note],
+    allSent: sent.unread === 0,
   });
 }
