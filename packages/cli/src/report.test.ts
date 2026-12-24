@@ -105,3 +105,14 @@ test.each([['history.ndjson'], ['./junit.xml']])(
     expect(read(cwd, 'history.ndjson')).toBe(readFileSync(HISTORY, 'utf8'));
   },
 );
+
+test('--html does not write over what people keep in .flakeverdict', () => {
+  const cwd = folder();
+  write(cwd, {
+    'junit.xml': '<testsuite name="s"><testcase classname="c" name="adds"/></testsuite>',
+    '.flakeverdict/quarantine.json': '{"version":1,"entries":[]}',
+  });
+  const done = cli(['report', 'junit.xml', '--html', '.flakeverdict/quarantine.json'], { cwd });
+  expect(done.code).toBe(2);
+  expect(readFileSync(join(cwd, '.flakeverdict/quarantine.json'), 'utf8')).toContain('entries');
+});

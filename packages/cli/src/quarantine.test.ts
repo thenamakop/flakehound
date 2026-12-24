@@ -188,15 +188,20 @@ test.each(['vitest', 'jest'])('export for %s names gate and writes nothing', (fo
   expect(existsSync(join(cwd, 'skip.txt'))).toBe(false);
 });
 
-test.each(['skip.txt', 'my-list.py', '1st.py', 'class.py', 'a.b.py', '.flakeverdict/x.py'])(
-  'export for pytest refuses --out %s',
-  (out) => {
-    const cwd = folder();
-    write(cwd, { [FILE]: listOf() });
-    expect(exportAs(cwd, 'pytest', out).code).toBe(2);
-    expect(existsSync(join(cwd, out))).toBe(false);
-  },
-);
+test.each([
+  'skip.txt',
+  'my-list.py',
+  '1st.py',
+  'class.py',
+  'a.b.py',
+  'site.py',
+  '.flakeverdict/x.py',
+])('export for pytest refuses --out %s', (out) => {
+  const cwd = folder();
+  write(cwd, { [FILE]: listOf() });
+  expect(exportAs(cwd, 'pytest', out).code).toBe(2);
+  expect(existsSync(join(cwd, out))).toBe(false);
+});
 
 test('export --base reads the commit, not what a change did to the file', () => {
   const { cwd, commit } = repository({ [FILE]: listOf(entryOf(['shop', 'shop', 'a'])) });
@@ -224,8 +229,13 @@ const python = ['python', 'python3'].find(
 test.skipIf(!python)('pytest leaves out exactly the listed test, and counts it', () => {
   const cwd = folder();
   write(cwd, {
-    'test_shop.py': 'def test_a():\n    pass\n\ndef test_ab():\n    pass\n',
+    'test_shop.py':
+      'import pytest\n\ndef test_a():\n    pass\n\ndef test_ab():\n    pass\n\n' +
+      '@pytest.mark.parametrize("s", ["a  b", "c  d", "c d"])\ndef test_s(s):\n    pass\n',
     [FILE]: listOf(
+      // As a history has them: runs of spaces are one space.
+      entryOf(['pytest', 'test_shop', 'test_s[a b]'], 'test_shop.py'),
+      entryOf(['pytest', 'test_shop', 'test_s[c d]'], 'test_shop.py'),
       entryOf(['pytest', 'test_shop', 'test_a'], 'test_shop.py'),
       entryOf(['pytest', 'test_shop', 'test_"q" \\ \n)]+1'], 'test_shop.py'),
     ),
@@ -239,5 +249,23 @@ test.skipIf(!python)('pytest leaves out exactly the listed test, and counts it',
   expect(run.status, run.stdout + run.stderr).toBe(0);
   expect(run.stdout).toContain('test_shop.py::test_ab PASSED');
   expect(run.stdout).not.toContain('test_shop.py::test_a PASSED');
-  expect(run.stdout).toContain('1 passed, 1 deselected');
+  expect(run.stdout).not.toContain('test_shop.py::test_s[a  b]');
+  // Both `c d` share one id, so neither is left out.
+  expect(run.stdout).toContain('test_shop.py::test_s[c  d] PASSED');
+  expect(run.stdout).toContain('test_shop.py::test_s[c d] PASSED');
+  expect(run.stdout).toContain('3 passed, 2 deselected');
+});
+
+test('export says the file was not updated when --base is no commit id', () => {
+  const cwd = folder();
+  write(cwd, { 'skip.filter': 'old\n' });
+  const done = exportAs(cwd, 'nextest', 'skip.filter', ['--base', 'main']);
+  expect(done.code).toBe(2);
+  expect(done.stderr).toContain('skip.filter was not updated');
+});
+
+test('the command to run nextest holds a file name with a space together', () => {
+  const cwd = folder();
+  const done = exportAs(cwd, 'nextest', 'my list.filter');
+  expect(done.stdout).toContain(`run: cargo nextest run -E "$(cat 'my list.filter')"`);
 });

@@ -1,6 +1,6 @@
 // `flakeverdict quarantine add`, `remove`, `list` and `export` (design 9.6). No other command writes
 // the quarantine file.
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   aliasMap,
@@ -32,7 +32,7 @@ import {
   today,
   UsageError,
 } from '@flakeverdict/node';
-import { COMMON, DIALECTS, FORMATS, numberOf, oneOf } from './common.js';
+import { COMMON, DIALECTS, FORMATS, inOwnFolder, numberOf, oneOf } from './common.js';
 import { emit, emitJson, note } from './output.js';
 
 const OPTIONS = {
@@ -174,12 +174,23 @@ const KEYWORDS = new Set(
 );
 
 /** pytest loads the file with `-p`, so its name has to be a module name. */
+// Python has these before -p imports, so a file of such a name is never read.
+const UNLOADABLE = new Set([
+  ...KEYWORDS,
+  ...'abc builtins codecs encodings io ntpath os pluggy posixpath pytest site stat sys time warnings'.split(
+    ' ',
+  ),
+]);
+
+const shellWord = (text: string): string =>
+  /^[\w./\\:-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
+
 function moduleName(out: string): string {
   const name = basename(out);
   const module = name.slice(0, -'.py'.length);
-  if (!name.endsWith('.py') || !/^[A-Za-z_]\w*$/.test(module) || KEYWORDS.has(module)) {
+  if (!name.endsWith('.py') || !/^[A-Za-z_]\w*$/.test(module) || UNLOADABLE.has(module)) {
     throw new UsageError(
-      `--out must name a Python module that -p can load, such as quarantine_deselect.py: letters, digits and _, no digit first, no Python keyword, ending in .py`,
+      `--out must name a Python module that -p can load, such as quarantine_deselect.py: letters, digits and _, no digit first, no Python keyword or module that Python already has, ending in .py`,
     );
   }
   return module;
@@ -187,17 +198,24 @@ function moduleName(out: string): string {
 
 /** The list and the rules that decide its ids, from the base commit where one is named. */
 function exported(values: Values, root: string, out: string) {
-  const base = baseCommit(values.base, note);
+  const kept = `${forTerminal(out)} was not updated`;
+  let base: string | null;
+  try {
+    base = baseCommit(values.base, note);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    throw new UsageError(`${error.message}; ${kept}`);
+  }
   if (base === null) {
     note(
       'read from the working tree; on a pull request give --base <commit>, or the change can leave its own tests out',
     );
     const { config, error } = loadConfig(root);
-    if (error) throw new InputError(`${error}; ${forTerminal(out)} was not updated`);
+    if (error) throw new InputError(`${error}; ${kept}`);
     return { entries: readQuarantine(root), config };
   }
   const { entries, config, problem } = readTrusted(root, base);
-  if (problem) throw new InputError(`${problem}; ${forTerminal(out)} was not updated`);
+  if (problem) throw new InputError(`${problem}; ${kept}`);
   return { entries, config };
 }
 
@@ -211,7 +229,7 @@ function exportList(values: Values): number {
   if (out === undefined) throw new UsageError('give --out <file>');
   const module = format === 'pytest' ? moduleName(out) : '';
   const root = projectRoot();
-  if (resolve(out).startsWith(join(root, '.flakeverdict') + sep)) {
+  if (inOwnFolder(out)) {
     throw new UsageError('--out must not be in .flakeverdict');
   }
   const { entries, config } = exported(values, root, out);
@@ -229,7 +247,7 @@ function exportList(values: Values): number {
     ...(format === 'pytest'
       ? [`run it from ${forTerminal(dirname(resolve(out)))}: python -m pytest -p ${module}`]
       : [
-          `run: cargo nextest run -E "$(cat ${forTerminal(out)})"`,
+          `run: cargo nextest run -E "$(cat ${shellWord(forTerminal(out))})"`,
           'nextest stops at an entry for a test binary that is gone; quarantine remove <id> fixes that',
         ]),
   ];

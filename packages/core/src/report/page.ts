@@ -73,14 +73,14 @@ export function pick(tests: readonly PageTest[], choice: Choice): PageTest[] {
       choice.statuses.has(test.status) && (text === '' || test.name.toLowerCase().includes(text)),
   );
   const { sort } = choice;
-  if (sort !== 'rank') {
-    found.sort((a, b) => {
-      if (sort === 'name') return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
-      if (sort === 'status') return order.indexOf(a.status) - order.indexOf(b.status);
-      return a.failures - b.failures;
-    });
-  }
-  return choice.descending ? found.reverse() : found;
+  if (sort === 'rank') return choice.descending ? found.reverse() : found;
+  const way = choice.descending ? -1 : 1;
+  // Equal rows keep the order of the report, whichever way.
+  return found.sort((a, b) => {
+    if (sort === 'name') return way * (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    if (sort === 'status') return way * (order.indexOf(a.status) - order.indexOf(b.status));
+    return way * (a.failures - b.failures);
+  });
 }
 
 /** Room for a strip, in pixels, at this width of the window. */
@@ -223,7 +223,7 @@ export function page(): void {
     const name = make('td', undefined, 'test');
     name.append(
       make('div', test.name, 'name'),
-      make('div', test.detail, 'quiet'),
+      dated(make('div', undefined, 'quiet'), test.detail),
       history(test, runs, opened),
     );
     const timeline = make('td', undefined, 'history');

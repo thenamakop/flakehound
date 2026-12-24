@@ -15,6 +15,8 @@ const LIMITS = {
   file: 2_000_000,
   /** Run attempts of one report on its run axis: far above the raw window of 200 runs. */
   runs: 1000,
+  /** Run attempts of all reports together, so that a large matrix fits the file. */
+  allRuns: 5000,
   /** No file of that size holds more rows and items, so a larger page is never written out. */
   rows: 20_000,
 };
@@ -42,7 +44,7 @@ const written = (spans: readonly Span[]): string =>
     .join('');
 
 /** One report as the page shows it, without any limit on its rows. */
-function partOf(shown: Shown, messages: boolean): PagePart {
+function partOf(shown: Shown, messages: boolean, maxRuns: number): PagePart {
   const { report } = shown;
   const { head, history, sections, answer, about } = content(shown);
   const out: PagePart = {
@@ -54,7 +56,7 @@ function partOf(shown: Shown, messages: boolean): PagePart {
       .slice(1)
       .filter((line) => line !== history)
       .map(written),
-    runs: report.runs.slice(-LIMITS.runs).map((run) => ({
+    runs: report.runs.slice(-maxRuns).map((run) => ({
       ...run,
       runId: brief(run.runId, 40),
       startedAt: brief(run.startedAt, 40),
@@ -75,7 +77,7 @@ function partOf(shown: Shown, messages: boolean): PagePart {
           detail: written(detail),
           passes,
           failures,
-          timeline: timeline.slice(-LIMITS.runs),
+          timeline: timeline.slice(-maxRuns),
         };
       });
       continue;
@@ -179,9 +181,10 @@ export function renderHtml(
   const all = [shown].flat();
   // The quarantine file is the repository's, so it is listed once.
   const listed = all.findIndex((one) => one.quarantine);
+  const maxRuns = Math.min(LIMITS.runs, Math.ceil(LIMITS.allRuns / all.length));
   const parts = all.map((one, i) => {
     const { quarantine, ...rest } = one;
-    return partOf(i === listed ? one : rest, messages);
+    return partOf(i === listed ? one : rest, messages, maxRuns);
   });
   const holdsText = parts.some((p) => p.sections.some((s) => s.items.some((i) => i.message)));
   const named = messages && all.some((one) => (one.problems?.length ?? 0) > 0);

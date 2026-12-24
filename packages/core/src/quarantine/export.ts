@@ -51,16 +51,20 @@ const matcher = (text: string): string =>
     .replace(/[\t\n\r\u007f-\u009f]/g, (char) => SHORT_ESCAPES[char] ?? `\\u{${hex(char)}}`);
 
 /** A Python string, with nothing in it that a reader of the file can't see. */
-const python = (text: string): string =>
-  JSON.stringify(text).replace(/[\u007f-\u009f]|\p{Cf}|\p{Zl}|\p{Zp}/gu, (char) => {
-    const code = char.codePointAt(0) as number;
-    return code > 0xffff ? `\\U${hex(char).padStart(8, '0')}` : `\\u${hex(char).padStart(4, '0')}`;
-  });
+const python = (text: string): string => {
+  const escaped = (char: string) =>
+    char.length > 1 ? `\\U${hex(char).padStart(8, '0')}` : `\\u${hex(char).padStart(4, '0')}`;
+  return JSON.stringify(text)
+    .replace(HIDDEN, escaped)
+    .replace(/[\u007f-\u009f]/g, escaped);
+};
 
 type Named = { term: string } | { why: string };
 
 function nextest([suite, classname, name]: Parts): Named {
   if (suite.startsWith('@setup-script:')) return { why: 'a setup script is not a test' };
+  // ponytail: a harness whose names hold runs of spaces has them collapsed here, so such a test
+  // keeps running; a list from `cargo nextest list` would give the real names.
   if (classname !== suite || suite === '' || name === '') {
     return { why: 'not a test as cargo-nextest reports one' };
   }
@@ -84,14 +88,29 @@ function pytest([, classname, name]: Parts, file: string | null): Named {
 const plugin = (ids: readonly string[], module: string): string =>
   `# Written by \`flakeverdict quarantine export\`. It leaves out exactly these tests.
 # Run it from the folder that holds this file: python -m pytest -p ${module}
+import re
+import unicodedata
+
 QUARANTINED = set([
 ${ids.map((id) => `    ${python(id)},\n`).join('')}])
 
 
+def _as_listed(nodeid):
+    # flakeverdict keeps a name with each run of spaces as one space.
+    text = unicodedata.normalize("NFC", nodeid)
+    return re.sub(r"[\\t\\n\\v\\f\\r \\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+", " ", text).strip(" ")
+
+
 def pytest_collection_modifyitems(config, items):
+    names = {}
+    for item in items:
+        names.setdefault(_as_listed(item.nodeid), set()).add(item.nodeid)
+    # Tests that differ only in their spaces can't be told apart, so they all run.
+    ambiguous = {key for key, found in names.items() if len(found) > 1}
+    listed = QUARANTINED - ambiguous
     kept, left_out = [], []
     for item in items:
-        (left_out if item.nodeid in QUARANTINED else kept).append(item)
+        (left_out if _as_listed(item.nodeid) in listed else kept).append(item)
     if left_out:
         config.hook.pytest_deselected(items=left_out)
         items[:] = kept

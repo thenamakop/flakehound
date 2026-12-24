@@ -70,6 +70,13 @@ describe('pick', () => {
   };
   const names = (choice: Partial<Choice>) => pick(tests, { ...all, ...choice }).map((t) => t.name);
 
+  test('rows that sort as equal keep the order of the report, whichever way', () => {
+    const tied = tests.map((t) => ({ ...t, failures: 1 }));
+    const by = (descending: boolean) =>
+      pick(tied, { ...all, sort: 'failures', descending }).map((t) => t.name);
+    expect(by(true)).toEqual(by(false));
+  });
+
   test('the order of the report unless another is asked for', () => {
     expect(names({})).toEqual(['b', 'A', 'c']);
     expect(names({ sort: 'status' })).toEqual(['A', 'b', 'c']);

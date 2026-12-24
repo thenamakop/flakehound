@@ -9,6 +9,12 @@ const entry = (
 ): QuarantineEntry => ({ id, file, reason: 'r', owner: 'o', addedAt: '2026-01-01', expiresAt });
 const OPTIONS: ExportOptions = { today: '2026-12-24', aliases: [], rules: [], module: 'skip_them' };
 
+test('the plugin holds no character that a reader of the file can not see', () => {
+  const one = entry(['pytest', 't', 'a\u3164\u2800\ufe0f\u{e0001}'], 't.py');
+  const { content } = exportQuarantine('pytest', [one], OPTIONS);
+  expect(content).toContain('"t.py::a\\u3164\\u2800\\ufe0f\\U000e0001"');
+});
+
 describe('nextest', () => {
   const made = (entries: QuarantineEntry[], options = OPTIONS) =>
     exportQuarantine('nextest', entries, options);

@@ -310,3 +310,11 @@ test('the history counts stay out of the page, where the count lines say them', 
   const [part] = dataOf(renderHtml(shownOf(flaky(['a'])))).parts;
   expect(part?.head.join()).not.toContain('in history');
 });
+
+test('a matrix of many jobs with long histories stays under the file limit', () => {
+  const one = shownOf(flaky(['a']));
+  const run = one.report.runs[0] as Shown['report']['runs'][number];
+  const runs = Array.from({ length: 200 }, (_, i) => ({ ...run, runId: `100000000${i}` }));
+  const all = Array.from({ length: 256 }, () => ({ report: { ...one.report, runs } }));
+  expect(Buffer.byteLength(renderHtml(all))).toBeLessThanOrEqual(2_000_000);
+});
