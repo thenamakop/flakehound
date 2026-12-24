@@ -438,10 +438,13 @@ export function page(): void {
     }
     root.append(box);
   });
-  window.addEventListener('resize', () => {
+  const fit = () => {
     const now = stripRoom(document.documentElement.clientWidth);
     if (now === room) return;
     room = now;
     for (const draw of tables) draw();
-  });
+  };
+  window.addEventListener('resize', fit);
+  // A scrollbar that the finished page brought takes room that the strips were drawn for.
+  fit();
 }
