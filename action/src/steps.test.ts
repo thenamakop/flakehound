@@ -6,7 +6,14 @@ import { join } from 'node:path';
 import { readHistory } from '@flakeverdict/core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { run } from './run.js';
-import { type FakeRun, fakeGitHub, fakeRunner, HEAD, type Repo } from './testing.js';
+import {
+  type FakeComment,
+  type FakeRun,
+  fakeGitHub,
+  fakeRunner,
+  HEAD,
+  type Repo,
+} from './testing.js';
 
 const PASS = '<testcase classname="c" name="adds"/>';
 const FAIL = '<testcase classname="c" name="checkout"><failure message="boom"/></testcase>';
@@ -278,6 +285,26 @@ describe('mode: collect and mode: report', () => {
     // The report job alone is run again. The record is an earlier attempt and what was sent.
     const { outputs } = await report({ attempt: 2 });
     expect(Object.keys(outputs).sort()).toEqual(['failed-tests', 'history']);
+  });
+
+  test('when every test job passed, an old comment says so, and how many sent results', async () => {
+    const comments: FakeComment[] = [];
+    const inPull = {
+      env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+      event: {
+        pull_request: { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } },
+      },
+      repo: { comments },
+    };
+    await collect('22', { ...inPull, inputs: { 'job-context': '77 failure' } });
+    await report(inPull);
+    writeFileSync('report.xml', suite(PASS));
+    await collect('22', { ...inPull, id: 2 });
+    await report({ ...inPull, id: 2 });
+    expect(comments).toHaveLength(1);
+    expect(comments[0]?.body).toContain(
+      'all tests passing in the latest run (results from 1 test job',
+    );
   });
 
   test('not all tests are passing when a test job had failed', async () => {

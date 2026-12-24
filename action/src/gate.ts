@@ -165,7 +165,7 @@ function mainLines(judged: Judged, reports: GateReports): Span[][] {
   if (decision.reason === 'age-unknown') {
     return [
       [
-        'quarantine is shown as advice only, because the start of the job is not known, so the report could be from an earlier job. Is actions: read given?',
+        'quarantine is shown as advice only, because the start of the job is not known, so the report could be from an earlier job. It needs actions: read, and the job-context input left at its default',
       ],
     ];
   }
@@ -235,6 +235,7 @@ export async function gateStep(
       history: () => emptyHistory(localJobKey(), trusted.config.generation),
       runner,
       exitCode: result === 'passed' ? 0 : (inputs.testExitCode ?? 1),
+      pullRequest: context.pull !== null,
     });
 
   let reports = await read(null);
@@ -247,8 +248,8 @@ export async function gateStep(
     reports = await read(null);
     judged = judge(reports);
   }
-  // Red could turn green, if the reports are of this job.
-  if (judged.decision.reason === 'age-unknown') {
+  // Red could turn green, or a passed run red, if the reports are of this job.
+  if (['age-unknown', 'new-flaky'].includes(judged.decision.reason)) {
     const startedAt = await jobStart(api, context, inputs.job.checkRunId);
     if (startedAt !== null) {
       reports = await read(startedAt);
@@ -271,7 +272,7 @@ export async function gateStep(
   const outcome = decision.code === 0 ? 'pass' : 'fail';
   log(deps, [...lines.map(inTerminal), `flakeverdict gate: ${outcome} (exit ${decision.code})`]);
   deps.io.output('gate-result', decision.reason);
-  if (problems.length + matched.length > 0 && decision.code !== 0) {
+  if (decision.code !== 0) {
     deps.io.error(`flakeverdict gate: fail (${decision.reason}); the log of this step says why`);
   }
   // A changed result is also written where the run is read (design 11.3).

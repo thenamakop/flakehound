@@ -9,13 +9,13 @@ inputs:
     description: Report files or patterns, one per line. Needed in every mode but report.
     required: false
   environment:
-    description: Names the environment of a matrix job, as ${{ toJSON(matrix) }}
+    description: Names the environment of a matrix job, as the matrix context written as JSON
     required: false
   environment-fingerprint:
     description: Any text that changes when the environment does, such as a hash of the installed dependencies
     required: false
   test-outcome:
-    description: The outcome of the test step, as ${{ steps.<id>.outcome }}
+    description: The outcome of the test step, from the steps context (outcome, not conclusion)
     required: false
   test-exit-code:
     description: The exit code of the test command, for gate

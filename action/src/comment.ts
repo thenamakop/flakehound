@@ -78,8 +78,10 @@ export async function writeComment(
   const body = `${mark}\n${text}`;
   const comments = `/repos/${context.repository}/issues`;
   let old: Comment | null = null;
+  let looked = false;
   try {
     old = await ownComment(api, context, mark);
+    looked = true;
     if (old) {
       await api.write('PATCH', `${comments}/comments/${Number(old.fullDatabaseId)}`, { body });
     } else if (create) {
@@ -90,7 +92,10 @@ export async function writeComment(
     // Whatever went wrong, the summary still has to be written.
     const denied = error instanceof ApiError && error.kind === 'permission';
     const reason = denied ? 'add pull-requests: write' : (error as Error).message;
-    if (!old) return `no pull request comment: ${reason}`;
+    if (!old && looked) return `no pull request comment: ${reason}`;
+    if (!old) {
+      return `no pull request comment: ${reason}. It was not looked up, so an older one may be out of date`;
+    }
     const commit = commitLine.exec(old.body)?.[1];
     return `**the pull request comment could not be updated; it still describes ${commit ? `commit ${commit}` : 'an earlier commit'}** (${reason})`;
   }

@@ -146,6 +146,7 @@ async function gate(options: Options = {}) {
     said,
     infos: runner.infos,
     summary: runner.summary(),
+    errors: runner.errors,
     asked: github.requests,
   };
 }
@@ -579,4 +580,89 @@ test('report text reaches the log only between the lines that stop workflow comm
   expect(token).toBeDefined();
   expect(last).toBe(`::${token}::`);
   expect(infos.slice(-2)[0]).toContain('::error::x');
+});
+
+describe('what the reviews found', () => {
+  test('one old report among fresh ones keeps quarantine out', async () => {
+    report(failing('a'));
+    report(passing('b'), { file: 'old.xml', at: '2026-12-24T11:50:00Z' });
+    const { code, said } = await gate({
+      api: quarantined('a'),
+      inputs: { reports: 'report.xml\nold.xml' },
+    });
+    expect(code).toBe(1);
+    expect(said).toContain('old.xml is older than this test run');
+  });
+
+  test('an old report does not make a passed run fail for a new flaky test', async () => {
+    report(retried('a'), { at: '2026-12-24T11:50:00Z' });
+    const { code } = await gate({
+      outcome: 'success',
+      api: quarantined('other'),
+      inputs: { 'fail-on-new-flaky': 'true', dialect: 'surefire' },
+    });
+    expect(code).toBe(0);
+  });
+
+  test('a base that could not be read says nothing about merging', async () => {
+    write(QUARANTINE, formatQuarantine([entry('a')]));
+    report(failing('a'));
+    const no = () => new Response('{"message":"no"}', { status: 500 });
+    const { code, said } = await gate({
+      repo: { fail: (path) => (path.includes('/contents/') ? no() : null) },
+    });
+    expect(code).toBe(1);
+    expect(said).not.toContain('would be quarantined');
+  });
+
+  test('on a pull request, a failure is new on this pull request', async () => {
+    report(failing('b'));
+    expect((await gate({ api: quarantined('a') })).said).toContain('new failure on this PR');
+  });
+
+  test('every red end has an annotation', async () => {
+    report(retried('a'));
+    const { errors } = await gate({
+      outcome: 'success',
+      api: quarantined('other'),
+      inputs: { 'fail-on-new-flaky': 'true', dialect: 'surefire' },
+    });
+    expect(errors.join()).toContain('flakeverdict gate: fail (new-flaky)');
+  });
+
+  test('on another branch, the checked-out commit of the branch is not the one that is read', async () => {
+    const newest = commit({ [QUARANTINE]: formatQuarantine([]) });
+    commit({ [QUARANTINE]: formatQuarantine([entry('a')]) });
+    write('other.json', JSON.stringify({ repository: { default_branch: 'master' } }));
+    report(failing('a'));
+    const { code } = await gate({
+      env: {
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_REF: 'refs/heads/feature',
+        GITHUB_EVENT_PATH: join(folder, 'other.json'),
+      },
+      repo: { commits: [newest], date: NOW, job: { started_at: STARTED } },
+    });
+    expect(code).toBe(1);
+  });
+
+  test.each([
+    ['100', 0, 'quarantined'],
+    ['1', 1, 'runner-other'],
+  ])('nextest: exit code %s', async (exit, code, result) => {
+    report(failing('a'));
+    const found = await gate({
+      api: quarantined('a'),
+      inputs: { dialect: 'nextest', 'test-exit-code': exit },
+    });
+    expect([found.code, found.result]).toEqual([code, result]);
+  });
+
+  test('a quarantine file over the size limit is not read through the API', async () => {
+    report(failing('a'));
+    const large = `${quarantined('a')[QUARANTINE]}${' '.repeat(1_100_000)}`;
+    const { code, said } = await gate({ api: { [QUARANTINE]: large } });
+    expect(code).toBe(1);
+    expect(said).toContain('is over 1000000 bytes');
+  });
 });

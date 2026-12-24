@@ -65,7 +65,7 @@ function written(
         }
       }
       for (const item of items) {
-        out.push(`- ${line(item.spans)}`);
+        out.push(`- ${line((form === 'comment' && item.inComment) || item.spans)}`);
         for (const detail of item.details ?? []) out.push(`  - ${line(detail)}`);
         if (!item.message || !messages || limit.message === 0) continue;
         const { text, cut } = cutText(item.message, limit.message);

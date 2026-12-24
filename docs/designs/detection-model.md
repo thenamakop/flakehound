@@ -1440,7 +1440,7 @@ The history already stores no messages, only fingerprints (section 2.4). A finge
 | Output | Messages |
 | --- | --- |
 | Job summary and log | Yes. GitHub masks both |
-| Pull request comment | **Never.** It shows the test name, the verdict with its facts, a short fingerprint id and a link to the job summary |
+| Pull request comment | **Never.** It shows the test name, the verdict with its facts, a short fingerprint id and a link to the job summary. A problem outside any test is shown by its suite only, because a runner can write the error into the name |
 | HTML report uploaded by the Action | No, unless `include-messages: true` is set |
 | HTML report from the command line (`report --html`) | Yes, unless `--no-messages` is given. The page starts with a banner: "contains raw failure messages; don't publish this file" |
 
@@ -1642,7 +1642,7 @@ The final job needs 17 requests per run, and one more for each test job, to down
 1. If the checkout contains that commit, it reads the files from git. This costs no request.
 2. Otherwise it uses the API: 2 requests per job for the two files, 1 more to read the commit when one of them is not there, and 1 more for the newest commit on another branch than the default.
 
-`gate` asks only when a test failed, or, with `fail-on-new-flaky`, when a test passed only on a retry. If every failure is quarantined and the test step failed, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, a project without `config.json` makes 161 requests per run, or 6 runs per hour. With the base commit in the checkout it is 89 requests, or 11 runs per hour.
+`gate` asks only when a test failed, or, with `fail-on-new-flaky`, when a test passed only on a retry. If every failure is quarantined and the test step failed, or if a test would be called new flaky, one more request reads the start time of the job (section 11.2). In the worst case, with 6 environments and 4 shards and a failure in every job, a project without `config.json` makes 161 requests per run, or 6 runs per hour. With the base commit in the checkout it is 89 requests, or 11 runs per hour.
 
 `gate` uses the commit id from the pull request event and not the name `origin/<base>`. Tests that ran earlier in the same job can move a branch name in the checkout, but with `GIT_NO_REPLACE_OBJECTS=1` they can't change what a commit id shows. `actions/checkout` fetches [only one commit by default](https://github.com/actions/checkout#readme), so the docs page shows how to fetch the base commit too.
 
@@ -1714,13 +1714,6 @@ steps:
     continue-on-error: true
     run: pnpm test
 
-  - name: Report
-    if: ${{ !cancelled() }}
-    uses: thenamakop/flakeverdict@v0
-    with:
-      reports: reports/*.xml
-      environment: ${{ toJSON(matrix) }}
-
   - name: Gate
     if: ${{ !cancelled() }}
     uses: thenamakop/flakeverdict@v0
@@ -1728,8 +1721,16 @@ steps:
       mode: gate
       reports: reports/*.xml
       test-outcome: ${{ steps.tests.outcome }}
+
+  - name: Report
+    if: ${{ !cancelled() }}
+    uses: thenamakop/flakeverdict@v0
+    with:
+      reports: reports/*.xml
+      environment: ${{ toJSON(matrix) }}
 ```
 
+* **`gate` comes before the report step.** The report step reads the status of the job, and with `continue-on-error` the job still looks passed until `gate` has failed it. In the other order, a failure outside the tests could leave the comment saying that all tests pass.
 * **`continue-on-error` hides every test failure until `gate` runs.** Use it only together with the gate step. Without that step, a failed test run is green.
 * **`outcome`, not `conclusion`.** With `continue-on-error`, GitHub reports `conclusion` as `success` even when the tests failed.
 * **A wrong step id gives an empty value,** not an error. `gate` therefore fails when `test-outcome` is empty or not a known value, because it can't prove the test result. It also fails for `cancelled` and `skipped`, because then the tests did not finish.

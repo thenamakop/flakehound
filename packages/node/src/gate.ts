@@ -148,6 +148,8 @@ function reasonFor({ id, match }: ReportedFailure): Span[] {
 
 /** Entries of the working tree, only to explain why a failure stays red. */
 export function notYetMerged(root: string, read: ReadReports, trusted: Trusted, today: string) {
+  // Without the merged files every entry here would look new, and merged ones too.
+  if (trusted.problem) return null;
   try {
     const options = { today, aliases: trusted.config.aliases };
     return new Set(
@@ -175,6 +177,8 @@ export interface JudgeOptions {
   today: string;
   failOnNewFlaky: boolean;
   checkoutDir: string;
+  /** A failure that is new is said to be new on this pull request. */
+  pullRequest?: boolean;
   /** Asked only when there are reports to compare. */
   history: () => History;
   /** What the runner's result says, once the dialects of the reports are known. */
@@ -206,7 +210,12 @@ export function judgeGate({ read, state }: GateReports, options: JudgeOptions): 
     const past = history.records.filter((r) => r.key.runId !== record.record.key.runId);
     report = analyze(
       { ...history, records: past },
-      { current: [record], aliases: config.aliases, settings: readSettings() },
+      {
+        current: [record],
+        aliases: config.aliases,
+        settings: readSettings(),
+        pullRequest: options.pullRequest ?? false,
+      },
     );
     if (options.failOnNewFlaky) {
       const shown = new Set(

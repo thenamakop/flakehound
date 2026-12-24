@@ -21,6 +21,8 @@ export interface Item {
   details?: Span[][];
   /** Failure text. Shown in a job summary and a terminal, never in a comment. */
   message?: string;
+  /** What a comment shows instead of `spans`, where a name may hold failure text. */
+  inComment?: Span[];
 }
 
 export interface Section {
@@ -234,6 +236,8 @@ export function content(shown: Shown): Content {
     items: [
       ...problems.map((p) => ({
         spans: [outside([p.suite, p.name].filter(Boolean).join(' > '))],
+        // A runner can write the error into the name, so a comment has the suite only.
+        inComment: [p.suite ? outside(p.suite) : 'a problem outside any test'],
         ...(p.message ? { message: p.message } : {}),
       })),
       ...report.runProblems

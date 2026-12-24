@@ -38,6 +38,7 @@ interface Options {
   commit?: string;
   inputs?: Record<string, string>;
   repo?: Repo;
+  job?: string;
 }
 
 async function pullRequest(options: Options = {}) {
@@ -76,7 +77,7 @@ async function pullRequest(options: Options = {}) {
       GITHUB_REF: 'refs/pull/7/merge',
       GITHUB_SHA: HEAD,
       GITHUB_RUN_ID: '42',
-      GITHUB_JOB: 'test',
+      GITHUB_JOB: options.job ?? 'test',
       GITHUB_API_URL: 'https://api.test',
       GITHUB_GRAPHQL_URL: 'https://api.test/graphql',
       GITHUB_SERVER_URL: 'https://github.test',
@@ -104,11 +105,45 @@ describe('when a pull request gets a comment', () => {
     expect(summary).toContain('boom-message');
   });
 
+  test('a message that a runner puts into a name stays out of the comment', async () => {
+    const problem = `<testsuite name="vitest unhandled errors"><testcase classname="vitest unhandled errors" name="Unhandled Rejection: password=hunter2"><error message="x"/></testcase></testsuite>`;
+    const { summary } = await pullRequest({ report: problem, inputs: { dialect: 'vitest' } });
+    expect(comments[0]?.body).toContain('vitest unhandled errors');
+    expect(comments[0]?.body).not.toContain('hunter2');
+    expect(summary).toContain('hunter2');
+  });
+
   test('a failed test and a comment: update it', async () => {
     await pullRequest();
     await pullRequest({ commit: 'f'.repeat(40) });
     expect(comments).toHaveLength(1);
     expect(comments[0]?.body).toContain('commit fffffff, ');
+  });
+
+  test('two jobs of one workflow keep two comments', async () => {
+    await pullRequest();
+    await pullRequest({ job: 'e2e' });
+    expect(comments).toHaveLength(2);
+  });
+
+  test('a comment that only quotes the marker is left as it is', async () => {
+    await pullRequest();
+    const [first] = comments as [FakeComment];
+    first.body = `as shown:\n${first.body}`;
+    const quoted = first.body;
+    await pullRequest({ commit: 'f'.repeat(40) });
+    expect(comments).toHaveLength(2);
+    expect(comments[0]?.body).toBe(quoted);
+  });
+
+  test('a lookup that failed does not say that there is no comment', async () => {
+    await pullRequest();
+    const { summary } = await pullRequest({
+      repo: {
+        fail: (path) => (path.endsWith('/graphql') ? new Response('{}', { status: 502 }) : null),
+      },
+    });
+    expect(summary).toContain('so an older one may be out of date');
   });
 
   test('a retry that absorbed a failure: write one', async () => {

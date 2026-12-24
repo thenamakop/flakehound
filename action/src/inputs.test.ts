@@ -40,6 +40,24 @@ test('action.yml declares the outputs', () => {
   ]);
 });
 
+test('the runner reads an expression only where a default has one', () => {
+  // Anywhere else in action.yml the runner may refuse to load the action.
+  const lines = metadata.split('\n').filter((line) => line.includes('${{'));
+  expect(lines.filter((line) => !/^ {4}default: /.test(line))).toEqual([]);
+  expect(metadata).toContain('default: ${{ job.check_run_id }} ${{ job.status }}\n');
+  expect(metadata).toContain('default: ${{ github.token }}\n');
+  expect(/^ {2}fail-on-new-flaky:\n(?: {4}.*\n)*? {4}default: "false"$/m.test(metadata)).toBe(true);
+});
+
+test('the example of gate judges the outcome of the test step, before it reports', () => {
+  const example = readFileSync(new URL('../../docs/examples/gate.yml', import.meta.url), 'utf8');
+  const step = /- id: (\w+)\n\s+continue-on-error: true/.exec(example)?.[1];
+  expect(example).toContain(`test-outcome: \${{ steps.${step}.outcome }}`);
+  // The report step must not run first: the job would still look passed to it.
+  expect(example.match(/uses: thenamakop\/flakeverdict/g)).toHaveLength(2);
+  expect(example.indexOf('mode: gate')).toBeLessThan(example.lastIndexOf('uses: thenamakop'));
+});
+
 test('the defaults', () => {
   expect(readInputs(env())).toMatchObject({
     mode: 'full',
