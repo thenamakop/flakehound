@@ -246,7 +246,8 @@ describe('a suite that counts more failures than it shows', () => {
   const atTop = (declared: number, shown: number) => [
     { report: 'report.xml', suite: null, declared, shown },
   ];
-  const go = '<testsuite name="g"><properties><property name="go.version"/></properties></testsuite>';
+  const go =
+    '<testsuite name="g"><properties><property name="go.version"/></properties></testsuite>';
 
   test.each([
     ['a failure that only the top counts', 'failures="2"', one('failures="1"', F), atTop(2, 1)],
