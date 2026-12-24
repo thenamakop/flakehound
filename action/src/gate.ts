@@ -257,7 +257,7 @@ export async function gateStep(
     }
   }
 
-  const { decision, matched, problems } = judged;
+  const { decision, matched } = judged;
   const unmerged =
     reports.read && named !== null ? notYetMerged(root, reports.read, trusted, day) : null;
   const lines: Span[][] = [...reports.lines, ...failureLines(judged, reports.read, unmerged)];

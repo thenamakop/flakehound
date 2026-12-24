@@ -216,7 +216,7 @@ async function publish(
   const reports = judged.map((one, i) => {
     const messages = [
       // The first line of a report without history says this already.
-      ...historyMessages(search, one.item.found, inputs.retentionDays).filter(
+      ...historyMessages(search, one.item.found, inputs.retentionDays, saved.state).filter(
         (m) => m !== 'no history yet' || one.report.window.records > 0,
       ),
       ...(i === judged.length - 1 ? [...general, ...extra.problems] : []),
@@ -227,7 +227,9 @@ async function publish(
     };
   });
   const said = new Set([
-    ...judged.flatMap((one) => historyMessages(search, one.item.found, inputs.retentionDays)),
+    ...judged.flatMap((one) =>
+      historyMessages(search, one.item.found, inputs.retentionDays, saved.state),
+    ),
     ...general,
   ]);
   for (const message of said) {
@@ -354,9 +356,12 @@ export async function report(step: Step): Promise<void> {
   }
   const read = sent.sent.length;
   const jobs = (count: number) => `${count} test ${count === 1 ? 'job' : 'jobs'}`;
+  const counted = sent.mixed
+    ? `${read} results of test jobs; after a re-run some jobs can not be told apart, so older results are counted too. Set the environment input`
+    : `results from ${jobs(read)}`;
   const note =
     sent.unread === 0
-      ? `results from ${jobs(read)}`
+      ? counted
       : `results from ${read} of ${jobs(read + sent.unread)}; ${sent.unread} could not be read${sent.denied ? '. Is actions: read given?' : ''}`;
   if (read === 0) {
     problems.push(
@@ -403,7 +408,7 @@ export async function report(step: Step): Promise<void> {
   await publish(step, search, judged, saved, {
     shown: (one) => ({ run: runStats(one.item.records) }),
     // The failed tests of a job that was not read are not known.
-    failed: unread || sent.unread > 0 ? null : failedTests(step, records),
+    failed: unread || sent.unread > 0 || sent.mixed ? null : failedTests(step, records),
     problems,
     passing:
       !configError &&

@@ -409,6 +409,8 @@ export async function searchHistories(
         found.reports = 0;
         continue;
       }
+      // Such a run may not have got to upload anything (design 8.3).
+      if (item.run.status !== 'completed' || item.run.conclusion === 'cancelled') continue;
       found.absent++;
       if (report) found.reports++;
       found.isNew =
@@ -529,7 +531,7 @@ export async function searchHistories(
       }
     }
   } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
+    if (!(error instanceof ApiError || error instanceof ZipError)) throw error;
   }
   search.others = [...others.values()];
   return search;
@@ -538,17 +540,28 @@ export async function searchHistories(
 const named = ({ job, environment }: JobKey) => `'${job ?? 'unknown'}' (${environment})`;
 
 /** What is said about the history of one job key, in the words of design 8.8 and 11.5. */
-export function historyMessages(search: Search, found: Found, retentionDays: number): string[] {
+export function historyMessages(
+  search: Search,
+  found: Found,
+  retentionDays: number,
+  uploaded: Saved['state'] = 'saved',
+): string[] {
   const messages: string[] = [];
-  const { failed, writes } = search;
-  const later = writes
-    ? 'This run was saved and will be added later'
-    : 'The results of this run count for re-runs of this run only';
-  const anew = writes ? ', starting a new one' : '';
+  const { failed } = search;
+  // What is said about this run has to fit what was uploaded.
+  const writes = search.writes && uploaded !== 'not-saved';
+  const later =
+    uploaded === 'not-saved'
+      ? 'Nothing of this run was saved'
+      : writes
+        ? 'This run was saved and will be added later'
+        : 'The results of this run count for re-runs of this run only';
+  const starts = writes && uploaded === 'saved';
+  const anew = starts ? ', starting a new one' : '';
   // What is read of a key without a full history: it goes into the new one.
   const earlier = new Set(found.histories.flatMap((h) => h.records.map((r) => r.recordId))).size;
   const withRecords =
-    writes && earlier > 0 ? ` with ${earlier} earlier record${earlier === 1 ? '' : 's'}` : '';
+    starts && earlier > 0 ? ` with ${earlier} earlier record${earlier === 1 ? '' : 's'}` : '';
   if (found.isNew && found.full.size === 0 && !found.newer) {
     return [
       !found.appeared && earlier === 0
@@ -690,7 +703,10 @@ export async function saveRuns(
   let kind: Kind = 'run';
   let leftOut = false;
   for (const { found, records } of items) {
-    const tested = records.filter((r) => !trusted || r.record.commit?.sha === context.sha);
+    // A test job sends what it has: the report job shows it, and leaves it out of the history.
+    const tested = records.filter(
+      (r) => !trusted || !search || r.record.commit?.sha === context.sha,
+    );
     leftOut ||= tested.length < records.length;
     const [first, ...rest] = tested.map((record) => recordOnly(record, generation));
     if (!first) continue;
@@ -749,6 +765,8 @@ export interface SentRecords {
   unread: number;
   /** One of them was refused for a missing permission. */
   denied: boolean;
+  /** A re-run among jobs that look the same: which record replaced which is not known. */
+  mixed: boolean;
   /**
    * What was read, by artifact id and then job key, so that the history search asks for none of it
    * again. An artifact that could not be read has no files: it is counted already.
@@ -816,11 +834,22 @@ export async function sentRecords(
   }
   const place = ({ jobKey, record }: Sent) => `${keyName(jobKey)} ${record.record.key.shard}`;
   const latest = new Map<string, number>();
+  const attempts = new Set<string>();
+  const alike = new Set<string>();
   for (const one of sent) {
     latest.set(place(one), Math.max(one.attempt, latest.get(place(one)) ?? 0));
+    const own = `${place(one)} ${one.attempt}`;
+    if (attempts.has(own)) alike.add(place(one));
+    attempts.add(own);
   }
+  // Two records of one attempt for one place are two jobs. Which of them ran again is not known,
+  // so none of their records is left out.
+  const mixed = sent.some(
+    (one) => alike.has(place(one)) && one.attempt < Number(latest.get(place(one))),
+  );
   return {
-    sent: sent.filter((one) => one.attempt === latest.get(place(one))),
+    sent: sent.filter((one) => alike.has(place(one)) || one.attempt === latest.get(place(one))),
+    mixed,
     warnings: [...warnings],
     unread,
     denied,

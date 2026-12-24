@@ -597,3 +597,75 @@ describe('the requests of a job', () => {
     120_000,
   );
 });
+
+describe('what a report job must not claim', () => {
+  const inPull = (comments: FakeComment[]) => ({
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/7/merge' },
+    event: {
+      pull_request: { number: 7, head: { sha: 'b'.repeat(40), repo: { full_name: 'o/r' } } },
+    },
+    repo: { comments },
+  });
+  /** A comment that says a test failed, and then what a later run of these jobs says. */
+  async function later(first: () => void, second: () => void = () => {}) {
+    const comments: FakeComment[] = [];
+    await collect('22', { ...inPull(comments), inputs: { 'job-context': '77 failure' } });
+    await report(inPull(comments));
+    first();
+    await collect('22', { ...inPull(comments), id: 2 });
+    second();
+    const { outputs, summary } = await report({ ...inPull(comments), id: 2 });
+    return { outputs, summary, comment: comments[0]?.body ?? '' };
+  }
+  const config = (text: string) => () => {
+    mkdirSync('.flakeverdict', { recursive: true });
+    writeFileSync('.flakeverdict/config.json', text);
+  };
+
+  test('not all passing with a damaged config', async () => {
+    const { comment } = await later(() => writeFileSync('report.xml', suite(PASS)), config('{'));
+    expect(comment).not.toContain('all tests passing');
+  });
+
+  test('neither a count nor all passing where a report was rejected', async () => {
+    const { comment, outputs } = await later(() =>
+      writeFileSync('report.xml', '<!DOCTYPE x><testsuite/>'),
+    );
+    expect(comment).not.toContain('all tests passing');
+    expect(outputs['failed-tests']).toBeUndefined();
+  });
+
+  test('after a re-run, jobs that look the same are all counted, and no number is claimed', async () => {
+    writeFileSync(
+      'report.xml',
+      suite(PASS, '<testcase classname="c" name="x"><failure/></testcase>'),
+    );
+    await collect('22', { inputs: { environment: '', 'job-context': '77 failure' } });
+    await collect('22', { inputs: { environment: '', 'job-context': '77 failure' } });
+    writeFileSync('report.xml', suite(PASS));
+    await collect('22', { inputs: { environment: '' }, attempt: 2 });
+    const { outputs, summary } = await report({ attempt: 2 });
+    expect(outputs['failed-tests']).toBeUndefined();
+    expect(summary).toContain('can not be told apart');
+    expect(summary).toContain('c > x');
+  });
+
+  test('a job that tested another commit is still reported, and is not added', async () => {
+    const other = { sha: 'd'.repeat(40) };
+    vi.stubEnv('GITHUB_SHA', other.sha);
+    await collect('22', { env: { GITHUB_SHA: HEAD }, sha: other.sha });
+    const { summary, outputs, said } = await report();
+    expect(outputs['failed-tests']).toBe('1');
+    expect(outputs.history).not.toBe('saved');
+    expect(`${said}\n${summary}`).toContain('tested another commit');
+  });
+
+  test('nothing is said to be saved when nothing was', async () => {
+    const { said, outputs } = await step({
+      inputs: { reports: 'report.xml\ngone.xml' },
+      repo: { fail: () => new Response('{}', { status: 502 }) },
+    });
+    expect(outputs.history).toBe('not-saved');
+    expect(said).not.toContain('will be added later');
+  });
+});

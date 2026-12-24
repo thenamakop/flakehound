@@ -165,9 +165,12 @@ export function fakeGitHub(repo: Repo) {
     const own = /^actions\/runs\/(\d+)\/artifacts$/.exec(path);
     if (own) {
       const found = runs.find((run) => run.id === Number(own[1]))?.artifacts ?? [];
+      // A page of them, as GitHub gives them.
+      const size = Number(url.searchParams.get('per_page') ?? 30);
+      const from = (Number(url.searchParams.get('page') ?? 1) - 1) * size;
       return json({
         total_count: found.length,
-        artifacts: found.map((artifact) => ({
+        artifacts: found.slice(from, from + size).map((artifact) => ({
           id: idOf(artifact),
           name: artifact.name,
           expired: artifact.expired ?? false,

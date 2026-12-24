@@ -44,8 +44,8 @@ test('the runner reads an expression only where a default has one', () => {
   // Anywhere else in action.yml the runner may refuse to load the action.
   const lines = metadata.split('\n').filter((line) => line.includes('${{'));
   expect(lines.filter((line) => !/^ {4}default: /.test(line))).toEqual([]);
-  expect(metadata).toContain('default: ${{ job.check_run_id }} ${{ job.status }}\n');
-  expect(metadata).toContain('default: ${{ github.token }}\n');
+  expect(metadata).toMatch(/default: \$\{\{ job\.check_run_id \}\} \$\{\{ job\.status \}\}\n/);
+  expect(metadata).toMatch(/default: \$\{\{ github\.token \}\}\n/);
   expect(/^ {2}fail-on-new-flaky:\n(?: {4}.*\n)*? {4}default: "false"$/m.test(metadata)).toBe(true);
 });
 

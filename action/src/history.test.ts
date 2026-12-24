@@ -993,3 +993,91 @@ describe('writing', () => {
     expect(result.messages).toEqual(['history was not saved: storage is full']);
   });
 });
+
+describe('what the second review of trust and history found', () => {
+  /** A history of another job, larger than this job's limit lets a zip be. */
+  const large = () => {
+    const other: JobKey = { ...jobKey, job: 'e2e' };
+    return {
+      name: artifactName('history', keyName(other), 1, 'ab'),
+      files: { [fileName(other)]: 'x'.repeat(500_000) },
+    };
+  };
+
+  test('a history of another job that can not be unpacked does not end the step', async () => {
+    const { found } = await search({ runs: [{ id: 1, artifacts: [large()] }] });
+    expect(found.histories).toEqual([]);
+  });
+
+  test('runs that are running or were cancelled are not among the 20 without the key', async () => {
+    const busy = (await without(2, 20)).map((run) => ({ ...run, status: 'in_progress' }));
+    const { result, found } = await search(
+      { runs: [await saved(1), ...busy], fail: listingHangs(1) },
+      {},
+      [jobKey],
+      2000,
+    );
+    expect([result.failed?.kind, mayReplace(result, found)]).toEqual(['timeout', false]);
+  });
+
+  test('they do not make a project look new either', async () => {
+    const busy = Array.from({ length: 25 }, (_, i) => ({
+      id: 2 + i,
+      conclusion: 'cancelled',
+      artifacts: [],
+    }));
+    const { found } = await search({ runs: [await saved(1), ...busy] });
+    expect(found.full.size).toBe(1);
+  });
+
+  test('a time limit after fewer than 20 runs without the key starts nothing', async () => {
+    const runs = [
+      ...(await without(1, 10)),
+      ...(await without(11, 5)),
+      ...(await recordsOnly(16, 15, HEAD)),
+    ];
+    const { result, found } = await search({ runs, fail: listingHangs(1) }, {}, [jobKey], 2000);
+    expect([result.failed?.kind, result.looked, mayReplace(result, found)]).toEqual([
+      'timeout',
+      20,
+      false,
+    ]);
+  });
+
+  test('another failure than a time limit starts nothing after 20 runs without the key', async () => {
+    const fail = (p: string) =>
+      p.endsWith('/actions/runs/1/artifacts') ? new Response('{}', { status: 502 }) : null;
+    const { result, found } = await search({ runs: await without(1, 30), fail });
+    expect([result.failed === null, mayReplace(result, found)]).toEqual([false, false]);
+  });
+
+  test('a compare that is refused is not a commit that was removed', async () => {
+    const { result, found } = await search({
+      commits: [HEAD, ...COMMITS],
+      runs: [await saved(1, { head_sha: 'c150' })],
+      fail: answers(403, 'c150'),
+    });
+    expect([found.removed, mayReplace(result, found)]).toEqual([0, false]);
+  });
+
+  test('test jobs beyond the first page of artifacts are read too', async () => {
+    const artifacts = await Promise.all(
+      Array.from({ length: 105 }, async (_, i) => ({
+        name: artifactName('run', key, 1, `${i.toString(16)}-a`),
+        files: {
+          [fileName(jobKey)]: writeHistory(recordOnly(await record(9000, { id: 10_000 + i }), 1)),
+        },
+      })),
+    );
+    const { fetch } = fakeGitHub({ runs: [{ id: 9000, artifacts }] });
+    const api = githubApi({
+      url: 'https://api.test',
+      token: 't',
+      budgetMs: 30_000,
+      fetch,
+      now: Date.now,
+    });
+    const sent = await sentRecords(api, context, { generation: 1, maxBytes: 100_000 });
+    expect(sent.sent).toHaveLength(105);
+  }, 60_000);
+});
