@@ -1,6 +1,6 @@
 // A report as Markdown, for a job summary or a pull request comment (design 9.3).
 import { type Content, content, type Shown, type Span } from './content.js';
-import { codeBlock, codeSpan, cutText } from './escape.js';
+import { codeBlock, codeSpan, cutNote, cutText } from './escape.js';
 
 export type MarkdownForm = 'summary' | 'comment';
 
@@ -69,11 +69,7 @@ function written(
         for (const detail of item.details ?? []) out.push(`  - ${line(detail)}`);
         if (!item.message || !messages || limit.message === 0) continue;
         const { text, cut } = cutText(item.message, limit.message);
-        const note = cut
-          ? text
-            ? '(truncated)'
-            : '(message left out: too long to cut safely)'
-          : '';
+        const note = cut ? cutNote(text) : '';
         // A blank line on each side ends the list, so the block can't be read as part of it.
         out.push('', ...(text ? [codeBlock(text)] : []), ...(note ? [note] : []), '');
       }

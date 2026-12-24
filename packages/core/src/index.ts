@@ -73,6 +73,7 @@ export {
 export { type Match, matchFailures, type ReportedFailure } from './quarantine/match.js';
 export { type Shown, type Span, shortId, testName } from './report/content.js';
 export { codeSpan, cutText, forTerminal } from './report/escape.js';
+export { BANNER, type HtmlOptions, renderHtml } from './report/html.js';
 export { type MarkdownForm, renderMarkdown } from './report/markdown.js';
 export type {
   Counts,

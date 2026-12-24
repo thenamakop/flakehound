@@ -1671,6 +1671,8 @@ Only tests with a failure of their own get a row (section 4.4). One row takes ab
 
 The full text is still in the runner's own report.
 
+**The whole file** is at most 2,000,000 bytes. Where more rows and items than that are given, the last ones are left out and counted. A page with several reports, one for each job key, has one limit for all of them, so the later reports lose their rows first, as in the job summary.
+
 ## 11. Failure modes and what the user sees
 
 ### 11.1 Principles
@@ -1931,6 +1933,6 @@ These are entries for the roadmap:
 These parts of the plan stay valid and are not repeated here:
 
 * **The command list (7.1):** `analyze`, `rerun`, `gate`, `quarantine add/remove/list/export`, `report --html` and `doctor`. This document adds options and exit codes 4 and 5.
-* **The HTML report (7.3):** one file with inline CSS, JavaScript and data, no network requests, and a strict Content-Security-Policy. Its views are the summary, ranked flaky and suspect tables, pass and fail timeline per test, clusters and quarantine status. It works with a keyboard and has light and dark themes. This document adds what it lists (section 4.4), its size limits (section 10.5) and its rule for messages (section 9.4).
+* **The HTML report (7.3):** one file with inline CSS, JavaScript and data, no network requests, and a strict Content-Security-Policy. Its views are the summary, ranked flaky and suspect tables, pass and fail timeline per test, clusters and quarantine status. It works with a keyboard and has light and dark themes. This document adds what it lists (section 4.4), its size limits (section 10.5) and its rule for messages (section 9.4). It lists the quarantine entries as expired, about to expire (14 days or less, *tunable*) or active.
 
 Everything else in section 7 is replaced: the steps of the Action (sections 8 and 10.4), its security rules (section 9), and the rules for `gate` and quarantine (sections 9.6 and 11.2).

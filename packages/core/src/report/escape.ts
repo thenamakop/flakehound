@@ -19,6 +19,17 @@ export const forTerminal = (text: string): string =>
 export const messageLines = (text: string): string[] =>
   text.split(/\r\n|\r|\n/).map((line) => forTerminal(line.replaceAll('\t', '    ')));
 
+/** For the HTML report: line breaks and tabs stay, everything else invisible is marked. */
+export const forPage = (text: string): string =>
+  text
+    .replace(/\r\n?/g, '\n')
+    .replace(CONTROL, (c) => (c === '\n' || c === '\t' ? c : mark(c)))
+    .replace(HIDDEN, mark);
+
+/** What to say after a message that was cut (design 9.3). */
+export const cutNote = (kept: string): string =>
+  kept ? '(truncated)' : '(message left out: too long to cut safely)';
+
 const longestRun = (text: string): number =>
   (text.match(/`+/g) ?? []).reduce((most, run) => Math.max(most, run.length), 0);
 

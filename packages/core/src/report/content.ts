@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { failureRate } from '../analyze/confidence.js';
 import { SUITE_SEPARATOR } from '../ingest/normalize.js';
+import { byEntry, idOf, isExpired, type QuarantineEntry } from '../quarantine/file.js';
 import type { Report, ReportTest } from './model.js';
 
 /** Outside text: a test name, a file, an environment, a warning that quotes a report. */
@@ -50,6 +51,38 @@ export interface Shown {
   ambiguous?: ReadonlyMap<string, { results: number; files: string[] }>;
   /** Entries of this run that are not tests and failed (design 3.6). */
   problems?: readonly { suite: string; name: string; message: string }[];
+  /** The quarantine file and today's date, for the report that lists its entries. */
+  quarantine?: { entries: readonly QuarantineEntry[]; today: string };
+}
+
+/** An entry that stops counting within this many days is about to expire (*tunable*). */
+const EXPIRES_SOON = 14;
+
+/** Expired first, then those about to expire, because they need somebody. */
+function quarantineItems({ entries, today }: NonNullable<Shown['quarantine']>): Item[] {
+  const rank = (entry: QuarantineEntry) => {
+    if (isExpired(entry, today)) return 0;
+    const days = (Date.parse(entry.expiresAt) - Date.parse(today)) / 86_400_000;
+    return days <= EXPIRES_SOON ? 1 : 2;
+  };
+  return [...entries]
+    .sort((a, b) => rank(a) - rank(b) || byEntry(a, b))
+    .map((entry) => {
+      const { expiresAt, owner, reason, file } = entry;
+      const state = [
+        `expired on ${expiresAt}`,
+        `about to expire on ${expiresAt}`,
+        `active until ${expiresAt}`,
+      ][rank(entry)] as string;
+      return {
+        spans: [testName(idOf(entry)), `: ${state}`],
+        details: [
+          ['owner ', outside(owner)],
+          ['reason: ', outside(reason)],
+          ...(file === null ? [] : [['file ', outside(file)]]),
+        ],
+      };
+    });
 }
 
 /** A test is named in a command by this, never by text from a report (design 9.3). */
@@ -329,6 +362,11 @@ export function content(shown: Shown): Content {
     }),
   };
 
+  const quarantine: Section = {
+    title: 'Quarantine',
+    items: shown.quarantine ? quarantineItems(shown.quarantine) : [],
+  };
+
   const warnings: Section = {
     title: 'Warnings',
     items: report.warnings.map((w) => ({ spans: [outside(w)] })),
@@ -346,6 +384,7 @@ export function content(shown: Shown): Content {
       environments,
       unstable,
       ambiguous,
+      quarantine,
       warnings,
     ].filter((s) => s.items.length > 0 || (s.cells?.length ?? 0) > 0),
   };
