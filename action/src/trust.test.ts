@@ -57,7 +57,7 @@ function branch(length: number) {
       if (path.startsWith('/repos/o/r/commits?')) {
         return commits.slice(0, 100).map((sha) => ({ sha }));
       }
-      const sha = /compare\/([^.]+)\.\.\.master/.exec(path)?.[1] as string;
+      const sha = /compare\/([^.]+)\.\.\./.exec(path)?.[1] as string;
       if (commits.includes(sha)) return { status: 'ahead' };
       throw new ApiError('GitHub answered 404', 'other', 404);
     },
@@ -73,13 +73,14 @@ describe('commits of the default branch', () => {
       true,
     ]);
     expect(await commits.recent('commit-100')).toBe(false);
-    expect(paths).toEqual(['/repos/o/r/commits?sha=master&per_page=100']);
+    expect(paths).toEqual(['/repos/o/r/commits?sha=refs%2Fheads%2Fmaster&per_page=100']);
   });
 
   test('a commit 150 back is found through the compare call', async () => {
     const { commits, paths } = branch(300);
     expect(await commits.compare('commit-150', 5)).toEqual({ on: 'yes' });
-    expect(paths).toEqual(['/repos/o/r/compare/commit-150...master?per_page=1&page=2']);
+    // The full ref: a tag of the same name can't be meant.
+    expect(paths).toEqual(['/repos/o/r/compare/commit-150...refs%2Fheads%2Fmaster?per_page=1&page=2']);
   });
 
   test.each(['diverged', 'behind'])('a commit that is %s is not on the branch', async (status) => {

@@ -463,7 +463,9 @@ describe('where the files of .flakeverdict/ come from', () => {
       },
     });
     expect(code).toBe(0);
-    expect(asked.filter((path) => path.startsWith('commits/'))).toEqual(['commits/master']);
+    expect(asked.filter((path) => path.startsWith('commits/'))).toEqual([
+      'commits/refs%2Fheads%2Fmaster',
+    ]);
     expect(contents(asked)).toEqual([
       `contents/${QUARANTINE}?ref=${newest}`,
       `contents/${CONFIG}?ref=${newest}`,

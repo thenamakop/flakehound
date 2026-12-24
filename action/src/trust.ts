@@ -48,7 +48,8 @@ export type OnBranch = { on: 'yes' | 'no' } | { on: 'unknown'; why: string };
  * a whole search. An older one takes a compare call each, and the caller says how many there may be.
  */
 export function defaultBranchCommits(api: Api, { repository, defaultBranch }: Repository) {
-  const branch = encodeURIComponent(defaultBranch ?? '');
+  // The full ref. With a bare name a tag of the same name could be meant (design 8.3).
+  const branch = encodeURIComponent(`refs/heads/${defaultBranch ?? ''}`);
   let newest: Promise<Set<string>> | undefined;
   const compared = new Map<string, Promise<OnBranch>>();
 

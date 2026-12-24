@@ -118,7 +118,7 @@ async function readFromGitHub(
     let commit = named;
     if (commit === null) {
       if (context.defaultBranch === null) throw new InputError('the default branch is not known');
-      const branch = encodeURIComponent(context.defaultBranch);
+      const branch = encodeURIComponent(`refs/heads/${context.defaultBranch}`);
       const newest = await api.get<{ sha?: unknown }>(
         `/repos/${context.repository}/commits/${branch}`,
       );
