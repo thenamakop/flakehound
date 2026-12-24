@@ -800,6 +800,18 @@ test('a record that can not be read does not stand for a history', async () => {
   expect([found.unreadable, mayReplace(result, found)]).toEqual([0, true]);
 });
 
+test('a zip with more histories of the job than any matrix has is not read', async () => {
+  const [job] = key.split('.');
+  const names = Array.from({ length: 1001 }, (_, i) => `${job}.${String(i).padStart(12, '0')}`);
+  const many = {
+    name: artifactName('history', 'all', 1, 'ab'),
+    files: Object.fromEntries(names.map((name) => [`${name}.ndjson`, '{}'])),
+  };
+  const { result, found } = await search({ runs: [{ id: 1, artifacts: [many] }] });
+  expect(result.warnings.join()).toContain('too many histories');
+  expect([found.unreadable, mayReplace(result, found)]).toEqual([1, false]);
+});
+
 test('a history of a report job that can not be read may hold any key', async () => {
   const { result, found } = await search({ runs: [{ id: 1, artifacts: [unreadableAll()] }] });
   expect([found.unreadable, mayReplace(result, found)]).toEqual([1, false]);

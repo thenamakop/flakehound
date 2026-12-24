@@ -1491,7 +1491,7 @@ Test names are shown everywhere. A name that contains a secret will be published
 * **A missing file through the API.** GitHub can answer 404 also where the token may not read the repository. The Action therefore takes a 404 as "no such file" only if it can read the commit itself with the same token. Otherwise the message says that the quarantine could not be read, and names `contents: read`. **Phase 5 checks** what a private repository answers.
 * **A re-run uses the same event,** so an entry that was removed in the meantime can still apply until the pull request gets a new commit. Its expiry date still counts.
 
-New entries and aliases therefore count only after they are merged into the base branch. A pull request that targets another unmerged branch uses that branch's entries. This can't reach the default branch, because the pull request to the default branch reads the default branch's own files.
+New entries and aliases therefore count only after they are merged into the base branch. A pull request that targets another unmerged branch uses that branch's entries. A pull request to the default branch reads the default branch's own files. One gap stays: GitHub does not run the checks again when the base of a pull request is changed, so a result made with the entries of another branch stays until the next run. The example workflow for `gate` therefore also runs on `edited`.
 
 This affects pull requests that only add a quarantine entry. If the flaky test fails in that same pull request, the result stays red, and `gate` explains it:
 

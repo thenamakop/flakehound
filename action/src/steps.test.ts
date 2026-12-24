@@ -301,6 +301,15 @@ describe('mode: collect and mode: report', () => {
     expect(summary).toContain('no results from test jobs');
   });
 
+  test('text of the project can not add Markdown to the summary of a report job', async () => {
+    mkdirSync('.flakeverdict', { recursive: true });
+    const key = 'x\n\n## All tests passed';
+    writeFileSync('.flakeverdict/config.json', JSON.stringify({ [key]: 1 }));
+    const { summary } = await report();
+    expect(summary).toContain('All tests passed');
+    expect(summary).not.toMatch(/^## All tests passed/m);
+  });
+
   test('a report job that can not list artifacts says which permission', async () => {
     const { code, said } = await report({
       repo: { fail: () => new Response('{"message":"no"}', { status: 403 }) },

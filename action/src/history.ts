@@ -17,7 +17,7 @@ import { type Api, ApiError } from './api.js';
 import { artifactName, fileName, type Kind, keyName, parseName } from './artifacts.js';
 import type { Context } from './context.js';
 import { defaultBranchCommits, type Run, TRUSTED_EVENTS, trustedRun } from './trust.js';
-import { readZip } from './zip.js';
+import { readZip, ZipError } from './zip.js';
 
 /** Runs with a usable full history that are enough (design 8.3, *tunable*). */
 const FULL_RUNS = 5;
@@ -192,12 +192,16 @@ export async function searchHistories(
       `/repos/${context.repository}/actions/artifacts/${artifact.id}/zip`,
       limit,
     );
-    const names: string[] = [];
-    readZip(zip, (name) => names.push(name) < 0, limit);
-    const found = new Map<string, string>();
-    for (const name of names) {
+    // Each name once: every read walks the whole zip.
+    const names = new Set<string>();
+    readZip(zip, (name) => names.add(name).size < 0, limit);
+    const asked = [...names].flatMap((name) => {
       const key = /^([0-9a-f]{12}\.[0-9a-f]{12})\.ndjson$/.exec(name)?.[1];
-      if (!key || !wanted(key)) continue;
+      return key && wanted(key) ? [{ name, key }] : [];
+    });
+    if (asked.length > MOST_KEYS) throw new ZipError('too many histories in one artifact');
+    const found = new Map<string, string>();
+    for (const { name, key } of asked) {
       // One at a time: the limit is for each history, and a report job puts several in one zip.
       for (const content of readZip(zip, (other) => other === name, limit).values()) {
         found.set(key, content);
@@ -735,6 +739,8 @@ export interface Sent {
 
 /** Results of this run's test jobs that are downloaded at the same time. */
 const DOWNLOADS = 10;
+/** A matrix has at most 256 jobs; an artifact with more histories than this is not from one. */
+const MOST_KEYS = 1000;
 
 export interface SentRecords {
   sent: Sent[];

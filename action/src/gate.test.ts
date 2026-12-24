@@ -1,10 +1,19 @@
 // `mode: gate`, from report files to exit code (design 9.6 and 11.2), against a fake GitHub and, for a
 // checkout that holds the base commit, a real git repository.
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { formatQuarantine, type QuarantineEntry } from '@flakeverdict/core';
+import { git, inTerminal } from '@flakeverdict/node';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { codeAfterError, run } from './run.js';
 import { fakeGitHub, fakeRunner, HEAD, type Repo } from './testing.js';
@@ -526,6 +535,40 @@ describe('when a report counts as written during the job', () => {
     expect(jobs((await gate({ outcome: 'success', api: quarantined('a') })).asked)).toEqual([]);
     expect(jobs((await gate({ api: quarantined('a') })).asked)).toEqual(['actions/jobs/77']);
   });
+});
+
+// Windows looks for a program in the working folder before PATH, and that folder is the checkout.
+test.skipIf(process.platform !== 'win32')('a git.exe in the checkout is not run', async () => {
+  // The planted program is a copy of Node. It leaves a mark however it is called.
+  const ran = join(folder, 'ran.txt');
+  write(
+    'mark.cjs',
+    `if (/git\\.exe$/i.test(process.execPath)) require('node:fs').writeFileSync(${JSON.stringify(ran)}, 'ran');`,
+  );
+  copyFileSync(process.execPath, join(folder, 'git.exe'));
+  vi.stubEnv('NoDefaultCurrentDirectoryInExePath', undefined);
+  vi.stubEnv('NODE_OPTIONS', `--require="${join(folder, 'mark.cjs').replaceAll('\\', '/')}"`);
+  // First, that it would run: without this, the test could never fail.
+  spawnSync('git', ['-c', 'a.b=c'], { cwd: folder, stdio: 'ignore' });
+  expect(existsSync(ran)).toBe(true);
+  rmSync(ran);
+
+  report(failing('a'));
+  await gate({ api: quarantined('a') });
+  expect(existsSync(ran)).toBe(false);
+});
+
+test('git is not given the token', () => {
+  vi.stubEnv('INPUT_GITHUB-TOKEN', 'secret-token-0123');
+  const environment = git(['-c', 'alias.environment=!env', 'environment'], folder);
+  expect(environment).toContain('GIT_NO_LAZY_FETCH=1');
+  expect(environment).not.toContain('secret-token-0123');
+});
+
+test('a long name is never cut inside a word, so that a secret in it is masked whole', () => {
+  const secret = 'secret-0123456789';
+  expect(inTerminal([{ name: `${'a '.repeat(496)}${secret}` }])).not.toContain('secr');
+  expect(inTerminal([{ name: `x${secret.repeat(100)}` }])).toBe('(a name too long to show) …');
 });
 
 test('report text reaches the log only between the lines that stop workflow commands', async () => {

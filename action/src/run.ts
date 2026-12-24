@@ -34,6 +34,8 @@ export function codeAfterError(env: NodeJS.ProcessEnv): number {
 
 /** The exit code of the step. Only a wrong input and `gate` can make it fail (design 11.1). */
 export async function run(env: NodeJS.ProcessEnv, deps: Deps): Promise<number> {
+  // Windows would run a git.exe that lies in the checkout. No program here is looked for there.
+  process.env.NoDefaultCurrentDirectoryInExePath = '1';
   const { io } = deps;
   let inputs: Inputs;
   try {

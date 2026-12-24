@@ -39,7 +39,8 @@ export function git(
     return execFileSync('git', [...SAFE, ...args], {
       cwd,
       // A lazy fetch can run the program that reaches the remote.
-      env: { ...process.env, GIT_NO_LAZY_FETCH: '1', ...env },
+      // git has no use for the token of the Action.
+      env: { ...process.env, 'INPUT_GITHUB-TOKEN': undefined, GIT_NO_LAZY_FETCH: '1', ...env },
       stdio: ['ignore', 'pipe', 'ignore'],
       maxBuffer: 256 * 2 ** 20,
     })

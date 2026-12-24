@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   aliasMap,
   analyze,
+  codeSpan,
   type History,
   isFailure,
   type JobKey,
@@ -339,7 +340,8 @@ export async function report(step: Step): Promise<void> {
   const options = { generation: config.generation, maxBytes: settings.historyMaxBytes };
   const problems = configError ? [`${configError}; this run was not added to history`] : [];
   const nothing = (lines: readonly string[]) =>
-    deps.io.summary(`## flakeverdict\n\n${lines.join('\n\n')}\n`);
+    // Some of it quotes files of the project: it is shown as text, never as Markdown.
+    deps.io.summary(`## flakeverdict\n\n${lines.map((line) => codeSpan(line)).join('\n\n')}\n`);
   let sent: SentRecords;
   try {
     sent = await sentRecords(client(context, step.inputs, deps, RESULTS_MS), context, options);

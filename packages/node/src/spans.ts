@@ -1,7 +1,11 @@
 // A line of flakeverdict's own words and outside names, made safe for where it is shown.
-import { codeSpan, forTerminal, type Span } from '@flakeverdict/core';
+import { codeSpan, cutText, forTerminal, type Span } from '@flakeverdict/core';
 
-const plain = (name: string): string => name.slice(0, 1000);
+/** Cut only between words: a secret in a name is masked only where it is whole (design 9.3). */
+function plain(name: string): string {
+  const { text, cut } = cutText(name, 1000);
+  return cut ? `${text || '(a name too long to show)'} …` : name;
+}
 
 /** A line of flakeverdict's own words and outside names, for a terminal or for Markdown. */
 export const inTerminal = (spans: readonly Span[]): string =>
