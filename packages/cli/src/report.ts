@@ -1,10 +1,18 @@
 // `flakeverdict report --html`: the same as `analyze`, as one page. It only reads the history.
+import { statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { type QuarantineEntry, renderHtml } from '@flakeverdict/core';
-import { InputError, readQuarantine, today, UsageError } from '@flakeverdict/node';
+import { findReports, InputError, readQuarantine, today, UsageError } from '@flakeverdict/node';
 import { COMMON } from './common.js';
 import { judge } from './judged.js';
 import { emit, note } from './output.js';
+
+/** The same file by any spelling of its path. */
+function sameFile(a: string, b: string): boolean {
+  const one = statSync(a, { throwIfNoEntry: false });
+  const other = statSync(b, { throwIfNoEntry: false });
+  return !!one && !!other && one.dev === other.dev && one.ino === other.ino;
+}
 
 export async function reportCommand(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -20,7 +28,12 @@ export async function reportCommand(args: string[]): Promise<number> {
       'no-messages': { type: 'boolean', default: false },
     },
   });
-  if (values.html === undefined) throw new UsageError('give --html <file>');
+  const { html } = values;
+  if (html === undefined) throw new UsageError('give --html <file>');
+  const inputs = [...findReports(positionals), ...(values.history ? [values.history] : [])];
+  if (inputs.some((input) => sameFile(input, html))) {
+    throw new UsageError('--html names a file that the report is made from');
+  }
   const { root, complete, rejected, warnings, shown } = await judge(positionals, values);
   let entries: QuarantineEntry[] = [];
   let damaged = false;
@@ -36,6 +49,6 @@ export async function reportCommand(args: string[]): Promise<number> {
     ...shown(),
     ...(entries.length > 0 ? { quarantine: { entries, today: today() } } : {}),
   };
-  emit(renderHtml(found, { messages: !values['no-messages'] }), values.html);
+  emit(renderHtml(found, { messages: !values['no-messages'] }), html);
   return rejected || !complete || damaged ? 3 : 0;
 }

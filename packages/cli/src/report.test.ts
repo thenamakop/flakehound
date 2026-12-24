@@ -91,3 +91,17 @@ test('a report file that does not exist: 3', () => {
   expect(done.code).toBe(3);
   expect(existsSync(join(cwd, 'out.html'))).toBe(false);
 });
+
+test.each([['history.ndjson'], ['./junit.xml']])(
+  '--html never writes over an input: %s',
+  (target) => {
+    const cwd = downloaded();
+    write(cwd, { 'junit.xml': FAILING });
+    const done = cli(['report', 'junit.xml', '--html', target, '--history', 'history.ndjson'], {
+      cwd,
+    });
+    expect(done.code).toBe(2);
+    expect(read(cwd, 'junit.xml')).toBe(FAILING);
+    expect(read(cwd, 'history.ndjson')).toBe(readFileSync(HISTORY, 'utf8'));
+  },
+);

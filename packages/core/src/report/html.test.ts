@@ -174,3 +174,39 @@ test('quarantine entries are listed once, by what needs somebody first', () => {
     's > c > later: active until 2027-06-01',
   ]);
 });
+
+describe('what a history file can put into the run axis', () => {
+  const shown = (change: (report: Shown['report']) => Shown['report']): Shown => {
+    const { report } = shownOf(flaky(['a']));
+    return { report: change(report) };
+  };
+  const run = (runId: string) => ({ runId, runAttempt: 1, startedAt: 'x', commit: runId });
+
+  test('is marked and cut like any other text', () => {
+    const html = renderHtml(
+      shown((r) => ({
+        ...r,
+        jobKey: { ...r.jobKey, environment: 'e'.repeat(3_000_000) },
+        runs: [run(`\u202e${'9'.repeat(5000)}`)],
+      })),
+    );
+    expect(Buffer.byteLength(html)).toBeLessThanOrEqual(2_000_000);
+    const [part] = dataOf(html).parts;
+    expect(part?.runs[0]?.runId).toBe(`<U+202E>${'9'.repeat(32)}`);
+    expect(part?.runs[0]?.commit).toBe('<U+202E>9999');
+    expect(part?.title.length).toBeLessThan(1100);
+  });
+
+  test('keeps the newest 1,000 runs, and says so', () => {
+    const many = shown((r) => ({
+      ...r,
+      runs: Array.from({ length: 1200 }, (_, i) => run(String(i))),
+      tests: r.tests.map((t) => ({ ...t, timeline: `${'f'.repeat(200)}${'p'.repeat(1000)}` })),
+    }));
+    const [part] = dataOf(renderHtml(many)).parts;
+    expect(part?.runs).toHaveLength(1000);
+    expect(part?.runs[0]?.runId).toBe('200');
+    expect(part?.tests[0]?.timeline).toBe('p'.repeat(1000));
+    expect(part?.head).toContain('200 older runs are not drawn');
+  });
+});

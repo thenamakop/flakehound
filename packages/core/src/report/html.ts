@@ -13,7 +13,14 @@ const LIMITS = {
   /** Bytes of all messages together, and of the file (design 10.5, *tunable*). */
   messages: 1_000_000,
   file: 2_000_000,
+  /** Run attempts of one report on its run axis: far above the raw window of 200 runs. */
+  runs: 1000,
+  /** No file of that size holds more rows and items, so a larger page is never written out. */
+  rows: 20_000,
 };
+
+/** Text of a history file in a table cell. */
+const brief = (text: string, length: number): string => forPage(text).slice(0, length);
 
 export const BANNER = "contains raw failure messages; don't publish this file";
 
@@ -40,10 +47,15 @@ function partOf(shown: Shown, messages: boolean): PagePart {
   const { head, sections } = content(shown);
   const { broken, flaky, suspect } = report.counts.byStatus;
   const out: PagePart = {
-    title: forPage(report.jobKey.environment),
+    title: written([{ name: report.jobKey.environment }]),
     summary: `${broken} broken, ${flaky} flaky, ${suspect} suspect`,
     head: head.map(written),
-    runs: report.runs,
+    runs: report.runs.slice(-LIMITS.runs).map((run) => ({
+      ...run,
+      runId: brief(run.runId, 40),
+      startedAt: brief(run.startedAt, 40),
+      commit: run.commit === null ? null : brief(run.commit, 12),
+    })),
     sections: [],
     tests: [],
     empty: report.window.records === 0 ? NO_HISTORY : null,
@@ -59,7 +71,7 @@ function partOf(shown: Shown, messages: boolean): PagePart {
           detail: written(detail),
           passes,
           failures,
-          timeline,
+          timeline: timeline.slice(-LIMITS.runs),
         };
       });
       continue;
@@ -76,6 +88,8 @@ function partOf(shown: Shown, messages: boolean): PagePart {
     });
     out.sections.push({ title: section.title, items });
   }
+  const older = report.runs.length - out.runs.length;
+  if (older > 0) out.head.push(`${older.toLocaleString('en-US')} older runs are not drawn`);
   return out;
 }
 
@@ -178,10 +192,11 @@ export function renderHtml(
   const banner = holdsText || named ? BANNER : null;
   const written = (keep: number) =>
     document({ banner, notes: about, parts: cut(parts, keep) }, plain);
-  const total = parts.reduce(
+  const given = parts.reduce(
     (sum, p) => sum + p.tests.length + p.sections.reduce((n, s) => n + s.items.length, 0),
     0,
   );
+  const total = Math.min(given, LIMITS.rows);
   const fits = (text: string) => Buffer.byteLength(text) <= LIMITS.file;
   const full = written(total);
   if (fits(full)) return full;
