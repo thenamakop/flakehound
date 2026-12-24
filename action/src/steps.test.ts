@@ -1033,3 +1033,16 @@ describe('html-report', () => {
     expect(html).toContain('\\"node\\":\\"24\\"');
   });
 });
+
+test('the page ends with the size of the history, and begins with what is about this run', async () => {
+  await collect('22');
+  await collect('24');
+  const { uploads } = await report({ inputs: { 'html-report': 'true' } });
+  const page = uploads.find((u) => u.name.endsWith('.html'));
+  const data = JSON.parse(
+    /id="data">(.*)<\/script>/.exec(page?.files[page.name] ?? '')?.[1] ?? '',
+  ) as { notes: string[]; closing: string[] };
+  expect(data.notes.join()).toContain('results from 2 test jobs');
+  expect(data.notes.join()).not.toContain('history:');
+  expect(data.closing).toEqual([expect.stringMatching(/^history: .* of 15 MB/)]);
+});

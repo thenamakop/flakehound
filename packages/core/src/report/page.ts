@@ -53,6 +53,7 @@ export interface PageData {
   banner: string | null;
   notes: string[];
   parts: PagePart[];
+  closing: string[];
 }
 
 export type SortKey = 'rank' | 'status' | 'name' | 'failures';
@@ -452,6 +453,7 @@ export function page(): void {
     }
     root.append(box);
   });
+  for (const note of data.closing) root.append(make('p', note, 'quiet'));
   const fit = () => {
     const now = stripRoom(document.documentElement.clientWidth);
     if (now === room) return;

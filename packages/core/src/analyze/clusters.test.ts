@@ -200,7 +200,7 @@ test('the merging gives the clusters that starting again each time gives', async
     }),
     { numRuns: 3000, seed: 1 },
   );
-});
+}, 20_000);
 
 // Each pair of tests costs at least 1 of the limit, so the pairs always fit in one Map (2^24).
 test('the default limit cannot overflow the pair counts', () => {

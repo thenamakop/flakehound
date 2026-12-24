@@ -259,12 +259,13 @@ async function uploadReport(
   { context, inputs, deps }: Step,
   reports: Shown[],
   notes: readonly string[],
+  closing: readonly string[],
 ): Promise<string | null> {
   try {
     const name = reportName(context.runAttempt, randomUUID());
     const folder = mkdtempSync(join(context.temp, 'flakeverdict-'));
     const path = join(folder, name);
-    writeFileSync(path, renderHtml(reports, { messages: false }, notes));
+    writeFileSync(path, renderHtml(reports, { messages: false, closing }, notes));
     const id = await deps.upload(name, [path], folder, inputs.retentionDays, true);
     const { serverUrl, repository, runId } = context;
     return id === undefined
@@ -362,7 +363,7 @@ async function publish(
     notes.unshift(unsent);
   }
   if (inputs.htmlReport) {
-    const link = await uploadReport(step, reports, [...(extra.notes ?? []), ...plain, ...size]);
+    const link = await uploadReport(step, reports, [...(extra.notes ?? []), ...plain], size);
     if (link) notes.push(link);
   }
   // Last, so that whatever went wrong before it can be said at its top.

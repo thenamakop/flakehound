@@ -318,3 +318,9 @@ test('a matrix of many jobs with long histories stays under the file limit', () 
   const all = Array.from({ length: 256 }, () => ({ report: { ...one.report, runs } }));
   expect(Buffer.byteLength(renderHtml(all))).toBeLessThanOrEqual(2_000_000);
 });
+
+test('a closing note stands apart from the notes about this run', () => {
+  const data = dataOf(renderHtml(shownOf(flaky(['a'])), { closing: ['size'] }, ['this run']));
+  expect(data.notes).toEqual(['this run']);
+  expect(data.closing).toEqual(['size']);
+});

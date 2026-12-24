@@ -32,6 +32,8 @@ const NO_HISTORY =
 export interface HtmlOptions {
   /** Failure messages, and names that may hold failure text (design 9.4). Default: true. */
   messages?: boolean;
+  /** flakeverdict's own words that are not about this run: the end of the page. */
+  closing?: readonly string[];
 }
 
 const written = (spans: readonly Span[]): string =>
@@ -177,7 +179,7 @@ export function renderHtml(
   options: HtmlOptions = {},
   notes: readonly string[] = [],
 ): string {
-  const { messages = true } = options;
+  const { messages = true, closing = [] } = options;
   const all = [shown].flat();
   // The quarantine file is the repository's, so it is listed once.
   const listed = all.findIndex((one) => one.quarantine);
@@ -194,6 +196,7 @@ export function renderHtml(
     ...notes.map((note) => forPage(note).slice(0, LIMITS.message)),
     ...(dropped > 0 ? [`messages of ${dropped.toLocaleString('en-US')} failures left out`] : []),
   ];
+  const ending = closing.map((note) => forPage(note).slice(0, LIMITS.message));
   // Without the script: numbers and fixed words only.
   const plain = [
     '<p>This report needs JavaScript. Without it: <code>flakeverdict analyze --format md</code>.</p>',
@@ -204,7 +207,7 @@ export function renderHtml(
   ].join('');
   const banner = holdsText || named ? BANNER : null;
   const written = (keep: number) =>
-    document({ banner, notes: about, parts: cut(parts, keep) }, plain);
+    document({ banner, notes: about, parts: cut(parts, keep), closing: ending }, plain);
   const given = parts.reduce(
     (sum, p) => sum + p.tests.length + p.sections.reduce((n, s) => n + s.items.length, 0),
     0,
