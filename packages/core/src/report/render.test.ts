@@ -1,11 +1,14 @@
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { analyze } from '../analyze/analyze.js';
+import type { Impact } from '../analyze/impact.js';
+import { mergeHistories, recordOnly } from '../history/merge.js';
 import { madeRecord } from '../history/testing.js';
 import { keyOf } from '../ingest/normalize.js';
 import { type Shown, shortId } from './content.js';
 import { codeSpan, cutText, forTerminal } from './escape.js';
 import { renderMarkdown } from './markdown.js';
+import type { Report } from './model.js';
 import { renderTerminal } from './terminal.js';
 
 // The 24 names of the design check (9.3).
@@ -217,4 +220,59 @@ test('a character that is not drawn is marked, so that two names can not look al
     expect(forTerminal(`a${char}`)).toBe(`a<U+${code}>`);
     expect(codeSpan(`a${char}`)).toBe(`\` a<U+${code}> \``);
   }
+});
+
+/** A history in which `t` failed and then passed on one commit, and two other tests only passed. */
+function flaky(): Report {
+  const list = [id('a'), id('b'), id('t')].sort();
+  const commit = { sha: 'a'.repeat(40), from: 'checkout' as const };
+  const attempt = { outcome: 'failed' as const, fingerprint: 'f', durationMs: 1 };
+  const failed = {
+    test: list.indexOf(id('t')),
+    kind: 'attempts' as const,
+    attempts: [attempt],
+    reported: 'failed' as const,
+  };
+  return analyze(
+    mergeHistories([
+      recordOnly(madeRecord(1, { commit }, [failed], list), 1),
+      recordOnly(madeRecord(2, { commit }, [], list), 1),
+    ]),
+  );
+}
+
+/** That report, with what its test costs set by hand. */
+function costing(impact: Partial<Impact>): Shown {
+  const report = flaky();
+  const full: Impact = {
+    minutesPerWeek: 1,
+    lostRuns: 1,
+    absorbed: 0,
+    notes: [],
+    environments: [report.jobKey.environment],
+    ...impact,
+  };
+  const tests = report.tests.map((t) => ({ ...t, impact: full }));
+  return { report: { ...report, tests } };
+}
+
+describe('a cost that rounds to nothing', () => {
+  test.each([0, 0.04])('%s minutes are under 0.1', (minutesPerWeek) => {
+    const text = renderMarkdown(costing({ minutesPerWeek }));
+    expect(text).toContain('under 0.1 min per week (1 lost run)');
+    expect(text).not.toContain('about 0 min');
+  });
+
+  test('0.06 minutes are about 0.1', () => {
+    const text = renderMarkdown(costing({ minutesPerWeek: 0.06 }));
+    expect(text).toContain('about 0.1 min per week');
+  });
+
+  test('a cluster too', () => {
+    const report = flaky();
+    const cluster = { id: 'c', tests: [id('a'), id('b')], cohesion: 1, runs: 3 };
+    const clusters = [{ ...cluster, minutesPerWeek: 0.01 }] as Report['clusters'];
+    const text = renderMarkdown({ report: { ...report, clusters } });
+    expect(text).toContain('3 runs, under 0.1 min per week');
+  });
 });

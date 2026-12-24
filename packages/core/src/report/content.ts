@@ -85,6 +85,12 @@ function rate(test: ReportTest, confidence: number): string {
   return `${failed} (${percent(claim.low)} to ${percent(claim.high)})`;
 }
 
+/** Never "about 0": that reads as no cost, next to a run that was lost. */
+function perWeek(minutes: number): string {
+  const shown = Number(minutes.toFixed(1));
+  return shown === 0 ? 'under 0.1 min per week' : `about ${shown} min per week`;
+}
+
 function cost(test: ReportTest): string[] {
   const { impact } = test;
   if (!impact) return [];
@@ -92,7 +98,7 @@ function cost(test: ReportTest): string[] {
   const time =
     impact.minutesPerWeek === null
       ? `cost unknown (${lost})`
-      : `about ${Number(impact.minutesPerWeek.toFixed(1))} min per week (${lost})`;
+      : `${perWeek(impact.minutesPerWeek)} (${lost})`;
   const absorbed =
     impact.absorbed > 0 ? [`${count(impact.absorbed, 'failure')} absorbed by retries`] : [];
   return [[time, ...impact.notes].join(', '), ...absorbed];
@@ -271,9 +277,7 @@ export function content(shown: Shown): Content {
     items: report.clusters.map((c) => ({
       spans: [
         `${c.tests.length} tests, cohesion ${c.cohesion.toFixed(2)}, ${count(c.runs, 'run')}`,
-        ...(c.minutesPerWeek === null
-          ? []
-          : [`, about ${Number(c.minutesPerWeek.toFixed(1))} min per week`]),
+        ...(c.minutesPerWeek === null ? [] : [`, ${perWeek(c.minutesPerWeek)}`]),
       ],
       details: names(c.tests),
     })),
