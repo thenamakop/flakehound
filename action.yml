@@ -42,6 +42,10 @@ inputs:
     description: Make gate fail on a new flaky test (true or false)
     required: false
     default: "false"
+  html-report:
+    description: In modes full and report, upload the result as an HTML page, as an artifact of its own. It holds test names and no failure messages (true or false)
+    required: false
+    default: "false"
   github-token:
     description: The token for the GitHub API
     required: false

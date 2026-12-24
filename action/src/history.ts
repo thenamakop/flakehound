@@ -33,7 +33,7 @@ const COMPARES_WITHOUT_HISTORY = 20;
 /** Compare calls, and downloads of earlier runs, at the same time. */
 const AT_ONCE = 5;
 const MATRIX_DOCS =
-  'https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#104-time-and-requests-in-the-action';
+  'https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md#setups';
 
 interface Artifact {
   id: number;
@@ -672,7 +672,7 @@ export type Upload = (
   files: string[],
   folder: string,
   retentionDays: number,
-) => Promise<void>;
+) => Promise<unknown>;
 
 export interface Saved {
   state: 'saved' | 'record-only' | 'not-saved';

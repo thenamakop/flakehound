@@ -187,7 +187,8 @@ export function renderHtml(
   const named = messages && all.some((one) => (one.problems?.length ?? 0) > 0);
   const dropped = limitMessages(parts);
   const about = [
-    ...notes,
+    // A note can name a job or an environment.
+    ...notes.map((note) => forPage(note).slice(0, LIMITS.message)),
     ...(dropped > 0 ? [`messages of ${dropped.toLocaleString('en-US')} failures left out`] : []),
   ];
   // Without the script: numbers and fixed words only.

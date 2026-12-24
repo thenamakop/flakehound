@@ -22,8 +22,10 @@ process.exitCode = await run(process.env, {
     },
   },
   fetch,
-  async upload(name, files, folder, retentionDays) {
-    await new DefaultArtifactClient().uploadArtifact(name, files, folder, { retentionDays });
+  async upload(name, files, folder, retentionDays, raw = false) {
+    const options = { retentionDays, ...(raw ? { skipArchive: true } : {}) };
+    const sent = await new DefaultArtifactClient().uploadArtifact(name, files, folder, options);
+    return sent.id;
   },
   now: Date.now,
 });

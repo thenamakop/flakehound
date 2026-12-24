@@ -29,6 +29,7 @@ In a matrix, pass `environment: ${{ toJSON(matrix) }}`, so that each environment
 | `retention-days` | `14` | For how many days a history artifact is kept |
 | `history-max-size` | `15` | The largest history file, in MB (1,000,000 bytes) before zipping |
 | `comment` | `true` | Write a comment on the pull request |
+| `html-report` | `false` | In `full` and `report`, upload the result as [an HTML page](#the-html-report) |
 | `fail-on-new-flaky` | `false` | Make `gate` fail when this run shows a flaky test that is not quarantined |
 | `github-token` | `${{ github.token }}` | The token for the GitHub API |
 | `job-context` | set by itself | The id and the status of the job. Don't set it |
@@ -79,6 +80,17 @@ A test is shown as flaky when it both passed and failed on one commit. Ordinary 
 ## The pull request comment
 
 On a pull request, a comment is written when a test failed, or when a retry absorbed a failure. Once it exists, it is updated, and says "all tests passing in the latest run" when that is so. Each workflow and job that reports keeps its own comment. It holds no failure messages.
+
+## The HTML report
+
+With `html-report: true`, the `full` step, or the `report` job of a matrix, also uploads the result as one HTML page: an artifact of its own, `flakeverdict-report-<attempt>-<random>.html`, without a zip around it. The job summary links to it. The pull request comment does not change.
+
+* **It holds test names**, verdicts, counts, the environments and the pass and fail history of the listed tests. It holds **no failure messages**, because others can read the artifacts of a public repository. A test name that contains a secret is published.
+* **It has no quarantine list.** The checked-out file can be edited by a pull request. `flakeverdict report --html` on your machine shows the list.
+* **It is one more file each run**, kept for `retention-days`. That is why it is off by default.
+* The history is never read from it. A failed upload is a warning and changes nothing else.
+
+The page needs no network. Its policy lets no other script run.
 
 ## Quarantine
 

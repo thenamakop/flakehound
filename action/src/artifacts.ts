@@ -30,6 +30,10 @@ export const artifactName = (
   passed = false,
 ): string => `flakeverdict-${kind}-${key}-${attempt}-${id}${passed ? '-passed' : ''}`;
 
+/** Of an HTML report. `parseName` knows no such name, so it is never read as history. */
+export const reportName = (attempt: number, random: string): string =>
+  `flakeverdict-report-${attempt}-${random.slice(0, 8)}.html`;
+
 const NAME =
   /^flakeverdict-(history|run)-(all|[0-9a-f]{12}\.[0-9a-f]{12})-(\d+)-([0-9a-f-]+?)(-passed)?$/;
 

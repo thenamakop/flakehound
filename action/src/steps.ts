@@ -1,5 +1,7 @@
 // What each mode does with the results of this run (design 8.7, 10.4 and 11).
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   aliasMap,
   analyze,
@@ -12,6 +14,7 @@ import {
   type NewRecord,
   type Report,
   readSettings,
+  renderHtml,
   renderMarkdown,
   type Settings,
   type Shown,
@@ -25,7 +28,7 @@ import {
   shownWith,
 } from '@flakeverdict/node';
 import { type Api, ApiError, githubApi } from './api.js';
-import { keyName } from './artifacts.js';
+import { keyName, reportName } from './artifacts.js';
 import { writeComment } from './comment.js';
 import { type Context, readContext } from './context.js';
 import {
@@ -248,6 +251,31 @@ function silent({ config }: Step, search: Search): JobKey[] {
     .filter((jobKey) => search.newest?.has(keyName(jobKey, config.generation)));
 }
 
+/**
+ * The page, as an artifact of its own, with no failure message: others can read the artifacts of a
+ * public repository. Gives the line of the summary that links to it, or nothing after a warning.
+ */
+async function uploadReport(
+  { context, inputs, deps }: Step,
+  reports: Shown[],
+  notes: readonly string[],
+): Promise<string | null> {
+  try {
+    const name = reportName(context.runAttempt, randomUUID());
+    const folder = mkdtempSync(join(context.temp, 'flakeverdict-'));
+    const path = join(folder, name);
+    writeFileSync(path, renderHtml(reports, { messages: false }, notes));
+    const id = await deps.upload(name, [path], folder, inputs.retentionDays, true);
+    const { serverUrl, repository, runId } = context;
+    return id === undefined
+      ? `HTML report: the artifact ${codeSpan(name)}`
+      : `[HTML report](${serverUrl}/${repository}/actions/runs/${runId}/artifacts/${id})`;
+  } catch (error) {
+    deps.io.warn(`the HTML report was not uploaded: ${(error as Error).message}`);
+    return null;
+  }
+}
+
 /** The summary, the outputs and the messages, once the history was saved or not. */
 async function publish(
   step: Step,
@@ -292,25 +320,25 @@ async function publish(
   }
 
   const largest = [...saved.sizes].sort((a, b) => b.bytes - a.bytes)[0];
-  // Lines of the summary and of either comment, on their own.
+  // Lines of the summary and of either comment, on their own, and the same as plain text.
   const apart: string[] = [];
+  const plain: string[] = [];
   const gone = withoutEarlier(step, search, judged);
   if (gone.length > 0) {
     deps.io.warn(goneLine(gone, judged.length, named));
     apart.push(goneLine(gone, judged.length, shownKey));
+    plain.push(goneLine(gone, judged.length, named));
   }
   // Not a warning: many projects run a smaller matrix on a pull request.
   const missing = extra.allSent ? silent(step, search) : [];
   if (missing.length > 0) {
-    apart.push(
-      `no results in this run from ${some(missing, shownKey)}, which sent results in the newest history`,
-    );
+    const silentLine = (name: (key: JobKey) => string) =>
+      `no results in this run from ${some(missing, name)}, which sent results in the newest history`;
+    apart.push(silentLine(shownKey));
+    plain.push(silentLine(named));
   }
-  const notes = [
-    ...(extra.notes ?? []),
-    ...apart,
-    ...(largest ? [sizeNote(largest, step, saved)] : []),
-  ];
+  const size = largest ? [sizeNote(largest, step, saved)] : [];
+  const notes = [...(extra.notes ?? []), ...apart, ...size];
 
   if (extra.failed !== null) deps.io.output('failed-tests', String(extra.failed));
   if (judged.some((one) => one.report.window.records > 0)) {
@@ -332,6 +360,10 @@ async function publish(
   if (unsent) {
     deps.io.warn(unsent.replaceAll('**', ''));
     notes.unshift(unsent);
+  }
+  if (inputs.htmlReport) {
+    const link = await uploadReport(step, reports, [...(extra.notes ?? []), ...plain, ...size]);
+    if (link) notes.push(link);
   }
   // Last, so that whatever went wrong before it can be said at its top.
   await deps.io.summary(renderMarkdown(reports, 'summary', notes));

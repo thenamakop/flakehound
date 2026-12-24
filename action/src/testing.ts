@@ -57,7 +57,7 @@ export function fakeRunner(inputs: Record<string, string> = {}, variables: NodeJ
     },
     async upload(name, files, _folder, retentionDays) {
       const read = files.map((file) => [basename(file), readFileSync(file, 'utf8')]);
-      uploads.push({ name, files: Object.fromEntries(read), retentionDays });
+      return uploads.push({ name, files: Object.fromEntries(read), retentionDays });
     },
     now: () => Date.parse('2026-12-24T12:00:00Z'),
   };

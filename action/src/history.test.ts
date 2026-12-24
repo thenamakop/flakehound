@@ -342,7 +342,7 @@ describe('what is said when something is wrong', () => {
     const limited = () => new Response('{"message":"API rate limit exceeded"}', { status: 403 });
     const { messages } = await search({ fail: limited });
     expect(messages[0]).toMatch(
-      /^history unavailable: GitHub answered 403 .*will be added later.*104-time-and-requests/,
+      /^history unavailable: GitHub answered 403 .*will be added later.*github-action\.md#setups/,
     );
   });
 

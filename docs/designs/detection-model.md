@@ -1287,6 +1287,7 @@ A trusted run reads, merges, adds its record, compacts and uploads at the end of
 * **A record-only artifact of a job that had passed** when it was uploaded ends in `-passed`. The report job can't see the status of the test jobs, and needs it for the line "all tests passing" (section 11.6).
 * **Pull request runs also upload a record-only file,** and never a history. Only a re-run of the same workflow run reads it, to compare attempts, and after "Re-run all jobs" there is nothing left to read (section 8.3). What it holds is evidence for that pull request only. In the report of that re-run, the first attempt also counts as a run of the pull request: "history: 7 runs" and "failed 3 of 7 runs" include it, while a verdict that compares with master does not. The trust check in section 8.3 keeps it out of the shared history, whatever its name or content.
 * **With a report job** (section 10.4), the test jobs upload record-only files, and the report job does the steps above once for all job keys. Its artifact is named `flakeverdict-history-all-<run attempt>-<recordId>` and holds one history file for each job key. If it can't read the history, it uploads the run's records as a record-only artifact.
+* **The HTML report** (input `html-report`, section 9.4) is an artifact of its own, `flakeverdict-report-<run attempt>-<random>.html`, uploaded without a zip. The history search accepts no such name. A failed upload is a warning.
 * **Permissions.** Reading needs `actions: read`. Without it, flakeverdict works without history and says how to add it.
 
 **What record-only files change.** The overlap simulation was repeated with 10% of the runs unable to read the history, using 1,200 runs and a raw window of 30 runs:
@@ -1451,8 +1452,10 @@ The history already stores no messages, only fingerprints (section 2.4). A finge
 | --- | --- |
 | Job summary and log | Yes. GitHub masks both |
 | Pull request comment | **Never.** It shows the test name, the verdict with its facts, a short fingerprint id and a link to the job summary. A problem outside any test is shown by its suite only, because a runner can write the error into the name |
-| HTML report uploaded by the Action | No, unless `include-messages: true` is set |
+| HTML report uploaded by the Action | **Never** (input `html-report`, default `false`) |
 | HTML report from the command line (`report --html`) | Yes, unless `--no-messages` is given. The page starts with a banner: "contains raw failure messages; don't publish this file" |
+
+The Action has no input that adds them. A report job never has the messages, which stay in the test jobs, and others can read the artifacts of a public repository. The Action's page has no quarantine list either: the checked-out file can be edited by the change under test, and reading it from the base commit needs more requests where the checkout is shallow. The page is uploaded without a zip as `flakeverdict-report-<attempt>-<random>.html`, a name that the history search does not accept.
 
 The defaults differ because of who can read the file. An uploaded report on a public repository can be read by others, while a local file stays on the user's machine. A workflow that runs the command-line tool itself and uploads the result should use `--no-messages`, and the docs say so.
 

@@ -80,6 +80,8 @@ jobs:
 
 Change `main` to your default branch, because history is only read from runs of that branch, and change the test steps to yours. The nightly run matters: a test that passes one night and fails the next on the same commit is flaky.
 
+With `html-report: true` the step also uploads the result as one HTML page. It holds test names and no failure messages, and it is one more artifact each run: [the HTML report](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md#the-html-report).
+
 Other setups: a [matrix with one report job](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/matrix.yml), and [quarantine with `gate`](https://github.com/thenamakop/flakeverdict/blob/master/docs/examples/gate.yml). Inputs, outputs, permissions and how history is kept: [docs/github-action.md](https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md).
 
 ### What you see

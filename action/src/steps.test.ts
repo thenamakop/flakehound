@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readHistory } from '@flakeverdict/core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { parseName } from './artifacts.js';
 import { run } from './run.js';
 import {
   type FakeComment,
@@ -49,10 +50,11 @@ interface Options {
   sha?: string;
   /** How long every request takes. */
   delayMs?: number;
+  refuse?: (name: string) => boolean;
 }
 
 async function step(options: Options = {}) {
-  const { id = 1, attempt = 1, inputs, env, event, repo, sha = HEAD, delayMs } = options;
+  const { id = 1, attempt = 1, inputs, env, event, repo, sha = HEAD, delayMs, refuse } = options;
   vi.stubEnv('GITHUB_SHA', sha);
   writeFileSync(
     'event.json',
@@ -100,9 +102,11 @@ async function step(options: Options = {}) {
         return github.fetch(input, init);
       }) as typeof fetch);
   runner.deps.upload = async (name, files, root, days) => {
-    await upload(name, files, root, days);
+    if (refuse?.(name)) throw new Error('refused');
+    const id = await upload(name, files, root, days);
     const sent = runner.uploads.at(-1);
     artifacts.push({ name, files: sent?.files ?? {}, createdAt: '2026-12-24T12:00:00Z' });
+    return id;
   };
   const code = await run(runner.env, runner.deps);
   const said = [...runner.warnings, ...runner.infos, ...runner.errors].join('\n');
@@ -966,5 +970,66 @@ describe('a comment names its workflow and job', () => {
     expect(line).toContain('workflow `` <img>`x.yml ``, job ` a a ');
     expect(line).toContain('…');
     expect(line.length).toBeLessThan(300);
+  });
+});
+
+describe('html-report', () => {
+  const on = { inputs: { 'html-report': 'true' } };
+  const reportOf = <T extends { name: string }>(uploads: T[]) =>
+    uploads.filter((u) => u.name.endsWith('.html'));
+
+  test('off, which is the default, changes no request and no upload', async () => {
+    const plain = await step();
+    runs = [];
+    const off = await step({ inputs: { 'html-report': 'false' } });
+    expect(off.asked).toEqual(plain.asked);
+    expect(names(off.uploads)).toEqual(names(plain.uploads));
+    expect(off.summary).toBe(plain.summary);
+  });
+
+  test('uploads one page as its own artifact, without failure messages, and links it', async () => {
+    const { uploads, summary, code } = await step(on);
+    const [page] = reportOf(uploads);
+    expect(code).toBe(0);
+    expect(uploads).toHaveLength(2);
+    expect(page?.name).toMatch(/^flakeverdict-report-1-[0-9a-f]{8}\.html$/);
+    expect(Object.keys(page?.files ?? {})).toEqual([page?.name]);
+    expect(page?.files[page.name]).toContain('checkout');
+    expect(page?.files[page.name]).not.toContain('boom');
+    expect(page?.retentionDays).toBe(14);
+    expect(parseName(page?.name as string)).toBeNull();
+    expect(summary).toContain('[HTML report](https://github.com/o/r/actions/runs/1/artifacts/2)');
+  });
+
+  test('a refused upload is a warning; the history is saved and the exit code the same', async () => {
+    const { code, outputs, said, summary, uploads } = await step({
+      ...on,
+      refuse: (name) => name.endsWith('.html'),
+    });
+    expect([code, outputs.history]).toEqual([0, 'saved']);
+    expect(said).toContain('the HTML report was not uploaded: refused');
+    expect(summary).not.toContain('[HTML report]');
+    expect(uploads).toHaveLength(1);
+  });
+
+  test('the next run reads its history and nothing from a report', async () => {
+    await step(on);
+    const [history, page] = runs[0]?.artifacts ?? [];
+    const second = await step({ id: 2 });
+    expect(page?.name).toMatch(/\.html$/);
+    expect(history?.name).toContain('history');
+    expect(second.summary).toMatch(/history: 1 run/);
+    expect(second.asked.filter((path) => path.endsWith('/zip'))).toHaveLength(1);
+  });
+
+  test('a report job writes one page for all environments', async () => {
+    await collect('22');
+    await collect('24');
+    const { uploads } = await report(on);
+    const pages = reportOf(uploads);
+    expect(pages).toHaveLength(1);
+    const html = pages[0]?.files[pages[0].name] ?? '';
+    expect(html).toContain('\\"node\\":\\"22\\"');
+    expect(html).toContain('\\"node\\":\\"24\\"');
   });
 });

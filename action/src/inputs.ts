@@ -17,6 +17,8 @@ export interface Inputs {
   retentionDays: number;
   historyMaxBytes: number;
   comment: boolean;
+  /** Upload the result as an HTML page, in `full` and `report`. */
+  htmlReport: boolean;
   failOnNewFlaky: boolean;
   token: string | undefined;
   /** Null where the runner gave nothing: then nothing is assumed. */
@@ -58,6 +60,7 @@ export function readInputs(env: NodeJS.ProcessEnv): Inputs {
     retentionDays: whole('retention-days') ?? 14,
     historyMaxBytes: Math.round(megabytes * 1_000_000),
     comment: flag('comment', true),
+    htmlReport: flag('html-report', false),
     failOnNewFlaky: flag('fail-on-new-flaky', false),
     token: given('github-token'),
     job: jobContext(text('job-context')),

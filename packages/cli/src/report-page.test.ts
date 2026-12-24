@@ -1,11 +1,17 @@
 // Runs the script of a report that the built command wrote, with a stand-in for the few parts of a
 // browser that the page uses. A name that the page uses and the stand-in lacks fails the test.
-import { copyFileSync, readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
-import { cli, folder, write } from './testing.js';
+import { cli, environment, folder, write } from './testing.js';
+
+const ACTION = fileURLToPath(new URL('../../../action/dist/index.js', import.meta.url));
 
 const HISTORY = fileURLToPath(
   new URL('../test/e2e-fixtures/action-history.ndjson', import.meta.url),
@@ -179,4 +185,52 @@ test('each table has its own filter, and keeps what was opened and unfolded', ()
   (search as Fake).value = 'no such test';
   search?.fire('input');
   expect(texts()).toContainEqual(expect.stringMatching(/^0 of \d+ tests$/));
+});
+
+test('the page that the built Action writes has the command’s script, and it runs', async () => {
+  const cwd = folder();
+  write(cwd, {
+    'junit.xml':
+      '<testsuite name="s"><testcase classname="c" name="adds"><failure message="boom"/></testcase></testsuite>',
+    summary: '',
+  });
+  // Every request is answered with 404, and there is no artifact service, so uploads are refused.
+  const github = createServer((_, response) => response.writeHead(404).end('{}'));
+  await once(github.listen(0, '127.0.0.1'), 'listening');
+  const url = `http://127.0.0.1:${(github.address() as AddressInfo).port}`;
+  const step = spawn(process.execPath, [ACTION], {
+    cwd,
+    env: environment({
+      INPUT_REPORTS: 'junit.xml',
+      'INPUT_HTML-REPORT': 'true',
+      'INPUT_GITHUB-TOKEN': 't',
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_API_URL: url,
+      GITHUB_GRAPHQL_URL: url,
+      GITHUB_STEP_SUMMARY: join(cwd, 'summary'),
+      GITHUB_OUTPUT: '',
+      RUNNER_TEMP: cwd,
+      ACTIONS_RUNTIME_TOKEN: undefined,
+      ACTIONS_RESULTS_URL: undefined,
+    }),
+  });
+  let said = '';
+  step.stdout.on('data', (chunk) => {
+    said += chunk;
+  });
+  const [code] = await once(step, 'close');
+  github.close();
+  expect(code, said).toBe(0);
+  expect(said).toContain('the HTML report was not uploaded');
+
+  const [made] = readdirSync(cwd, { recursive: true, encoding: 'utf8' }).filter((path) =>
+    /flakeverdict-report-1-[0-9a-f]{8}\.html$/.test(path),
+  );
+  const fromAction = runPage(readFileSync(join(cwd, made as string), 'utf8'));
+  expect(cli(['report', 'junit.xml', '--html', 'out.html'], { cwd }).code).toBe(0);
+  const fromCommand = runPage(readFileSync(join(cwd, 'out.html'), 'utf8'));
+  expect(fromAction.script).toBe(fromCommand.script);
+  expect(elements(fromAction.main).map((e) => e.textContent)).toContainEqual(
+    expect.stringContaining('adds'),
+  );
 });

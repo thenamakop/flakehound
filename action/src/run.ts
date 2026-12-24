@@ -13,13 +13,22 @@ export interface Deps {
     summary(markdown: string): Promise<void>;
   };
   fetch: typeof fetch;
-  /** Uploads files, which are all in `folder`, as one artifact. */
-  upload(name: string, files: string[], folder: string, retentionDays: number): Promise<void>;
+  /**
+   * Uploads files, which are all in `folder`, as one artifact, and gives its id where known. `raw`
+   * uploads one file as it is: a browser can open it, and its name is the artifact's name.
+   */
+  upload(
+    name: string,
+    files: string[],
+    folder: string,
+    retentionDays: number,
+    raw?: boolean,
+  ): Promise<number | undefined>;
   now(): number;
 }
 
 const REASON =
-  'https://github.com/thenamakop/flakeverdict/blob/master/docs/designs/detection-model.md#95-token-and-permissions';
+  'https://github.com/thenamakop/flakeverdict/blob/master/docs/github-action.md#permissions';
 
 /**
  * How a step ends when flakeverdict itself fails (design 11.1): reporting never turns a run red, and
