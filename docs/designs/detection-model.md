@@ -1662,6 +1662,8 @@ Both setups ran on a real matrix (24 December 2026). Between 5 and 20 requests o
 
 Only tests with a failure of their own get a row (section 4.4). One row takes about 373 bytes, including the results of 100 runs. These sizes were measured on Node 24.24. If the page's own code takes 0.2 MB, which is an assumption, 2 MB has room for about 4,800 rows, or about 2,100 when messages use their full 1 MB. Listing all 9,900 tests would take 2.86 MB. That is less than 9,900 × 373 bytes, because a row without its own failures is shorter. When there are more rows than fit, the least important ones are left out and counted, as in the job summary.
 
+**The timeline** comes from two fields of the report object. `runs` lists the run attempts of the raw window, oldest first; the shards of one attempt share an entry. Each listed test has `timeline`, one character for each of them: `p` passed, `f` failed, `b` failed and passed, `x` failed in a mass failure that does not count, `.` no result. A skip and a test that did not run look the same. The current run is not in it.
+
 **Messages have their own limit.** Up to 64 KB is kept from each failure (section 9.2), so about 30 long messages would fill the whole report. In the HTML report:
 
 * each message is cut to 2,000 characters and ends with a visible "truncated" marker;

@@ -8,6 +8,7 @@
     "jobKey",
     "window",
     "settings",
+    "runs",
     "tests",
     "counts",
     "failures",
@@ -63,6 +64,20 @@
         },
         "to": {
           "type": ["string", "null"]
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["runId", "runAttempt", "startedAt", "commit"],
+        "properties": {
+          "runId": { "type": "string" },
+          "runAttempt": { "type": "integer", "minimum": 0 },
+          "startedAt": { "type": "string" },
+          "commit": { "type": ["string", "null"] }
         }
       }
     },
@@ -472,7 +487,8 @@
         "lastFailure",
         "older",
         "impact",
-        "alsoFailsWith"
+        "alsoFailsWith",
+        "timeline"
       ],
       "properties": {
         "id": {
@@ -575,6 +591,7 @@
             }
           ]
         },
+        "timeline": { "type": "string", "pattern": "^[pfbx.]*$" },
         "alsoFailsWith": {
           "type": "array",
           "items": {

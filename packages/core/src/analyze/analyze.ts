@@ -4,7 +4,7 @@ import type { History } from '../history/format.js';
 import type { Alias } from '../history/merge.js';
 import { isFailure, type NewRecord, type RunRecord } from '../history/record.js';
 import { compare } from '../ingest/normalize.js';
-import type { Report, ReportTest } from '../report/model.js';
+import type { Report, ReportRun, ReportTest } from '../report/model.js';
 import { type Cluster, clusters } from './clusters.js';
 import { environmentDependent } from './environment.js';
 import { unstableNames } from './families.js';
@@ -68,6 +68,50 @@ function listed({ tests, observed, leftOut }: Statuses) {
     return status === 'insufficient data' && failureCounts;
   });
   return { rows, counts };
+}
+
+/** The run attempts of the window, and the column of each record in them. */
+function columns(records: readonly RunRecord[]): { runs: ReportRun[]; columnOf: number[] } {
+  const runs: ReportRun[] = [];
+  const at = new Map<string, number>();
+  const columnOf = records.map(({ key, startedAt, commit }) => {
+    const name = `${key.runId} ${key.runAttempt}`;
+    let column = at.get(name);
+    if (column === undefined) {
+      column = runs.length;
+      at.set(name, column);
+      const { runId, runAttempt } = key;
+      runs.push({ runId, runAttempt, startedAt, commit: commit?.sha ?? null });
+    }
+    return column;
+  });
+  return { runs, columnOf };
+}
+
+/** See `ReportTest.timeline`. */
+function timeline(
+  id: string,
+  { observed, leftOut }: Statuses,
+  columnOf: readonly number[],
+  width: number,
+): string {
+  const found = new Array<number>(width).fill(0);
+  const PASS = 1;
+  const FAIL = 2;
+  const OUT = 4;
+  for (const { at, attempts } of observed.tests.get(id) ?? []) {
+    const failed = attempts.some(isFailure) ? (leftOut(at, id) ? OUT : FAIL) : 0;
+    const passed = attempts.some((a) => a.outcome === 'passed') ? PASS : 0;
+    const column = columnOf[at] as number;
+    found[column] = (found[column] as number) | failed | passed;
+  }
+  return found
+    .map((f) => {
+      if (f & FAIL) return f & PASS ? 'b' : 'f';
+      if (f & OUT) return 'x';
+      return f & PASS ? 'p' : '.';
+    })
+    .join('');
 }
 
 /** The tests of this run that ended in a failure. The latest record says what it looks like. */
@@ -138,12 +182,14 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
   const grouped = clusters(own, settings, byImpact);
   const { rows, counts } = listed(own);
   const older = olderCounts(history, own.observed.current);
+  const { runs, columnOf } = columns(own.observed.records);
   const tests: ReportTest[] = rows
     .map((test) => ({
       ...test,
       older: older.get(test.id) ?? null,
       impact: scores.get(test.id) ?? null,
       alsoFailsWith: grouped.also.get(test.id) ?? [],
+      timeline: timeline(test.id, own, columnOf, runs.length),
     }))
     .sort((a, b) => byImpact(a.id, b.id));
 
@@ -187,6 +233,7 @@ export function analyze(history: History, options: AnalyzeOptions = {}): Report 
       to: window.at(-1)?.startedAt ?? null,
     },
     settings,
+    runs,
     tests,
     counts: {
       ...counts,

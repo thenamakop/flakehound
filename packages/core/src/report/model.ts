@@ -18,6 +18,20 @@ export interface ReportTest extends TestStatus {
   impact: Impact | null;
   /** Tests it fails together with that are not in its cluster. */
   alsoFailsWith: Partner[];
+  /**
+   * One character for each entry of `Report.runs`: `p` passed, `f` failed, `b` failed and passed,
+   * `x` failed in a mass failure, which does not count, `.` no result (skipped or not run).
+   */
+  timeline: string;
+}
+
+/** One run attempt of the raw window. Its shards count as one. */
+export interface ReportRun {
+  runId: string;
+  runAttempt: number;
+  /** Of its first record. */
+  startedAt: string;
+  commit: string | null;
 }
 
 export interface Counts {
@@ -69,6 +83,8 @@ export interface Report {
     to: string | null;
   };
   settings: Settings;
+  /** The run attempts of the window, oldest first. The current run is not one of them. */
+  runs: ReportRun[];
   /** The tests that get a row (design 4.4), highest impact first. */
   tests: ReportTest[];
   counts: Counts;

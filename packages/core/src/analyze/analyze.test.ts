@@ -388,3 +388,65 @@ test('a collision in one run hides no ambiguity in another (design 1.5)', () => 
   expect(result.warnings).toHaveLength(1);
   expect(result.ambiguous).toEqual([T(0)]);
 });
+
+describe('the timeline', () => {
+  const columns = (h: History) => report(h).runs;
+
+  test('a character for each run attempt, oldest first', () => {
+    const h = history([
+      { rows: { 0: 'F' } },
+      {},
+      { rows: { 0: 'FP' } },
+      { rows: { 0: 'S' } },
+      { rows: { 0: 'F' }, commit: 'c9' },
+    ]);
+    expect(row(report(h), 0)?.timeline).toBe('fpb.f');
+    expect(columns(h).map((r) => [r.runId, r.runAttempt, r.commit])).toEqual([
+      ['1000', 1, 'c0'],
+      ['1001', 1, 'c1'],
+      ['1002', 1, 'c2'],
+      ['1003', 1, 'c3'],
+      ['1004', 1, 'c9'],
+    ]);
+    expect(columns(h)[0]?.startedAt).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  test('the shards of one run attempt share a column, another attempt has its own', () => {
+    const shard = (n: number, name: string, run: Run) => {
+      const one = made(n, run);
+      return { ...one, record: { ...one.record, key: { ...one.record.key, shard: name } } };
+    };
+    const h = mergeHistories([
+      recordOnly(shard(0, 'a', { rows: { 0: 'F' }, runId: '7', list: [T(0)] }), 1),
+      recordOnly(shard(1, 'b', { runId: '7', list: [T(1)] }), 1),
+      recordOnly(shard(2, 'a', { runId: '7', attempt: 2, list: [T(0)] }), 1),
+    ]);
+    expect(row(report(h), 0)?.timeline).toBe('fp');
+    expect(columns(h).map((r) => r.runAttempt)).toEqual([1, 2]);
+  });
+
+  test('a run that was not read is a gap', () => {
+    const h = history([
+      { rows: { 0: 'F' } },
+      { changes: { tests: { kind: 'none', reason: 'no-report' } } },
+    ]);
+    expect(row(report(h), 0)?.timeline).toBe('f.');
+  });
+
+  test('a failure in a mass failure that does not count is marked apart', () => {
+    const together: Run = { rows: Object.fromEntries([0, 1, 2, 3, 4].map((i) => [i, 'F'])) };
+    const h = history([{ rows: { 0: 'F' } }, { ...together, commit: 'm' }, { commit: 'm' }]);
+    expect(row(report(h), 0)?.timeline).toBe('fxp');
+  });
+
+  test('every listed test shows a failure', () => {
+    const listed = report(busy()).tests;
+    expect(listed.length).toBeGreaterThan(0);
+    for (const test of listed) expect(test.timeline).toMatch(/[fbx]/);
+  });
+
+  test('the order of the records changes nothing', () => {
+    const h = history([{ rows: { 0: 'F' } }, {}, { rows: { 0: 'F' } }]);
+    expect(report({ ...h, records: [...h.records].reverse() }).runs).toEqual(report(h).runs);
+  });
+});
