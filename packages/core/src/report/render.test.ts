@@ -306,3 +306,11 @@ test('the tests without a failure can not be read as all the tests', () => {
     '9,900 tests with no failures seen; 9,900 of them',
   );
 });
+
+test.each([
+  [0, '### Failures from earlier attempts or retries of this run'],
+  [1, '### Failures in this run'],
+])('where these reports have %s failed, the failures are headed accordingly', (failed, title) => {
+  const shown = { ...failing(['t']), run: { tests: 1, failed, skipped: 0 } };
+  expect(renderMarkdown(shown)).toContain(title);
+});

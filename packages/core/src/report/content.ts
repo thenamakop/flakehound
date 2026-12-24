@@ -197,7 +197,11 @@ export function content(shown: Shown): Content {
   }
 
   const failures: Section = {
-    title: 'Failures in this run',
+    // With no failure in these reports, what is listed here failed before they were written.
+    title:
+      run?.failed === 0
+        ? 'Failures from earlier attempts or retries of this run'
+        : 'Failures in this run',
     items: [
       ...report.failures.map(
         (f): Item => ({
