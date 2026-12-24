@@ -99,7 +99,7 @@ describe('several environments', () => {
     const data = dataOf(renderHtml(all, {}, ['a note']));
     expect(data.parts.map((p) => p.title)).toEqual(all.map((_, i) => `env ${i}`));
     for (const part of data.parts) expect(part.runs).toHaveLength(1);
-    expect(data.parts[0]?.summary).toBe('0 broken, 2 flaky, 0 suspect');
+    expect(data.parts[0]?.answer?.lead).toEqual([{ text: '2 flaky', status: 'flaky' }]);
     expect(data.notes).toEqual(['a note']);
   });
 });
@@ -209,4 +209,99 @@ describe('what a history file can put into the run axis', () => {
     expect(part?.tests[0]?.timeline).toBe('p'.repeat(1000));
     expect(part?.head).toContain('200 older runs are not drawn');
   });
+});
+
+describe('the count lines', () => {
+  const lines = (
+    byStatus: Partial<Shown['report']['counts']['byStatus']>,
+    records = 199,
+    jobKey: Partial<Shown['report']['jobKey']> = {},
+  ) => {
+    const { report } = shownOf(flaky(['a']));
+    const none = { broken: 0, stable: 0, flaky: 0, suspect: 0, 'insufficient data': 0 };
+    const all = { ...none, ...byStatus };
+    const [part] = dataOf(
+      renderHtml({
+        report: {
+          ...report,
+          jobKey: { ...report.jobKey, ...jobKey },
+          window: { ...report.window, records, runs: records },
+          counts: {
+            ...report.counts,
+            tests: Object.values(all).reduce((a, b) => a + b, 0),
+            byStatus: all,
+          },
+          runs: ['2026-11-24', '2026-12-23'].slice(0, records).map((day) => ({
+            runId: day,
+            runAttempt: 1,
+            startedAt: `${day}T10:00:00Z`,
+            commit: null,
+          })),
+        },
+      }),
+    ).parts;
+    return part as PageData['parts'][number];
+  };
+
+  test('name broken, flaky and suspect first, and the rest after them', () => {
+    const { answer } = lines({
+      broken: 1,
+      flaky: 39,
+      suspect: 2,
+      'insufficient data': 600,
+    });
+    expect(answer?.lead).toEqual([
+      { text: '1 broken', status: 'broken' },
+      { text: '39 flaky', status: 'flaky' },
+      { text: '2 suspect', status: 'suspect' },
+    ]);
+    expect(answer?.rest).toBe('600 tests without enough runs yet, 0 stable, 642 tests in all');
+  });
+
+  test('leave out a status that no test has', () => {
+    const { answer } = lines({ flaky: 1 });
+    expect(answer?.lead).toEqual([{ text: '1 flaky', status: 'flaky' }]);
+    expect(answer?.rest).toBe('0 tests without enough runs yet, 0 stable, 1 test in all');
+  });
+
+  test('say in words that there is none of the three', () => {
+    expect(lines({ stable: 3 }).answer?.lead).toEqual([
+      { text: 'no broken, flaky or suspect tests in 199 runs', status: '' },
+    ]);
+  });
+
+  test('are not there without history', () => {
+    const part = lines({ 'insufficient data': 3 }, 0);
+    expect(part.answer).toBeNull();
+    expect(part.about).toContain('no history yet');
+  });
+
+  test('stand over what the page is about', () => {
+    const jobKey = { workflow: '.github/workflows/ci.yml', job: 'test', environment: 'linux' };
+    expect(lines({}, 199, jobKey).about).toBe(
+      'workflow .github/workflows/ci.yml, job test, environment linux, 199 runs, 2026-11-24 to 2026-12-23',
+    );
+    expect(lines({}, 1, { ...jobKey, workflow: null, job: null }).about).toBe(
+      'environment linux, 1 run, 2026-11-24',
+    );
+  });
+});
+
+test('a long list of failures says how many the button opens', () => {
+  const { report } = shownOf(flaky(['a']));
+  const failures = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: keyOf({ suite: 's', classname: 'c', name: `t${i}` }),
+      verdict: 'new' as const,
+      text: 'new failure',
+      facts: [],
+    }));
+  const section = (n: number) =>
+    dataOf(renderHtml({ report: { ...report, failures: failures(n) } })).parts[0]?.sections[0];
+  expect(section(61)).toMatchObject({ fold: 10, more: 'Show all 61 failures' });
+  expect(section(61)?.items).toHaveLength(61);
+  expect(section(10)?.more).toBeUndefined();
+  // The number is of the items that the size limit left in.
+  const big = section(30_000);
+  expect(big?.more).toBe(`Show all ${big?.items.length.toLocaleString('en-US')} failures`);
 });

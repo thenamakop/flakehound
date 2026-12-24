@@ -26,12 +26,22 @@ export interface PageItem {
   note?: string;
 }
 
+export interface PageSection {
+  title: string;
+  items: PageItem[];
+  /** Items shown before the button, whose words are `more`. Only the failures have it. */
+  fold?: number;
+  more?: string;
+}
+
 export interface PagePart {
   title: string;
-  summary: string;
+  /** See `Content.answer`. */
+  answer: { lead: { text: string; status: string }[]; rest: string } | null;
+  about: string;
   head: string[];
   runs: PageRun[];
-  sections: { title: string; items: PageItem[] }[];
+  sections: PageSection[];
   tests: PageTest[];
   /** Said in place of the table when there is nothing to draw it from. */
   empty: string | null;
@@ -119,8 +129,6 @@ export function page(): void {
     '.': 'no result',
   };
   const statuses = ['broken', 'flaky', 'suspect', 'insufficient data', 'stable'];
-  const shownStatuses = new Set(statuses);
-  const choice: Choice = { text: '', statuses: shownStatuses, sort: 'rank', descending: false };
   let room = stripRoom(document.documentElement.clientWidth);
   const tables: (() => void)[] = [];
 
@@ -158,12 +166,12 @@ export function page(): void {
     return box;
   }
 
-  /** Every run of one test, newest first. Built when it is opened. */
-  function history(test: PageTest, runs: PageRun[]): HTMLElement {
+  /** Every run of one test, newest first. Built when it is opened, and kept open in `opened`. */
+  function history(test: PageTest, runs: PageRun[], opened: Set<PageTest>): HTMLElement {
     const details = make('details');
     details.append(make('summary', 'Every run'));
     let built = false;
-    details.addEventListener('toggle', () => {
+    const build = () => {
       if (built) return;
       built = true;
       const table = make('table', undefined, 'runs');
@@ -187,16 +195,26 @@ export function page(): void {
         table.append(line);
       }
       details.append(table);
+    };
+    details.addEventListener('toggle', () => {
+      if (details.open) {
+        opened.add(test);
+        build();
+      } else opened.delete(test);
     });
+    if (opened.has(test)) {
+      details.open = true;
+      build();
+    }
     return details;
   }
 
-  function row(test: PageTest, runs: PageRun[]): HTMLElement {
+  function row(test: PageTest, runs: PageRun[], opened: Set<PageTest>): HTMLElement {
     const name = make('td', undefined, 'test');
     name.append(
       make('div', test.name, 'name'),
       make('div', test.detail, 'quiet'),
-      history(test, runs),
+      history(test, runs, opened),
     );
     const timeline = make('td', undefined, 'history');
     timeline.append(drawing(test));
@@ -210,8 +228,12 @@ export function page(): void {
     return line;
   }
 
+  /** The table of one report with its own filter and sort. */
   function testTable(part: PagePart, first: number): HTMLElement {
     let limit = first;
+    const shownStatuses = new Set(statuses);
+    const choice: Choice = { text: '', statuses: shownStatuses, sort: 'rank', descending: false };
+    const opened = new Set<PageTest>();
     const box = make('div');
     const count = make('p', '', 'quiet');
     count.setAttribute('role', 'status');
@@ -234,7 +256,7 @@ export function page(): void {
           // Most failures first is what a reader wants from that column.
           choice.descending = choice.sort === key ? !choice.descending : key === 'failures';
           choice.sort = key;
-          redraw();
+          draw();
         });
         cell.append(button);
         heads.push({ key, cell });
@@ -265,38 +287,56 @@ export function page(): void {
         const sorted = choice.descending ? 'descending' : 'ascending';
         cell.setAttribute('aria-sort', choice.sort === key ? sorted : 'none');
       }
-      body.replaceChildren(...found.slice(0, limit).map((test) => row(test, part.runs)));
+      body.replaceChildren(...found.slice(0, limit).map((test) => row(test, part.runs, opened)));
       more.hidden = found.length <= limit;
       all.hidden = found.length <= limit;
     }
 
     tables.push(draw);
     draw();
-    box.append(count, table, more, all);
+    box.append(filters(part.tests, choice, shownStatuses, draw), count, table, more, all);
     return box;
   }
 
-  function redraw(): void {
-    for (const draw of tables) draw();
-  }
-
-  function section(title: string, items: PageItem[]): HTMLElement {
+  function section({ title, items, fold, more }: PageSection): HTMLElement {
     const box = make('section');
     box.append(make('h3', title));
     const list = make('ul');
-    for (const item of items) {
+    const entry = (item: PageItem) => {
       const line = make('li');
       line.append(make('div', item.text, 'text'));
       for (const detail of item.details) line.append(make('div', detail, 'quiet'));
       if (item.message !== undefined) line.append(make('pre', item.message));
       if (item.note !== undefined) line.append(make('div', item.note, 'quiet'));
       list.append(line);
-    }
+      return line;
+    };
+    const first = more === undefined ? items.length : (fold as number);
+    items.slice(0, first).forEach(entry);
     box.append(list);
+    if (more !== undefined) {
+      const button = make('button', more);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        const [next] = items.slice(first).map(entry);
+        button.hidden = true;
+        // The button is gone, so the keyboard goes on where the new items start.
+        if (next) {
+          next.tabIndex = -1;
+          next.focus();
+        }
+      });
+      box.append(button);
+    }
     return box;
   }
 
-  function filters(): HTMLElement {
+  function filters(
+    tests: readonly PageTest[],
+    choice: Choice,
+    shownStatuses: Set<string>,
+    draw: () => void,
+  ): HTMLElement {
     const box = make('fieldset');
     box.append(make('legend', 'Show tests'));
     const label = make('label', 'Name contains ');
@@ -304,11 +344,13 @@ export function page(): void {
     input.type = 'search';
     input.addEventListener('input', () => {
       choice.text = input.value;
-      redraw();
+      draw();
     });
     label.append(input);
     box.append(label);
     for (const status of statuses) {
+      const rows = tests.filter((test) => test.status === status).length;
+      if (rows === 0) continue;
       const one = make('label');
       const tick = make('input');
       tick.type = 'checkbox';
@@ -316,9 +358,9 @@ export function page(): void {
       tick.addEventListener('change', () => {
         if (tick.checked) shownStatuses.add(status);
         else shownStatuses.delete(status);
-        redraw();
+        draw();
       });
-      one.append(tick, ` ${status}`);
+      one.append(tick, ` ${status} ${rows.toLocaleString('en-US')}`);
       box.append(one);
     }
     const reset = make('button', 'Most costly first');
@@ -326,7 +368,7 @@ export function page(): void {
     reset.addEventListener('click', () => {
       choice.sort = 'rank';
       choice.descending = false;
-      redraw();
+      draw();
     });
     box.append(reset);
     return box;
@@ -345,22 +387,37 @@ export function page(): void {
       const line = make('li');
       const link = make('a', part.title);
       link.href = `#env-${i + 1}`;
-      line.append(link, `: ${part.summary}`);
+      line.append(link);
+      if (part.answer) line.append(`: ${part.answer.lead.map((piece) => piece.text).join(', ')}`);
       list.append(line);
     });
     nav.append(list);
     root.append(nav);
   }
-  if (data.parts.some((part) => part.tests.length > 0)) root.append(filters());
   const first = Math.max(5, Math.floor(100 / data.parts.length));
   data.parts.forEach((part, i) => {
     const box = make('section', undefined, 'part');
     box.id = `env-${i + 1}`;
     if (many) box.append(make('h2', part.title));
+    if (part.answer) {
+      const lead = make('p', undefined, 'answer');
+      part.answer.lead.forEach(({ text, status }, n) => {
+        if (n > 0) lead.append(', ');
+        lead.append(make('span', text, status));
+      });
+      box.append(lead, make('p', part.answer.rest, 'quiet'));
+    }
+    box.append(make('p', part.about));
     for (const line of part.head) box.append(make('p', line));
-    const warnings = part.sections.filter((s) => s.title === 'Warnings');
-    for (const { title, items } of part.sections) {
-      if (title !== 'Warnings') box.append(section(title, items));
+    const lists = part.sections.map((one) => ({ one, built: section(one) }));
+    for (const { one, built } of lists) {
+      if (one.fold === undefined) continue;
+      built.id = `failures-${i + 1}`;
+      const link = make('a', `${one.title} (${one.items.length.toLocaleString('en-US')})`);
+      link.href = `#${built.id}`;
+      const line = make('p');
+      line.append(link);
+      box.append(line);
     }
     if (part.empty !== null) box.append(make('p', part.empty));
     if (part.tests.length > 0) {
@@ -368,7 +425,9 @@ export function page(): void {
         'Short tick: passed. Tall bar: failed. Bar over a tick: failed and passed. Dashed bar: mass failure, not counted. Gap: no result. The current run is not drawn.';
       box.append(make('h3', 'Tests'), make('p', legend, 'quiet'), testTable(part, first));
     }
-    for (const { title, items } of warnings) box.append(section(title, items));
+    // After the table, with the warnings last.
+    for (const { one, built } of lists) if (one.title !== 'Warnings') box.append(built);
+    for (const { one, built } of lists) if (one.title === 'Warnings') box.append(built);
     if (part.omitted > 0) {
       box.append(make('p', `and ${part.omitted} more, left out because of the size limit`));
     }
@@ -383,6 +442,6 @@ export function page(): void {
     const now = stripRoom(document.documentElement.clientWidth);
     if (now === room) return;
     room = now;
-    redraw();
+    for (const draw of tables) draw();
   });
 }

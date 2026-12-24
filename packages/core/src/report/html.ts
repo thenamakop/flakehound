@@ -1,7 +1,7 @@
 // A report as one HTML file that needs no network (design 9.3, 9.4 and 10.5). Text from outside is
 // only ever in the JSON block, which the page writes with `textContent`.
 import { createHash } from 'node:crypto';
-import { content, type Shown, type Span } from './content.js';
+import { content, type Shown, type Span, showAll } from './content.js';
 import { cutNote, cutText, forPage } from './escape.js';
 import { PAGE_SCRIPT } from './page.generated.js';
 import type { PageData, PageItem, PagePart } from './page.js';
@@ -44,12 +44,13 @@ const written = (spans: readonly Span[]): string =>
 /** One report as the page shows it, without any limit on its rows. */
 function partOf(shown: Shown, messages: boolean): PagePart {
   const { report } = shown;
-  const { head, sections } = content(shown);
-  const { broken, flaky, suspect } = report.counts.byStatus;
+  const { head, sections, answer, about } = content(shown);
   const out: PagePart = {
     title: written([{ name: report.jobKey.environment }]),
-    summary: `${broken} broken, ${flaky} flaky, ${suspect} suspect`,
-    head: head.map(written),
+    answer,
+    about: written(about),
+    // The first line is the history line, which `about` says on the page.
+    head: head.slice(1).map(written),
     runs: report.runs.slice(-LIMITS.runs).map((run) => ({
       ...run,
       runId: brief(run.runId, 40),
@@ -86,7 +87,8 @@ function partOf(shown: Shown, messages: boolean): PagePart {
       }
       return made;
     });
-    out.sections.push({ title: section.title, items });
+    const { title, fold } = section;
+    out.sections.push({ title, items, ...(fold === undefined ? {} : { fold }) });
   }
   const older = report.runs.length - out.runs.length;
   if (older > 0) out.head.push(`${older.toLocaleString('en-US')} older runs are not drawn`);
@@ -123,7 +125,11 @@ function cut(parts: readonly PagePart[], keep: number): PagePart[] {
       omitted += all.length - some.length;
       return some;
     };
-    const sections = part.sections.map(({ title, items }) => ({ title, items: take(items) }));
+    const sections = part.sections.map((section) => {
+      const items = take(section.items);
+      const folded = section.fold !== undefined && items.length > section.fold;
+      return { ...section, items, ...(folded ? { more: showAll(items.length) } : {}) };
+    });
     const tests = take(part.tests);
     return { ...part, sections: sections.filter((s) => s.items.length > 0), tests, omitted };
   });

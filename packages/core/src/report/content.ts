@@ -32,9 +32,18 @@ export interface Section {
   columns?: string[];
   cells?: Span[][][];
   items: Item[];
+  /** How many items a page shows before it asks for the rest. */
+  fold?: number;
 }
 
 export interface Content {
+  /**
+   * What is wrong, then the rest: the two count lines of a page. Null without history. `status` is
+   * empty where the words are about no one status.
+   */
+  answer: { lead: { text: string; status: string }[]; rest: string } | null;
+  /** The job, its runs and their first and last date. */
+  about: Span[];
   /** Never left out. */
   head: Span[][];
   /** Most important first. A size limit leaves out items from the end. */
@@ -193,6 +202,44 @@ function testDetail(test: ReportTest, report: Report): Span[] {
   return spans;
 }
 
+/** The button that opens a folded list of failures. */
+export const showAll = (n: number): string => `Show all ${count(n, 'failure')}`;
+
+function answerOf({ counts, window }: Report): Content['answer'] {
+  if (window.records === 0) return null;
+  const lead = (['broken', 'flaky', 'suspect'] as const)
+    .filter((status) => counts.byStatus[status] > 0)
+    .map((status) => ({
+      text: `${counts.byStatus[status].toLocaleString('en-US')} ${status}`,
+      status,
+    }));
+  const none = {
+    text: `no broken, flaky or suspect tests in ${count(window.runs, 'run')}`,
+    status: '',
+  };
+  const { stable, 'insufficient data': few } = counts.byStatus;
+  return {
+    lead: lead.length > 0 ? lead : [none],
+    rest: `${count(few, 'test')} without enough runs yet, ${stable.toLocaleString('en-US')} stable, ${count(counts.tests, 'test')} in all`,
+  };
+}
+
+function aboutOf({ jobKey, window, runs }: Report): Span[] {
+  const { workflow, job, environment } = jobKey;
+  const first = runs[0]?.startedAt.slice(0, 10);
+  const last = runs.at(-1)?.startedAt.slice(0, 10);
+  const older = window.oldRuns > 0 ? ` and ${count(window.oldRuns, 'older run')}` : '';
+  return [
+    ...(workflow === null ? [] : ['workflow ', outside(workflow), ', ']),
+    ...(job === null ? [] : ['job ', outside(job), ', ']),
+    'environment ',
+    outside(environment),
+    window.records === 0 ? ', no history yet' : `, ${count(window.runs, 'run')}${older}`,
+    ...(first ? [', ', outside(first)] : []),
+    ...(first && last && last !== first ? [' to ', outside(last)] : []),
+  ];
+}
+
 export function content(shown: Shown): Content {
   const { report, messages, problems = [] } = shown;
   const { window, counts, jobKey } = report;
@@ -230,6 +277,7 @@ export function content(shown: Shown): Content {
   }
 
   const failures: Section = {
+    fold: 10,
     // With no failure in these reports, what is listed here failed before they were written.
     title:
       run?.failed === 0
@@ -373,6 +421,8 @@ export function content(shown: Shown): Content {
   };
 
   return {
+    answer: answerOf(report),
+    about: aboutOf(report),
     head,
     sections: [
       failures,
