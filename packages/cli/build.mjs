@@ -1,6 +1,6 @@
 // Builds the published file, and the texts that are published with it.
 // The root package.json lists @flakeverdict/core: an entry here would be published with the package.
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const { metafile } = await build({
@@ -26,7 +26,10 @@ const notices = [...folders].map((folder) => {
   const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, 'utf8'));
   // licenses/ holds the upstream text of a package that ships none.
   const own = `licenses/${name.replace('/', '-')}-${version}.txt`;
-  const file = [`${folder}/LICENSE`, own].find((path) => existsSync(path));
+  // By any case: a system whose file names differ by case would not find `license.md` as `LICENSE.md`.
+  const held = new Map(readdirSync(folder).map((n) => [n.toLowerCase(), `${folder}/${n}`]));
+  const names = ['license', 'license.md', 'license.txt', 'license-mit', 'licence'];
+  const file = names.map((n) => held.get(n)).find(Boolean) ?? (existsSync(own) ? own : undefined);
   if (!file) throw new Error(`no license text for ${name} ${version}: add ${own}`);
   return `${name} ${version} (${license})\n\n${readFileSync(file, 'utf8').trim()}\n`;
 });

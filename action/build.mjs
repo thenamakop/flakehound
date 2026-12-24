@@ -1,5 +1,5 @@
 // Builds the committed bundle of the Action, and the license texts of what it holds.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const { metafile } = await build({
@@ -38,8 +38,10 @@ const notices = [...folders].map((folder) => {
   const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, 'utf8'));
   // licenses/ holds the upstream text of a package that ships none.
   const own = `licenses/${name.replace('/', '-')}-${version}.txt`;
-  const names = ['LICENSE', 'LICENSE.md', 'license', 'LICENSE.txt', 'LICENSE-MIT', 'LICENCE'];
-  const file = [...names.map((n) => `${folder}/${n}`), own].find((path) => existsSync(path));
+  // By any case: a system whose file names differ by case would not find `license.md` as `LICENSE.md`.
+  const held = new Map(readdirSync(folder).map((n) => [n.toLowerCase(), `${folder}/${n}`]));
+  const names = ['license', 'license.md', 'license.txt', 'license-mit', 'licence'];
+  const file = names.map((n) => held.get(n)).find(Boolean) ?? (existsSync(own) ? own : undefined);
   if (!file) throw new Error(`no license text for ${name} ${version}: add ${own}`);
   return `${name} ${version} (${license})\n\n${readFileSync(file, 'utf8').replaceAll('\r\n', '\n').trim()}\n`;
 });
