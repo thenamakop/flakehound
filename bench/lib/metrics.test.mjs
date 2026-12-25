@@ -3,8 +3,10 @@ import { matrix, parseRaw, rightAnswer, tables } from './metrics.mjs';
 
 const labels = { t001: 'stable', t002: 'stable', t003: 'random-5', t004: 'broken' };
 const HEADER = 'seed,shape,runs,test,status,any,mixed,flip';
-const raw = (status, { seed = 1, runs = 10 } = {}) =>
-  [HEADER, ...status.map((s, i) => `${seed},a,${runs},t00${i + 1},${s},0,0,0`), ''].join('\n');
+const raw = (status, { seed = 1, shape = 'a', runs = 10 } = {}) =>
+  [HEADER, ...status.map((s, i) => `${seed},${shape},${runs},t00${i + 1},${s},0,0,0`), ''].join(
+    '\n',
+  );
 
 describe('category against status', () => {
   test('counts each test once under its category and its status', () => {
@@ -39,6 +41,16 @@ describe('category against status', () => {
     expect(csv).toContain('a,10,random-5,2,0,1,1,0,0,1\n');
     expect(csv).toContain('a,20,stable,2,0,0,0,0,2,0\n');
     expect(markdown).toContain('Shape (a), 10 runs');
+  });
+
+  test('keeps the shapes apart', () => {
+    const rows = [
+      ...parseRaw(raw(['stable', 'stable', 'flaky', 'broken'])),
+      ...parseRaw(raw(['flaky', 'flaky', 'flaky', 'broken'], { shape: 'b' })),
+    ];
+    const { csv } = tables(rows, labels);
+    expect(csv).toContain('a,10,stable,2,0,0,0,0,2,0\n');
+    expect(csv).toContain('b,10,stable,2,0,2,0,0,0,0\n');
   });
 
   test('seeds of two groups are refused', () => {
