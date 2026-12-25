@@ -284,7 +284,14 @@ if (import.meta.main) {
   const labels = JSON.parse(readFileSync(new URL('../labels.json', import.meta.url), 'utf8'));
   const rows = parseRaw(readFileSync(raw, 'utf8'));
   const measured = settings ? readSettings(JSON.parse(settings)) : readSettings();
-  const files = tables(rows, labels, GROUPS, measured);
+  let files;
+  try {
+    files = tables(rows, labels, GROUPS, measured);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    console.error(error.message);
+    process.exit(2);
+  }
   mkdirSync(out, { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(join(out, name), text);
   // The first table of all; the rest is in the files.
