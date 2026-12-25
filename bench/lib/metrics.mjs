@@ -2,6 +2,7 @@
 // usage: node bench/lib/metrics.mjs <raw.csv> <folder for the tables>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { GROUPS, Refusal } from './schedule.mjs';
 
 const STATUSES = ['broken', 'flaky', 'suspect', 'insufficient data', 'stable'];
 // The order of the design note.
@@ -44,10 +45,19 @@ export function matrix(rows, labels) {
   return found;
 }
 
+/** The seeds that choose settings and the seeds that are reported never share a table. */
+export function oneGroup(rows, groups = GROUPS) {
+  const seeds = [...new Set(rows.map((row) => Number(row.seed)))];
+  if (!Object.values(groups).some((group) => seeds.every((seed) => group.includes(seed)))) {
+    throw new Refusal('the raw file holds seeds that are not all of one group');
+  }
+}
+
 /** One table for each shape and number of runs, pooled over the seeds. */
-export function tables(rows, labels) {
-  const groups = Map.groupBy(rows, (row) => `${row.shape} ${row.runs}`);
-  const keys = [...groups.keys()].sort((a, b) => {
+export function tables(rows, labels, groups = GROUPS) {
+  oneGroup(rows, groups);
+  const tabled = Map.groupBy(rows, (row) => `${row.shape} ${row.runs}`);
+  const keys = [...tabled.keys()].sort((a, b) => {
     const [shapeA, runsA] = a.split(' ');
     const [shapeB, runsB] = b.split(' ');
     return shapeA.localeCompare(shapeB) || runsA - runsB;
@@ -56,7 +66,7 @@ export function tables(rows, labels) {
   const markdown = [];
   for (const key of keys) {
     const [shape, runs] = key.split(' ');
-    const counted = matrix(groups.get(key), labels);
+    const counted = matrix(tabled.get(key), labels);
     markdown.push(
       `### Shape (${shape}), ${runs} runs: ${SHAPES[shape]}`,
       '',

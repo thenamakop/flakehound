@@ -34,10 +34,10 @@ function failuresByTest(history) {
 }
 
 /** Stops the benchmark if its statuses are not the ones that `analyze` counts. */
-function compare(part, tests) {
+function compare(part, tests, settings) {
   const counted = {};
   for (const { status } of tests) counted[status] = (counted[status] ?? 0) + 1;
-  for (const [status, count] of Object.entries(analyze(part).counts.byStatus)) {
+  for (const [status, count] of Object.entries(analyze(part, { settings }).counts.byStatus)) {
     if ((counted[status] ?? 0) !== count) {
       throw new Error(`analyze counts ${count} tests as ${status}, statuses ${counted[status]}`);
     }
@@ -48,8 +48,7 @@ function compare(part, tests) {
  * `rows`: each test at each of `points`. `first`: for each test the run, counted from 1, in which
  * it first failed, was first called `flaky` and was first called `suspect`; empty for never.
  */
-export function measure(history, points) {
-  const settings = readSettings();
+export function measure(history, points, settings = readSettings()) {
   const failed = failuresByTest(history);
   const first = new Map(
     [...failed].map(([id, results]) => {
@@ -65,7 +64,7 @@ export function measure(history, points) {
       if (status === 'flaky' || status === 'suspect') first.get(id)[status] ||= runs;
     }
     if (!points.includes(runs)) continue;
-    compare(part, tests);
+    compare(part, tests, settings);
     for (const { id, status } of tests) {
       rows.push({ runs, test: nameOf(id), status, ...simpleRules(failed.get(id).slice(0, runs)) });
     }

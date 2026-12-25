@@ -1,7 +1,8 @@
 // The benchmark: the suites with JUnit output, the records as CI writes them, and what the
 // detector says about each test. The metrics script alone then compares that with the labels.
-// usage: node bench/run.mjs [--quick] [--analyze-only] [--out <folder>] [--seeds 1,2]
-//        [--concurrency <n>] [--exec <script that stands in for the suites>]
+// usage: node bench/run.mjs (--quick | --group settings|reported) [--analyze-only] [--seeds 1,2]
+//        [--out <folder>] [--concurrency <n>] [--exec <script that stands in for the suites>]
+// `--exec` needs `--out`. `--group reported` needs a committed bench/frozen-settings.json.
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,18 +10,13 @@ import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import { readSettings } from '../packages/core/dist/analyze/settings.js';
 import { checkExecution } from './check.mjs';
 import { execute, prepare } from './exec.mjs';
 import { WORKERS } from './generate.mjs';
 import { measure } from './lib/measure.mjs';
 import { historyOf, readExecution, recordOf } from './lib/records.mjs';
-import {
-  executionsOf,
-  REPORTED_SEEDS,
-  SETTINGS_SEEDS,
-  seedWarning,
-  shapes,
-} from './lib/schedule.mjs';
+import { executionsOf, GROUPS, Refusal, seedsFor, shapes } from './lib/schedule.mjs';
 import { folderOf, inParallel, isComplete, obtain, RUNNERS } from './lib/store.mjs';
 import { TESTS } from './lib/table.mjs';
 
@@ -30,21 +26,49 @@ const { values } = parseArgs({
   options: {
     quick: { type: 'boolean', default: false },
     'analyze-only': { type: 'boolean', default: false },
-    out: { type: 'string', default: results },
+    out: { type: 'string' },
+    group: { type: 'string' },
     seeds: { type: 'string' },
     concurrency: { type: 'string' },
     exec: { type: 'string' },
   },
 });
-const { quick } = values;
-const out = resolve(values.out);
+const { quick, group } = values;
+
+/** The file as it is committed: an uncommitted one freezes nothing. */
+function committed(name) {
+  try {
+    const options = { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
+    return execFileSync('git', ['show', `HEAD:bench/${name}`], options);
+  } catch {
+    return null;
+  }
+}
+
+// Everything that can refuse a run comes before anything that runs.
+function allowed() {
+  try {
+    if (values.exec && !values.out) {
+      throw new Refusal(
+        '--exec needs --out, so that a stand-in report is never taken for a real one',
+      );
+    }
+    const found = seedsFor({
+      group,
+      quick,
+      seeds: values.seeds?.split(',').map(Number),
+      frozen: group === 'reported' ? committed('frozen-settings.json') : null,
+    });
+    return { seeds: found.seeds, settings: readSettings(found.settings) };
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+}
+const { seeds, settings } = allowed();
+const out = values.out ? resolve(values.out) : join(results, quick ? 'quick' : group);
 const records = quick ? 20 : 200;
 const points = [10, 20, 50, 100, 200].filter((n) => n <= records);
-const seeds =
-  values.seeds?.split(',').map(Number) ??
-  (quick ? SETTINGS_SEEDS.slice(0, 1) : [...SETTINGS_SEEDS, ...REPORTED_SEEDS]);
-const warning = seedWarning(seeds, { quick });
-if (warning) console.warn(warning);
 
 // Each execution uses one core, so half of them stay free.
 const half = Math.max(1, Math.floor(availableParallelism() / 2));
@@ -90,7 +114,7 @@ for (const seed of seeds) {
       recordOf(jobs.get(`${entry.commit} ${entry.draw}`), { ...entry, seed, index }, suites),
     );
     for (const one of made) stored.push(JSON.stringify({ shape, ...one }));
-    const { rows, first } = measure(historyOf(made), points);
+    const { rows, first } = measure(historyOf(made), points, settings);
     for (const r of rows) {
       raw.push([seed, shape, r.runs, r.test, r.status, r.any, r.mixed, r.flip].join(','));
     }
@@ -106,8 +130,10 @@ for (const seed of seeds) {
 
 writeFileSync(join(out, 'raw.csv'), `${raw.join('\n')}\n`);
 writeFileSync(join(out, 'detection.csv'), `${detection.join('\n')}\n`);
-// Small tables of the full run are tracked. Anything else stays with its raw output.
-const tables = quick || out !== results ? join(out, 'tables') : join(here, 'tables');
+// The tables of a whole group, from the real suites, are tracked. Anything else stays with its
+// raw output.
+const whole = !quick && !values.exec && !values.out && seeds.length === GROUPS[group].length;
+const tables = whole ? join(here, 'tables', group) : join(out, 'tables');
 const metrics = join(here, 'lib', 'metrics.mjs');
 process.stdout.write(execFileSync(process.execPath, [metrics, join(out, 'raw.csv'), tables]));
 console.log(`done in ${seconds()} s, at most ${limit} executions at once`);

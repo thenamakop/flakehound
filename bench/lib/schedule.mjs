@@ -33,8 +33,64 @@ export function executionsOf(records) {
   return [...found.values()].sort((a, b) => a.commit - b.commit || a.draw - b.draw);
 }
 
-export function seedWarning(seeds, { quick, reported = REPORTED_SEEDS }) {
-  const used = seeds.filter((seed) => reported.includes(seed));
-  if (!quick || used.length === 0) return null;
-  return `WARNING: seed ${used.join(', ')} is kept for the reported numbers. Use seeds ${SETTINGS_SEEDS.join(', ')} for quick runs and trials.`;
+export const GROUPS = { settings: SETTINGS_SEEDS, reported: REPORTED_SEEDS };
+
+/** The settings that are varied, and that the frozen file must name. */
+export const VARIED = [
+  'suspectStreaks',
+  'brokenAfter',
+  'failureRate',
+  'confidence',
+  'massMinFailures',
+  'massShare',
+  'recurringRuns',
+];
+
+/** A run that is not allowed. The message is one line, and names no seed. */
+export class Refusal extends Error {}
+
+function frozenSettings(text) {
+  let found;
+  try {
+    found = JSON.parse(text);
+  } catch {
+    throw new Refusal('bench/frozen-settings.json is not JSON');
+  }
+  if (
+    Object.keys(found ?? {})
+      .sort()
+      .join() !== [...VARIED].sort().join()
+  ) {
+    throw new Refusal(`bench/frozen-settings.json must name exactly ${VARIED.join(', ')}`);
+  }
+  return found;
+}
+
+/**
+ * The seeds of a run and the settings to measure with. `frozen` is the committed text of
+ * bench/frozen-settings.json, or null.
+ */
+export function seedsFor({ group, quick, seeds, frozen, groups = GROUPS }) {
+  if (quick) {
+    const asked = seeds ?? groups.settings.slice(0, 1);
+    if (group !== undefined || !asked.every((seed) => groups.settings.includes(seed))) {
+      throw new Refusal('--quick runs settings seeds only, and takes no --group');
+    }
+    return { seeds: asked, settings: {} };
+  }
+  if (!Object.hasOwn(groups, group ?? '')) {
+    throw new Refusal('a full run needs --group settings or --group reported');
+  }
+  let settings = {};
+  if (group === 'reported') {
+    if (frozen === null) {
+      throw new Refusal('--group reported needs bench/frozen-settings.json, committed');
+    }
+    settings = frozenSettings(frozen);
+  }
+  const asked = seeds ?? groups[group];
+  if (!asked.every((seed) => groups[group].includes(seed))) {
+    throw new Refusal(`--seeds holds one that is not of the ${group} group`);
+  }
+  return { seeds: asked, settings };
 }

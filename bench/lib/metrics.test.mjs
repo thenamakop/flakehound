@@ -41,6 +41,13 @@ describe('category against status', () => {
     expect(markdown).toContain('Shape (a), 10 runs');
   });
 
+  test('seeds of two groups are refused', () => {
+    const groups = { settings: [1, 2], reported: [3] };
+    const of = (...seeds) => seeds.flatMap((seed) => parseRaw(raw(['stable'], { seed })));
+    expect(() => tables(of(1, 2), labels, groups)).not.toThrow();
+    expect(() => tables(of(1, 3), labels, groups)).toThrow('not all of one group');
+  });
+
   test('a test without a label stops it', () => {
     expect(() => matrix(parseRaw(raw(['stable'])), {})).toThrow('t001');
   });

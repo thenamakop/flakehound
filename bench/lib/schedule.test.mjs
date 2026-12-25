@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { executionsOf, seedWarning, shapes } from './schedule.mjs';
+import { executionsOf, Refusal, seedsFor, shapes } from './schedule.mjs';
 
 const OUTAGES = [20, 48, 76, 89];
 const all = shapes(200);
@@ -48,12 +48,54 @@ describe('the three shapes of history', () => {
   });
 });
 
-describe('the warning about seeds that are kept for the report', () => {
-  const reported = [3];
+describe('which seeds a run may use', () => {
+  // Made-up groups: no test names a seed that is kept for the reported numbers.
+  const groups = { settings: [1, 2], reported: [3, 4] };
+  const chosen = (asked) => seedsFor({ quick: false, frozen: null, groups, ...asked });
+  const frozen = JSON.stringify({
+    suspectStreaks: 3,
+    brokenAfter: 3,
+    failureRate: 0.05,
+    confidence: 0.95,
+    massMinFailures: 5,
+    massShare: 0.2,
+    recurringRuns: 3,
+  });
 
-  test('is given when such a seed is used in a quick run, and only then', () => {
-    expect(seedWarning([1, 3], { quick: true, reported })).toMatch(/seed 3.*reported numbers/);
-    expect(seedWarning([1, 2], { quick: true, reported })).toBeNull();
-    expect(seedWarning([3], { quick: false, reported })).toBeNull();
+  test('a full run needs a group, and takes all its seeds or some of them', () => {
+    expect(() => chosen({})).toThrow(/--group settings or --group reported/);
+    expect(() => chosen({ group: 'both' })).toThrow(/--group settings or --group reported/);
+    expect(chosen({ group: 'settings' })).toEqual({ seeds: [1, 2], settings: {} });
+    expect(chosen({ group: 'settings', seeds: [2] }).seeds).toEqual([2]);
+    expect(() => chosen({ group: 'settings', seeds: [1, 3] })).toThrow(/not of the settings group/);
+  });
+
+  test('a quick run uses the settings seeds only', () => {
+    expect(chosen({ quick: true }).seeds).toEqual([1]);
+    expect(chosen({ quick: true, seeds: [2] }).seeds).toEqual([2]);
+    expect(() => chosen({ quick: true, seeds: [3] })).toThrow(/--quick/);
+    expect(() => chosen({ quick: true, group: 'reported', frozen })).toThrow(/--quick/);
+  });
+
+  test('the reported seeds need the frozen settings, and are measured with them', () => {
+    expect(() => chosen({ group: 'reported' })).toThrow(/frozen-settings\.json/);
+    expect(chosen({ group: 'reported', frozen })).toEqual({
+      seeds: [3, 4],
+      settings: JSON.parse(frozen),
+    });
+    expect(chosen({ group: 'reported', frozen }).settings.failureRate).toBe(0.05);
+  });
+
+  test('the frozen file names the seven settings and nothing else', () => {
+    const { recurringRuns: _, ...six } = JSON.parse(frozen);
+    const bad = [
+      JSON.stringify(six),
+      JSON.stringify({ ...JSON.parse(frozen), totalShare: 0.8 }),
+      'not json',
+      '[]',
+    ];
+    for (const text of bad) {
+      expect(() => chosen({ group: 'reported', frozen: text })).toThrow(Refusal);
+    }
   });
 });
