@@ -1,4 +1,4 @@
-// What the detector said, against what each test is. The only reader of bench/labels.json.
+// What the detector said, against what each test is. Reads bench/labels.json, as only analysis scripts do.
 // usage: node bench/lib/metrics.mjs <raw.csv> <folder for the tables>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
