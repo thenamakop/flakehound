@@ -11,6 +11,8 @@ test('what a value costs', () => {
     { shape: 'b', test: 'b1', first_broken: '3' },
     { shape: 'b', test: 'b1', first_broken: '5' },
     { shape: 'b', test: 's1', first_broken: '' },
+    // Another shape, which must not be counted.
+    { shape: 'c', test: 'b1', first_broken: '9' },
   ];
   expect(costs(of, first, labels, 'b')).toEqual({
     stableCalledStable: '1/2',

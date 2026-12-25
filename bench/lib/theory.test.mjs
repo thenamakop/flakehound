@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { centralRange, decidedBy, failedBy, flakyBy, runsFor, suspectAfter } from './theory.mjs';
+import {
+  centralRange,
+  comparisons,
+  decidedBy,
+  failedBy,
+  flakyBy,
+  runsFor,
+  suspectAfter,
+} from './theory.mjs';
 
 test('the runs needed are those of design 5.2', () => {
   expect([0.2, 0.1, 0.05, 0.02, 0.01].map((p) => runsFor(p, 0.95))).toEqual([14, 29, 59, 149, 299]);
@@ -58,6 +66,19 @@ test('the central 99% of a binomial count', () => {
   // The other side of a share near 1.
   const [low, high] = centralRange(150, 0.1);
   expect(centralRange(150, 0.9)).toEqual([150 - high, 150 - low]);
+});
+
+// Of 50 tests each: none failed where most should have, all failed where not all should have.
+test('a count below the range is a gap, as one above it is', () => {
+  const labels = { none: 'random-20', all: 'random-1' };
+  const rows = (test, first_failed) =>
+    Array.from({ length: 50 }, () => ({ test, shape: 'a', first_failed }));
+  const first = [...rows('none', ''), ...rows('all', '1')];
+  const found = comparisons({ raw: [], first, calls: [] }, labels);
+  expect(found.map((c) => [c.observed, c.gap])).toEqual([
+    ...Array(3).fill([50, true]),
+    ...Array(3).fill([0, true]),
+  ]);
 });
 
 test('rerun has decided once it has seen a pass and a failure', () => {

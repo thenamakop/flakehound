@@ -100,6 +100,14 @@ describe('the right answer for a test that must not be accused', () => {
     expect(of('regression', 'a', 70)).toBe('insufficient data');
   });
 
+  // The regression fails in commits 60 to 69: two fail by run 61, three by run 62.
+  test('as many of the last results must fail as brokenAfter says', () => {
+    expect(of('regression', 'a', 61)).toBe('insufficient data');
+    expect(of('regression', 'a', 61, { ...defaults, brokenAfter: 2 })).toBe('broken');
+    expect(of('regression', 'a', 62, { ...defaults, brokenAfter: 4 })).toBe('insufficient data');
+    expect(of('broken', 'a', 10, { ...defaults, brokenAfter: 4 })).toBe('broken');
+  });
+
   test('a flaky test is to be called flaky', () => {
     expect(of('random-1', 'a', 10)).toBe('flaky');
   });
