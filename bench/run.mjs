@@ -1,0 +1,113 @@
+// The benchmark: the suites with JUnit output, the records as CI writes them, and what the
+// detector says about each test. The metrics script alone then compares that with the labels.
+// usage: node bench/run.mjs [--quick] [--analyze-only] [--out <folder>] [--seeds 1,2]
+//        [--concurrency <n>] [--exec <script that stands in for the suites>]
+import { execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs, promisify } from 'node:util';
+import { checkExecution } from './check.mjs';
+import { execute, prepare } from './exec.mjs';
+import { WORKERS } from './generate.mjs';
+import { measure } from './lib/measure.mjs';
+import { historyOf, readExecution, recordOf } from './lib/records.mjs';
+import {
+  executionsOf,
+  REPORTED_SEEDS,
+  SETTINGS_SEEDS,
+  seedWarning,
+  shapes,
+} from './lib/schedule.mjs';
+import { folderOf, inParallel, isComplete, obtain, RUNNERS } from './lib/store.mjs';
+import { TESTS } from './lib/table.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const results = join(here, 'results');
+const { values } = parseArgs({
+  options: {
+    quick: { type: 'boolean', default: false },
+    'analyze-only': { type: 'boolean', default: false },
+    out: { type: 'string', default: results },
+    seeds: { type: 'string' },
+    concurrency: { type: 'string' },
+    exec: { type: 'string' },
+  },
+});
+const { quick } = values;
+const out = resolve(values.out);
+const records = quick ? 20 : 200;
+const points = [10, 20, 50, 100, 200].filter((n) => n <= records);
+const seeds =
+  values.seeds?.split(',').map(Number) ??
+  (quick ? SETTINGS_SEEDS.slice(0, 1) : [...SETTINGS_SEEDS, ...REPORTED_SEEDS]);
+const warning = seedWarning(seeds, { quick });
+if (warning) console.warn(warning);
+
+// Each execution uses one core, so half of them stay free.
+const half = Math.max(1, Math.floor(availableParallelism() / 2));
+const limit = Math.min(WORKERS, half, Number(values.concurrency ?? half));
+const expected = Object.fromEntries(
+  RUNNERS.map((runner) => [runner, TESTS.filter((t) => t.runner === runner).length]),
+);
+
+const suites = join(out, 'suites');
+if (!values.exec && !values['analyze-only']) await prepare(suites);
+const run = values.exec
+  ? (folder, { seed, commit, draw }) =>
+      promisify(execFile)(process.execPath, [values.exec, folder], {
+        env: { ...process.env, BENCH_SEED: seed, BENCH_COMMIT: commit, BENCH_DRAW: draw },
+      })
+  : (folder, execution, worker) => execute(folder, execution, { suites, worker });
+
+const began = performance.now();
+const seconds = () => Math.round((performance.now() - began) / 1000);
+const needed = executionsOf(records);
+const raw = ['seed,shape,runs,test,status,any,mixed,flip'];
+const detection = ['seed,shape,test,first_failed,first_flaky,first_suspect'];
+mkdirSync(join(out, 'records'), { recursive: true });
+
+for (const seed of seeds) {
+  if (values['analyze-only']) {
+    const missing = needed.filter((e) => !isComplete(folderOf(out, { seed, ...e }), expected));
+    if (missing.length > 0) throw new Error(`seed ${seed}: ${missing.length} executions missing`);
+  }
+  await inParallel(needed, limit, (execution, worker) =>
+    obtain({ seed, ...execution }, { results: out, expected, run, check: checkExecution, worker }),
+  );
+  console.log(`seed ${seed}: ${needed.length} executions, all as the seed says (${seconds()} s)`);
+
+  const jobs = new Map();
+  for (const { commit, draw } of needed) {
+    const folder = folderOf(out, { seed, commit, draw });
+    jobs.set(`${commit} ${draw}`, await readExecution(folder, suites));
+  }
+  const stored = [];
+  for (const [shape, entries] of Object.entries(shapes(records))) {
+    const made = entries.map((entry, index) =>
+      recordOf(jobs.get(`${entry.commit} ${entry.draw}`), { ...entry, seed, index }, suites),
+    );
+    for (const one of made) stored.push(JSON.stringify({ shape, ...one }));
+    const { rows, first } = measure(historyOf(made), points);
+    for (const r of rows) {
+      raw.push([seed, shape, r.runs, r.test, r.status, r.any, r.mixed, r.flip].join(','));
+    }
+    for (const f of first) {
+      detection.push([seed, shape, f.test, f.failed, f.flaky, f.suspect].join(','));
+    }
+  }
+  const text = `${stored.join('\n')}\n`;
+  writeFileSync(join(out, 'records', `seed-${seed}.ndjson`), text);
+  const hash = createHash('sha256').update(text).digest('hex');
+  console.log(`seed ${seed}: records ${hash} (${seconds()} s)`);
+}
+
+writeFileSync(join(out, 'raw.csv'), `${raw.join('\n')}\n`);
+writeFileSync(join(out, 'detection.csv'), `${detection.join('\n')}\n`);
+// Small tables of the full run are tracked. Anything else stays with its raw output.
+const tables = quick || out !== results ? join(out, 'tables') : join(here, 'tables');
+const metrics = join(here, 'lib', 'metrics.mjs');
+process.stdout.write(execFileSync(process.execPath, [metrics, join(out, 'raw.csv'), tables]));
+console.log(`done in ${seconds()} s, at most ${limit} executions at once`);
