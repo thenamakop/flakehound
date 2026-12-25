@@ -27,3 +27,4 @@ Both stay out of v0.1.0 and go on the roadmap. Counting failure streaks (ADR 000
 
 - An order-dependent test can still be found as `flaky` or `suspect`. Only the hint about its cause is missing.
 - We would revisit git mode if the Phase 7 benchmark shows that real regressions are often called `suspect`.
+- **Measured on 2026-12-25.** 0 of 50 regression results were called `suspect` at 200 runs. Each such test has only one breakage, so this is weak evidence ([evaluation](../EVALUATION.md)).

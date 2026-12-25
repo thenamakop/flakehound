@@ -34,3 +34,4 @@ One table defines which two results may be compared. Details: [section 2.5](../d
 - A nightly run on the default branch is the cheapest source of same-commit evidence, so the docs recommend one.
 - **Corrected on 2026-12-23, the day this was accepted and before it was published.** The first text named only the test and the environment as causes. In [Luo et al. (2014)](https://doi.org/10.1145/2635868.2635920), 24% of the fixes for flaky tests changed the code under test, and 94% of those fixed a bug in it. The rules did not change.
 - ADR 0009 sets the statistical rule and its numbers. ADR 0011 decides what may fail a build.
+- **Measured on 2026-12-25.** On the seeded benchmark, after 200 runs that include a nightly run, `flaky` found 476 of 550 flaky results and `suspect` alone added 8, all of them flaky. `flaky` was also given to all 80 tests that failed only in four outages ([evaluation](../EVALUATION.md)).

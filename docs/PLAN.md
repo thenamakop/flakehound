@@ -288,6 +288,13 @@ The harness runs each suite R times across simulated commits, feeds the JUnit ou
 
 Total: about 3–4 weeks of part-time work. After v0.1.0, flakeverdict is used on crabraft's simulation test suite, which runs thousands of seeded tests and emits JUnit through cargo-nextest.
 
+Phases 0 to 7 are done (2026-12-25). The results of Phase 7 are in [`docs/EVALUATION.md`](EVALUATION.md).
+
+Later ideas for the benchmark:
+
+- A group of truly flaky tests that fail together. The rule for recurring groups is there to find them, and the benchmark has none.
+- Outages that differ from each other, so that the three numbers about mass failures can be judged.
+
 ## 11. Risks
 
 | Risk | Likelihood | Mitigation |

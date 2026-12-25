@@ -35,3 +35,4 @@ If the same group fails together in 3 or more workflow runs, it is a group that 
 - "Transient" describes a pattern, not a proven cause. A change that adds a race to several tests looks the same, and the message says that the change is not ruled out.
 - During an outage that spans several commits, tests show `broken` until they pass again.
 - The benchmark in Phase 7 needs an outage category to adjust the numbers 5, 20% and 3.
+- **Measured on 2026-12-25.** The benchmark has an outage category, 80 tests that fail only in four outages. The four are identical, so it can't adjust the numbers 5, 20% and 3. With the defaults, all 80 are called `flaky`, as a recurring group ([evaluation](../EVALUATION.md)).

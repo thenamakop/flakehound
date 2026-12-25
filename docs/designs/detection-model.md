@@ -14,7 +14,7 @@ It answers in two layers:
 
 One rule outranks the others. Calling a real regression flaky can ship the regression, while missing a flake costs little. When the evidence is unclear, flakeverdict says so and does not say `flaky`.
 
-This document replaces sections 5 and 6 of the project plan, and section 7 where it differs (section 12). Numbers marked *tunable* are defaults that the Phase 7 benchmark will adjust.
+This document replaces sections 5 and 6 of the project plan, and section 7 where it differs (section 12). Numbers marked *tunable* are defaults. Phase 7 varied seven of them on the benchmark and kept all seven: 3 failure streaks, 3 failures in a row, a smallest failure rate of 2%, a confidence of 95%, and the numbers 5, 20% and 3 for mass failures ([evaluation](../EVALUATION.md)). No tried value was clearly better, which does not show that these are the best ones. The benchmark could not judge the numbers 5, 20% and 3, because its four outages are identical and it has no group of truly flaky tests that fail together. It could not measure what a lower number of streaks costs, because no healthy test in it breaks twice. The other *tunable* numbers were not varied.
 
 ## 1. Test identity
 

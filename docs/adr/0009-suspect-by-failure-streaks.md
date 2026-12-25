@@ -41,3 +41,4 @@ The Wilson interval stays, but only to show how uncertain a failure rate is. The
 - Short histories depend on same-commit evidence and `flakeverdict rerun` instead.
 - A test that was really broken and fixed three times is also called `suspect`. That is acceptable, because `suspect` excuses nothing.
 - The settings `n_min` and `f_min` from the plan no longer exist.
+- **Measured on 2026-12-25.** 2, 4 and 5 failure streaks were tried against 3, and the default stays. The cost of a lower number could not be measured, because no healthy test in the benchmark breaks twice. The failures in a row, the failure rate and the confidence were varied and kept too. The raw window was not varied ([evaluation](../EVALUATION.md)).

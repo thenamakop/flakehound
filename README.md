@@ -340,7 +340,7 @@ Exit codes:
 | 4 | CLI: analyze, rerun, gate, quarantine | Done |
 | 5 | GitHub Action with artifact-based history | Done |
 | 6 | HTML report and quarantine gate | Done |
-| 7 | Evaluation on a seeded benchmark, plus dogfooding | Planned |
+| 7 | Evaluation on a seeded benchmark, plus dogfooding | Done |
 | 8 | Documentation, demo and v0.1.0 release candidate | Planned |
 
 ## Design documents
