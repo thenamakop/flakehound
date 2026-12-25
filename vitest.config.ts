@@ -18,6 +18,16 @@ export default defineConfig({
       project('action', 'action'),
       // These start processes, many of them for `rerun`.
       project('cli', undefined, { globalSetup: ['test/build.ts'], testTimeout: 60_000 }),
+      // The benchmark's own code. Its suites are not tests of this project and never run here.
+      {
+        test: {
+          name: 'bench',
+          root: 'bench',
+          include: ['lib/**/*.test.mjs'],
+          globalSetup: ['../packages/cli/test/build.ts'],
+          testTimeout: 60_000,
+        },
+      },
     ],
     coverage: {
       provider: 'v8',
