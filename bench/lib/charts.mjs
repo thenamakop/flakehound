@@ -131,12 +131,7 @@ export function wronglyAccused(rows) {
   const body = [
     '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="s2" width="6" height="6"/><line class="hatch" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>',
     text(20, 26, title, ' class="title"'),
-    text(
-      20,
-      46,
-      'Shape (b), 200 runs, seeds 201 to 205. Outages included.',
-      ' class="muted"',
-    ),
+    text(20, 46, 'Shape (b), 200 runs, seeds 201 to 205. Outages included.', ' class="muted"'),
     text(20, 64, 'A bar is the share of its category. Shorter is better.', ' class="muted"'),
   ];
   for (const [i, { name, fill }] of RULES.entries()) {
