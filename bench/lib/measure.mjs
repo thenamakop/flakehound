@@ -46,14 +46,14 @@ function compare(part, tests, settings) {
 
 /**
  * `rows`: each test at each of `points`. `first`: for each test the run, counted from 1, in which
- * it first failed, was first called `flaky` and was first called `suspect`; empty for never.
+ * it first failed and was first called `flaky`, `suspect` and `broken`; empty for never.
  */
 export function measure(history, points, settings = readSettings()) {
   const failed = failuresByTest(history);
   const first = new Map(
     [...failed].map(([id, results]) => {
       const at = results.indexOf(true);
-      return [id, { failed: at < 0 ? '' : at + 1, flaky: '', suspect: '' }];
+      return [id, { failed: at < 0 ? '' : at + 1, flaky: '', suspect: '', broken: '' }];
     }),
   );
   const rows = [];
@@ -61,7 +61,7 @@ export function measure(history, points, settings = readSettings()) {
     const part = { ...history, records: history.records.slice(0, runs) };
     const { tests } = statuses(part, { settings });
     for (const { id, status } of tests) {
-      if (status === 'flaky' || status === 'suspect') first.get(id)[status] ||= runs;
+      if (status !== 'stable' && status !== 'insufficient data') first.get(id)[status] ||= runs;
     }
     if (!points.includes(runs)) continue;
     compare(part, tests, settings);

@@ -70,7 +70,10 @@ function frozenSettings(text) {
  * The seeds of a run and the settings to measure with. `frozen` is the committed text of
  * bench/frozen-settings.json, or null.
  */
-export function seedsFor({ group, quick, seeds, frozen, groups = GROUPS }) {
+export function seedsFor({ group, quick, sweep, seeds, frozen, groups = GROUPS }) {
+  if (sweep && (quick || group !== 'settings')) {
+    throw new Refusal('--sweep varies settings, and runs with --group settings only');
+  }
   if (quick) {
     const asked = seeds ?? groups.settings.slice(0, 1);
     if (group !== undefined || !asked.every((seed) => groups.settings.includes(seed))) {

@@ -86,6 +86,12 @@ describe('which seeds a run may use', () => {
     expect(chosen({ group: 'reported', frozen }).settings.failureRate).toBe(0.05);
   });
 
+  test('settings are varied on the settings group only', () => {
+    expect(chosen({ group: 'settings', sweep: true }).seeds).toEqual([1, 2]);
+    expect(() => chosen({ group: 'reported', sweep: true, frozen })).toThrow(/--sweep/);
+    expect(() => chosen({ quick: true, sweep: true })).toThrow(/--sweep/);
+  });
+
   test('the frozen file names the seven settings and nothing else', () => {
     const { recurringRuns: _, ...six } = JSON.parse(frozen);
     const bad = [
