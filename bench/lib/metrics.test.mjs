@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { matrix, parseRaw, rightAnswer, tables } from './metrics.mjs';
+import { accused, matrix, parseRaw, rightAnswer, score, tables } from './metrics.mjs';
 
 const labels = { t001: 'stable', t002: 'stable', t003: 'random-5', t004: 'broken' };
 const HEADER = 'seed,shape,runs,test,status,any,mixed,flip';
@@ -33,7 +33,9 @@ describe('category against status', () => {
       ...parseRaw(raw(['stable', 'flaky', 'suspect', 'broken'], { seed: 2 })),
       ...parseRaw(raw(['stable', 'stable', 'flaky', 'broken'], { runs: 20 })),
     ];
-    const { csv, markdown } = tables(rows, labels);
+    const files = tables(rows, labels);
+    const csv = files['category-status.csv'];
+    const markdown = files['results.md'];
     expect(csv).toContain(
       'shape,runs,category,tests,broken,flaky,suspect,insufficient data,stable,right\n',
     );
@@ -48,7 +50,7 @@ describe('category against status', () => {
       ...parseRaw(raw(['stable', 'stable', 'flaky', 'broken'])),
       ...parseRaw(raw(['flaky', 'flaky', 'flaky', 'broken'], { shape: 'b' })),
     ];
-    const { csv } = tables(rows, labels);
+    const csv = tables(rows, labels)['category-status.csv'];
     expect(csv).toContain('a,10,stable,2,0,0,0,0,2,0\n');
     expect(csv).toContain('b,10,stable,2,0,2,0,0,0,0\n');
   });
@@ -100,5 +102,80 @@ describe('the right answer for a test that must not be accused', () => {
 
   test('a flaky test is to be called flaky', () => {
     expect(of('random-1', 'a', 10)).toBe('flaky');
+  });
+});
+
+describe('precision, recall and F1', () => {
+  // f1 to f4 are flaky; the others must not be accused.
+  const of = {
+    f1: 'random-1',
+    f2: 'random-20',
+    f3: 'order',
+    f4: 'timing',
+    s1: 'stable',
+    o1: 'outage',
+    b1: 'broken',
+  };
+  const rows = (statuses, seed = 1) =>
+    Object.keys(of).map((test, i) => ({ seed, test, status: statuses[i], any: '0', flip: '0' }));
+  const everything = rows(Array(7).fill('flaky'));
+  const nothing = rows(Array(7).fill('insufficient data'));
+
+  test('a detector that calls everything flaky', () => {
+    const with_ = score(everything, of, 'flaky', { outages: true });
+    expect(with_).toMatchObject({ tp: 4, fp: 3, fn: 0, recall: { value: 1 } });
+    expect(with_.precision.value).toBeCloseTo(4 / 7, 10);
+    expect(with_.f1.value).toBeCloseTo(8 / 11, 10);
+    const without = score(everything, of, 'flaky', { outages: false });
+    expect(without).toMatchObject({ tp: 4, fp: 2, fn: 0 });
+  });
+
+  test('a detector that calls nothing', () => {
+    const found = score(nothing, of, 'flaky', { outages: true });
+    expect(found).toMatchObject({ tp: 0, fp: 0, fn: 4, recall: { value: 0 }, f1: { value: 0 } });
+    expect(found.precision).toEqual({ value: null });
+  });
+
+  test('flaky tests called broken, stable or suspect are misses', () => {
+    const some = rows(['broken', 'stable', 'suspect', 'flaky', 'stable', 'stable', 'broken']);
+    const flaky = score(some, of, 'flaky', { outages: true });
+    expect(flaky).toMatchObject({ tp: 1, fp: 0, fn: 3 });
+    expect(flaky.missed).toEqual({ broken: 1, suspect: 1, 'insufficient data': 0, stable: 1 });
+    expect(score(some, of, 'flaky or suspect', { outages: true })).toMatchObject({ tp: 2, fn: 2 });
+  });
+
+  test('a simple rule reads its own column', () => {
+    const marked = nothing.map((row) => ({ ...row, flip: row.test === 'f1' ? '1' : '0' }));
+    expect(score(marked, of, 'flip', { outages: true })).toMatchObject({ tp: 1, fn: 3 });
+  });
+
+  // Design 5.3: 10 failures in 100 runs give 5.5% to 17.4%. For F1 = 2J / (1 + J) the same ends
+  // of J = TP / (TP + FP + FN) are put through the formula.
+  test('the intervals, and the lowest and highest seed', () => {
+    const one = { x: 'order' };
+    for (let i = 0; i < 90; i++) one[`s${i}`] = 'stable';
+    for (let i = 0; i < 9; i++) one[`y${i}`] = 'timing';
+    const all = Object.keys(one).map((test) => ({ seed: 1, test, status: 'flaky' }));
+    const found = score(all, one, 'flaky', { outages: true });
+    expect(found).toMatchObject({ tp: 10, fp: 90, fn: 0 });
+    expect([found.precision.low, found.precision.high]).toEqual([
+      expect.closeTo(0.0552, 4),
+      expect.closeTo(0.1744, 4),
+    ]);
+    expect([found.f1.low, found.f1.high]).toEqual([
+      expect.closeTo((2 * 0.0552) / 1.0552, 3),
+      expect.closeTo((2 * 0.1744) / 1.1744, 3),
+    ]);
+    const two = [...everything, ...rows(['flaky', ...Array(6).fill('insufficient data')], 2)];
+    const seeds = score(two, of, 'flaky', { outages: true });
+    expect(seeds.recall).toMatchObject({ value: 5 / 8, min: 0.25, max: 1 });
+  });
+
+  test('the share of each category that is wrongly accused', () => {
+    expect(accused(everything, of, 'flaky')).toEqual([
+      expect.objectContaining({ category: 'stable', called: 1, units: 1, share: 1 }),
+      expect.objectContaining({ category: 'broken', called: 1, units: 1 }),
+      expect.objectContaining({ category: 'outage', called: 1, units: 1 }),
+    ]);
   });
 });
