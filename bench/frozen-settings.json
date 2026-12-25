@@ -1,0 +1,9 @@
+{
+  "suspectStreaks": 3,
+  "brokenAfter": 3,
+  "failureRate": 0.02,
+  "confidence": 0.95,
+  "massMinFailures": 5,
+  "massShare": 0.2,
+  "recurringRuns": 3
+}
