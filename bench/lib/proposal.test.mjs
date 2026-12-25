@@ -18,3 +18,10 @@ test('a value passes only if it is better in every seed and worse in none', () =
   expect(judge(seeds([0.5, 0.6], [0.6, 0.7]), byDefault.either, ['stable'])).toBe(false);
   expect(judge(byDefault.flaky)).toBe(false);
 });
+
+test('a precision that is not defined is neither better nor worse', () => {
+  const views = (precision, recall) => ({ flaky: seeds([precision, recall]) });
+  expect(passes(views(null, 0), views(0.5, 0.1), [])).toBe(true);
+  expect(passes(views(0.5, 0.1), views(null, 0.2), [])).toBe(true);
+  expect(passes(views(0.5, 0.1), views(null, 0.1), [])).toBe(false);
+});

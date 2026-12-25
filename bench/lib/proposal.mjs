@@ -28,8 +28,9 @@ export function passes(byDefault, byValue, newlyAccused) {
   for (const [view, seeds] of Object.entries(byDefault)) {
     for (const measure of ['precision', 'recall']) {
       const pairs = seeds.map((seed, i) => [seed[measure], byValue[view][i][measure]]);
-      if (pairs.some(([was, is]) => is < was)) return false;
-      better ||= pairs.every(([was, is]) => is > was);
+      const known = pairs.filter(([was, is]) => was !== null && is !== null);
+      if (known.some(([was, is]) => is < was)) return false;
+      better ||= known.length === pairs.length && known.every(([was, is]) => is > was);
     }
   }
   return better && newlyAccused.length === 0;

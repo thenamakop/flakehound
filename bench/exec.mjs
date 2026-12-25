@@ -3,11 +3,14 @@
 // BENCH_SEED, BENCH_COMMIT and BENCH_DRAW say which execution. Without BENCH_DRAW the draw is
 // FLAKEVERDICT_RUN_INDEX, so that `flakeverdict rerun` can use this as its test command.
 import { execFile } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { checkExecution } from './check.mjs';
 import { generate } from './generate.mjs';
+import { RUNNERS } from './lib/store.mjs';
 
 const exec = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -113,5 +116,19 @@ if (import.meta.main) {
     draw: Number(process.env.BENCH_DRAW ?? process.env.FLAKEVERDICT_RUN_INDEX ?? 1),
   };
   const worker = Number(process.env.BENCH_WORKER ?? 0);
-  console.log(JSON.stringify(await execute(folder, execution, { suites, worker })));
+  // The reports are checked before they are handed over. If one differs from the seed, the
+  // caller gets none, and they stay where they were made.
+  const made = mkdtempSync(join(tmpdir(), 'bench-exec-'));
+  const took = await execute(made, execution, { suites, worker });
+  try {
+    checkExecution(made, execution);
+  } catch (error) {
+    throw new Error(`${error.message}\nthe reports are kept in ${made}`);
+  }
+  mkdirSync(folder, { recursive: true });
+  for (const runner of RUNNERS) {
+    copyFileSync(join(made, `${runner}.xml`), join(folder, `${runner}.xml`));
+  }
+  rmSync(made, { recursive: true, force: true });
+  console.log(JSON.stringify(took));
 }
