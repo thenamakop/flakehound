@@ -46,11 +46,17 @@ const rules = {
   },
   victim: (_, { group }) => state.has(group),
   random: (name, { p }) => drawn(name) < p,
-  // Two timers on one event loop: the one with the shorter time always fires first.
+  // Two timers on one event loop: the one with the shorter time always fires first. Both are
+  // cleared, or the loser of an earlier test could reorder these two on a stalled machine.
   timing: (name) =>
     new Promise((resolve) => {
-      setTimeout(() => resolve(false), drawn(name) < ${LATE_SHARE} ? 40 : 5);
-      setTimeout(() => resolve(true), 20);
+      const timers = [];
+      const settle = (late) => {
+        timers.forEach(clearTimeout);
+        resolve(late);
+      };
+      timers.push(setTimeout(() => settle(false), drawn(name) < ${LATE_SHARE} ? 40 : 5));
+      timers.push(setTimeout(() => settle(true), 20));
     }),
   broken: () => true,
   fixed: () => commit < ${FIXED_AT},
