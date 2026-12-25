@@ -1,0 +1,99 @@
+part,what,observed,units,expected,low,high,gap
+first failure,random-1: failed by run 69 (c = 0.5),74,150,0.5002,59,91,0
+first failure,random-1: failed by run 161 (c = 0.8),121,150,0.8017,107,132,0
+first failure,random-1: failed by run 200 (c = 0.95),131,150,0.8660,119,140,0
+first failure,random-5: failed by run 14 (c = 0.5),81,150,0.5123,61,93,0
+first failure,random-5: failed by run 32 (c = 0.8),125,150,0.8063,108,133,0
+first failure,random-5: failed by run 59 (c = 0.95),146,150,0.9515,135,148,0
+first failure,random-20: failed by run 4 (c = 0.5),92,150,0.5904,73,104,0
+first failure,random-20: failed by run 8 (c = 0.8),127,150,0.8322,112,136,0
+first failure,random-20: failed by run 14 (c = 0.95),145,150,0.9560,136,149,0
+first failure,timing: failed by run 7 (c = 0.5),19,50,0.5217,17,35,0
+first failure,timing: failed by run 16 (c = 0.8),38,50,0.8147,33,47,0
+first failure,timing: failed by run 29 (c = 0.95),45,50,0.9529,43,50,0
+first failure,order: failed by run 2 (c = 0.5),25,50,0.5556,19,37,0
+first failure,order: failed by run 4 (c = 0.8),41,50,0.8025,32,47,0
+first failure,order: failed by run 8 (c = 0.95),48,50,0.9610,44,50,0
+first flaky,random-1: (b) by 10,11,150,0.0392,1,13,0
+first flaky,random-1: (b) by 20,17,150,0.0769,4,21,0
+first flaky,random-1: (b) by 50,40,150,0.1730,15,38,1
+first flaky,random-1: (b) by 100,60,150,0.3091,32,61,0
+first flaky,random-1: (b) by 200,88,150,0.5369,65,96,0
+first flaky,random-5: (b) by 10,16,150,0.1810,16,40,0
+first flaky,random-5: (b) by 20,40,150,0.3292,35,64,0
+first flaky,random-5: (b) by 50,83,150,0.6121,76,107,0
+first flaky,random-5: (b) by 100,119,150,0.8416,114,137,0
+first flaky,random-5: (b) by 200,148,150,0.9785,141,150,0
+first flaky,random-20: (b) by 10,99,150,0.5376,65,96,1
+first flaky,random-20: (b) by 20,127,150,0.7862,105,130,0
+first flaky,random-20: (b) by 50,146,150,0.9739,140,150,0
+first flaky,random-20: (b) by 100,150,150,0.9992,148,150,0
+first flaky,random-20: (b) by 200,150,150,1.0000,150,150,0
+first flaky,timing: (b) by 10,10,50,0.3276,8,25,0
+first flaky,timing: (b) by 20,20,50,0.5479,18,36,0
+first flaky,timing: (b) by 50,39,50,0.8475,35,48,0
+first flaky,timing: (b) by 100,49,50,0.9742,45,50,0
+first flaky,timing: (b) by 200,50,50,0.9995,49,50,0
+first flaky,order: (b) by 10,34,50,0.6914,26,43,0
+first flaky,order: (b) by 20,48,50,0.9047,39,50,0
+first flaky,order: (b) by 50,50,50,0.9961,48,50,0
+first flaky,order: (b) by 100,50,50,1.0000,50,50,0
+first flaky,order: (b) by 200,50,50,1.0000,50,50,0
+first flaky,random-1: (c) by 10,19,150,0.0952,6,24,0
+first flaky,random-1: (c) by 20,30,150,0.1813,16,40,0
+first flaky,random-1: (c) by 50,59,150,0.3873,43,74,0
+first flaky,random-1: (c) by 100,96,150,0.6246,78,109,0
+first flaky,random-1: (c) by 200,132,150,0.8591,117,139,0
+first flaky,random-5: (c) by 10,50,150,0.3929,44,74,0
+first flaky,random-5: (c) by 20,96,150,0.6315,79,110,0
+first flaky,random-5: (c) by 50,140,150,0.9132,127,145,0
+first flaky,random-5: (c) by 100,149,150,0.9925,145,150,0
+first flaky,random-5: (c) by 200,150,150,0.9999,149,150,0
+first flaky,random-20: (c) by 10,124,150,0.8546,116,139,0
+first flaky,random-20: (c) by 20,147,150,0.9789,142,150,0
+first flaky,random-20: (c) by 50,150,150,0.9999,149,150,0
+first flaky,random-20: (c) by 100,150,150,1.0000,150,150,0
+first flaky,random-20: (c) by 200,150,150,1.0000,150,150,0
+first flaky,timing: (c) by 10,32,50,0.6293,23,40,0
+first flaky,timing: (c) by 20,45,50,0.8626,36,49,0
+first flaky,timing: (c) by 50,49,50,0.9922,47,50,0
+first flaky,timing: (c) by 100,50,50,0.9999,50,50,0
+first flaky,timing: (c) by 200,50,50,1.0000,50,50,0
+first flaky,order: (c) by 10,48,50,0.9471,43,50,0
+first flaky,order: (c) by 20,50,50,0.9972,48,50,0
+first flaky,order: (c) by 50,50,50,1.0000,50,50,0
+first flaky,order: (c) by 100,50,50,1.0000,50,50,0
+first flaky,order: (c) by 200,50,50,1.0000,50,50,0
+suspect,random-1: (a) at 10,0,150,0.0001,0,1,0
+suspect,random-1: (a) at 20,0,150,0.0006,0,1,0
+suspect,random-1: (a) at 50,3,150,0.0111,0,6,0
+suspect,random-1: (a) at 100,14,150,0.0688,3,19,0
+suspect,random-1: (a) at 200,55,150,0.3044,32,60,0
+suspect,random-5: (a) at 10,0,150,0.0056,0,4,0
+suspect,random-5: (a) at 20,7,150,0.0495,2,15,0
+suspect,random-5: (a) at 50,54,150,0.4057,46,76,0
+suspect,random-5: (a) at 100,128,150,0.8544,116,139,0
+suspect,random-5: (a) at 200,150,150,0.9966,147,150,0
+suspect,random-20: (a) at 10,22,150,0.1750,15,39,0
+suspect,random-20: (a) at 20,103,150,0.6673,85,115,0
+suspect,random-20: (a) at 50,150,150,0.9891,144,150,0
+suspect,random-20: (a) at 100,147,150,0.9920,145,150,0
+suspect,random-20: (a) at 200,149,150,0.9920,145,150,0
+suspect,timing: (a) at 10,0,50,0.0354,0,6,0
+suspect,timing: (a) at 20,6,50,0.2321,5,20,0
+suspect,timing: (a) at 50,42,50,0.8493,35,48,0
+suspect,timing: (a) at 100,48,50,0.9957,48,50,0
+suspect,timing: (a) at 200,50,50,0.9990,49,50,0
+suspect,order: (a) at 10,19,50,0.4131,12,30,0
+suspect,order: (a) at 20,46,50,0.9246,41,50,0
+suspect,order: (a) at 50,46,50,0.9630,44,50,0
+suspect,order: (a) at 100,48,50,0.9630,44,50,0
+suspect,order: (a) at 200,48,50,0.9630,44,50,0
+rerun,random-5: decided by run 10,51,150,0.4013,45,76,0
+rerun,random-5: decided by run 20,87,150,0.6415,81,111,0
+rerun,random-5: decided by run 50,141,150,0.9231,129,146,0
+rerun,random-5: decided by run 100,149,150,0.9941,146,150,0
+rerun,random-20: decided by run 10,135,150,0.8926,123,143,0
+rerun,random-20: decided by run 20,148,150,0.9885,144,150,0
+rerun,random-20: decided by run 50,150,150,1.0000,150,150,0
+rerun,random-20: decided by run 100,150,150,1.0000,150,150,0

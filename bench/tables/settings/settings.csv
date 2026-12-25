@@ -1,0 +1,553 @@
+setting,value,shape,runs,rule,outages,tp,fp,fn,precision,recall,f1
+default,,a,50,flaky,with,0,0,550,,0.0000,0.0000
+default,,a,50,flaky,without,0,0,550,,0.0000,0.0000
+default,,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+default,,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+default,,a,200,flaky,with,0,0,550,,0.0000,0.0000
+default,,a,200,flaky,without,0,0,550,,0.0000,0.0000
+default,,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+default,,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+default,,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+default,,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+default,,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+default,,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+default,,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+default,,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+default,,b,200,flaky or suspect,with,482,400,68,0.5465,0.8764,0.6732
+default,,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+default,,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+default,,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+default,,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+default,,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+default,,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+default,,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+default,,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+default,,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+suspectStreaks,2,a,50,flaky,with,0,0,550,,0.0000,0.0000
+suspectStreaks,2,a,50,flaky,without,0,0,550,,0.0000,0.0000
+suspectStreaks,2,a,50,flaky or suspect,with,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,2,a,50,flaky or suspect,without,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,2,a,200,flaky,with,0,0,550,,0.0000,0.0000
+suspectStreaks,2,a,200,flaky,without,0,0,550,,0.0000,0.0000
+suspectStreaks,2,a,200,flaky or suspect,with,484,0,66,1.0000,0.8800,0.9362
+suspectStreaks,2,a,200,flaky or suspect,without,484,0,66,1.0000,0.8800,0.9362
+suspectStreaks,2,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,2,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,2,b,50,flaky or suspect,with,402,0,148,1.0000,0.7309,0.8445
+suspectStreaks,2,b,50,flaky or suspect,without,402,0,148,1.0000,0.7309,0.8445
+suspectStreaks,2,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+suspectStreaks,2,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+suspectStreaks,2,b,200,flaky or suspect,with,493,400,57,0.5521,0.8964,0.6833
+suspectStreaks,2,b,200,flaky or suspect,without,493,0,57,1.0000,0.8964,0.9453
+suspectStreaks,2,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,2,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,2,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,2,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,2,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+suspectStreaks,2,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+suspectStreaks,2,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+suspectStreaks,2,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+suspectStreaks,4,a,50,flaky,with,0,0,550,,0.0000,0.0000
+suspectStreaks,4,a,50,flaky,without,0,0,550,,0.0000,0.0000
+suspectStreaks,4,a,50,flaky or suspect,with,246,0,304,1.0000,0.4473,0.6181
+suspectStreaks,4,a,50,flaky or suspect,without,246,0,304,1.0000,0.4473,0.6181
+suspectStreaks,4,a,200,flaky,with,0,0,550,,0.0000,0.0000
+suspectStreaks,4,a,200,flaky,without,0,0,550,,0.0000,0.0000
+suspectStreaks,4,a,200,flaky or suspect,with,419,0,131,1.0000,0.7618,0.8648
+suspectStreaks,4,a,200,flaky or suspect,without,419,0,131,1.0000,0.7618,0.8648
+suspectStreaks,4,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,4,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,4,b,50,flaky or suspect,with,365,0,185,1.0000,0.6636,0.7978
+suspectStreaks,4,b,50,flaky or suspect,without,365,0,185,1.0000,0.6636,0.7978
+suspectStreaks,4,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+suspectStreaks,4,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+suspectStreaks,4,b,200,flaky or suspect,with,474,400,76,0.5423,0.8618,0.6657
+suspectStreaks,4,b,200,flaky or suspect,without,474,0,76,1.0000,0.8618,0.9258
+suspectStreaks,4,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,4,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,4,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,4,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,4,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+suspectStreaks,4,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+suspectStreaks,4,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+suspectStreaks,4,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+suspectStreaks,5,a,50,flaky,with,0,0,550,,0.0000,0.0000
+suspectStreaks,5,a,50,flaky,without,0,0,550,,0.0000,0.0000
+suspectStreaks,5,a,50,flaky or suspect,with,215,0,335,1.0000,0.3909,0.5621
+suspectStreaks,5,a,50,flaky or suspect,without,215,0,335,1.0000,0.3909,0.5621
+suspectStreaks,5,a,200,flaky,with,0,0,550,,0.0000,0.0000
+suspectStreaks,5,a,200,flaky,without,0,0,550,,0.0000,0.0000
+suspectStreaks,5,a,200,flaky or suspect,with,395,0,155,1.0000,0.7182,0.8360
+suspectStreaks,5,a,200,flaky or suspect,without,395,0,155,1.0000,0.7182,0.8360
+suspectStreaks,5,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,5,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+suspectStreaks,5,b,50,flaky or suspect,with,358,0,192,1.0000,0.6509,0.7885
+suspectStreaks,5,b,50,flaky or suspect,without,358,0,192,1.0000,0.6509,0.7885
+suspectStreaks,5,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+suspectStreaks,5,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+suspectStreaks,5,b,200,flaky or suspect,with,472,400,78,0.5413,0.8582,0.6639
+suspectStreaks,5,b,200,flaky or suspect,without,472,0,78,1.0000,0.8582,0.9237
+suspectStreaks,5,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,5,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,5,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,5,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+suspectStreaks,5,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+suspectStreaks,5,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+suspectStreaks,5,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+suspectStreaks,5,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+brokenAfter,2,a,50,flaky,with,0,0,550,,0.0000,0.0000
+brokenAfter,2,a,50,flaky,without,0,0,550,,0.0000,0.0000
+brokenAfter,2,a,50,flaky or suspect,with,281,0,269,1.0000,0.5109,0.6763
+brokenAfter,2,a,50,flaky or suspect,without,281,0,269,1.0000,0.5109,0.6763
+brokenAfter,2,a,200,flaky,with,0,0,550,,0.0000,0.0000
+brokenAfter,2,a,200,flaky,without,0,0,550,,0.0000,0.0000
+brokenAfter,2,a,200,flaky or suspect,with,443,0,107,1.0000,0.8055,0.8922
+brokenAfter,2,a,200,flaky or suspect,without,443,0,107,1.0000,0.8055,0.8922
+brokenAfter,2,b,50,flaky,with,349,0,201,1.0000,0.6345,0.7764
+brokenAfter,2,b,50,flaky,without,349,0,201,1.0000,0.6345,0.7764
+brokenAfter,2,b,50,flaky or suspect,with,369,0,181,1.0000,0.6709,0.8030
+brokenAfter,2,b,50,flaky or suspect,without,369,0,181,1.0000,0.6709,0.8030
+brokenAfter,2,b,200,flaky,with,467,400,83,0.5386,0.8491,0.6591
+brokenAfter,2,b,200,flaky,without,467,0,83,1.0000,0.8491,0.9184
+brokenAfter,2,b,200,flaky or suspect,with,478,400,72,0.5444,0.8691,0.6695
+brokenAfter,2,b,200,flaky or suspect,without,478,0,72,1.0000,0.8691,0.9300
+brokenAfter,2,c,50,flaky,with,446,0,104,1.0000,0.8109,0.8956
+brokenAfter,2,c,50,flaky,without,446,0,104,1.0000,0.8109,0.8956
+brokenAfter,2,c,50,flaky or suspect,with,446,0,104,1.0000,0.8109,0.8956
+brokenAfter,2,c,50,flaky or suspect,without,446,0,104,1.0000,0.8109,0.8956
+brokenAfter,2,c,200,flaky,with,531,400,19,0.5704,0.9655,0.7171
+brokenAfter,2,c,200,flaky,without,531,0,19,1.0000,0.9655,0.9824
+brokenAfter,2,c,200,flaky or suspect,with,531,400,19,0.5704,0.9655,0.7171
+brokenAfter,2,c,200,flaky or suspect,without,531,0,19,1.0000,0.9655,0.9824
+brokenAfter,4,a,50,flaky,with,0,0,550,,0.0000,0.0000
+brokenAfter,4,a,50,flaky,without,0,0,550,,0.0000,0.0000
+brokenAfter,4,a,50,flaky or suspect,with,298,0,252,1.0000,0.5418,0.7028
+brokenAfter,4,a,50,flaky or suspect,without,298,0,252,1.0000,0.5418,0.7028
+brokenAfter,4,a,200,flaky,with,0,0,550,,0.0000,0.0000
+brokenAfter,4,a,200,flaky,without,0,0,550,,0.0000,0.0000
+brokenAfter,4,a,200,flaky or suspect,with,455,0,95,1.0000,0.8273,0.9055
+brokenAfter,4,a,200,flaky or suspect,without,455,0,95,1.0000,0.8273,0.9055
+brokenAfter,4,b,50,flaky,with,357,0,193,1.0000,0.6491,0.7872
+brokenAfter,4,b,50,flaky,without,357,0,193,1.0000,0.6491,0.7872
+brokenAfter,4,b,50,flaky or suspect,with,377,0,173,1.0000,0.6855,0.8134
+brokenAfter,4,b,50,flaky or suspect,without,377,0,173,1.0000,0.6855,0.8134
+brokenAfter,4,b,200,flaky,with,474,400,76,0.5423,0.8618,0.6657
+brokenAfter,4,b,200,flaky,without,474,0,76,1.0000,0.8618,0.9258
+brokenAfter,4,b,200,flaky or suspect,with,485,400,65,0.5480,0.8818,0.6760
+brokenAfter,4,b,200,flaky or suspect,without,485,0,65,1.0000,0.8818,0.9372
+brokenAfter,4,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,4,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,4,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,4,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,4,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+brokenAfter,4,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+brokenAfter,4,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+brokenAfter,4,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+brokenAfter,5,a,50,flaky,with,0,0,550,,0.0000,0.0000
+brokenAfter,5,a,50,flaky,without,0,0,550,,0.0000,0.0000
+brokenAfter,5,a,50,flaky or suspect,with,298,0,252,1.0000,0.5418,0.7028
+brokenAfter,5,a,50,flaky or suspect,without,298,0,252,1.0000,0.5418,0.7028
+brokenAfter,5,a,200,flaky,with,0,0,550,,0.0000,0.0000
+brokenAfter,5,a,200,flaky,without,0,0,550,,0.0000,0.0000
+brokenAfter,5,a,200,flaky or suspect,with,455,0,95,1.0000,0.8273,0.9055
+brokenAfter,5,a,200,flaky or suspect,without,455,0,95,1.0000,0.8273,0.9055
+brokenAfter,5,b,50,flaky,with,358,0,192,1.0000,0.6509,0.7885
+brokenAfter,5,b,50,flaky,without,358,0,192,1.0000,0.6509,0.7885
+brokenAfter,5,b,50,flaky or suspect,with,378,0,172,1.0000,0.6873,0.8147
+brokenAfter,5,b,50,flaky or suspect,without,378,0,172,1.0000,0.6873,0.8147
+brokenAfter,5,b,200,flaky,with,475,400,75,0.5429,0.8636,0.6667
+brokenAfter,5,b,200,flaky,without,475,0,75,1.0000,0.8636,0.9268
+brokenAfter,5,b,200,flaky or suspect,with,486,400,64,0.5485,0.8836,0.6769
+brokenAfter,5,b,200,flaky or suspect,without,486,0,64,1.0000,0.8836,0.9382
+brokenAfter,5,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,5,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,5,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,5,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+brokenAfter,5,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+brokenAfter,5,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+brokenAfter,5,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+brokenAfter,5,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+failureRate,0.01,a,50,flaky,with,0,0,550,,0.0000,0.0000
+failureRate,0.01,a,50,flaky,without,0,0,550,,0.0000,0.0000
+failureRate,0.01,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+failureRate,0.01,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+failureRate,0.01,a,200,flaky,with,0,0,550,,0.0000,0.0000
+failureRate,0.01,a,200,flaky,without,0,0,550,,0.0000,0.0000
+failureRate,0.01,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+failureRate,0.01,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+failureRate,0.01,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+failureRate,0.01,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+failureRate,0.01,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+failureRate,0.01,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+failureRate,0.01,b,200,flaky,with,482,400,68,0.5465,0.8764,0.6732
+failureRate,0.01,b,200,flaky,without,482,0,68,1.0000,0.8764,0.9341
+failureRate,0.01,b,200,flaky or suspect,with,492,400,58,0.5516,0.8945,0.6824
+failureRate,0.01,b,200,flaky or suspect,without,492,0,58,1.0000,0.8945,0.9443
+failureRate,0.01,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.01,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.01,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.01,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.01,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+failureRate,0.01,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+failureRate,0.01,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+failureRate,0.01,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+failureRate,0.05,a,50,flaky,with,0,0,550,,0.0000,0.0000
+failureRate,0.05,a,50,flaky,without,0,0,550,,0.0000,0.0000
+failureRate,0.05,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+failureRate,0.05,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+failureRate,0.05,a,200,flaky,with,0,0,550,,0.0000,0.0000
+failureRate,0.05,a,200,flaky,without,0,0,550,,0.0000,0.0000
+failureRate,0.05,a,200,flaky or suspect,with,424,0,126,1.0000,0.7709,0.8706
+failureRate,0.05,a,200,flaky or suspect,without,424,0,126,1.0000,0.7709,0.8706
+failureRate,0.05,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+failureRate,0.05,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+failureRate,0.05,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+failureRate,0.05,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+failureRate,0.05,b,200,flaky,with,410,0,140,1.0000,0.7455,0.8542
+failureRate,0.05,b,200,flaky,without,410,0,140,1.0000,0.7455,0.8542
+failureRate,0.05,b,200,flaky or suspect,with,440,0,110,1.0000,0.8000,0.8889
+failureRate,0.05,b,200,flaky or suspect,without,440,0,110,1.0000,0.8000,0.8889
+failureRate,0.05,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.05,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.05,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.05,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.05,c,200,flaky,with,503,400,47,0.5570,0.9145,0.6924
+failureRate,0.05,c,200,flaky,without,503,0,47,1.0000,0.9145,0.9554
+failureRate,0.05,c,200,flaky or suspect,with,503,400,47,0.5570,0.9145,0.6924
+failureRate,0.05,c,200,flaky or suspect,without,503,0,47,1.0000,0.9145,0.9554
+failureRate,0.1,a,50,flaky,with,0,0,550,,0.0000,0.0000
+failureRate,0.1,a,50,flaky,without,0,0,550,,0.0000,0.0000
+failureRate,0.1,a,50,flaky or suspect,with,294,0,256,1.0000,0.5345,0.6967
+failureRate,0.1,a,50,flaky or suspect,without,294,0,256,1.0000,0.5345,0.6967
+failureRate,0.1,a,200,flaky,with,0,0,550,,0.0000,0.0000
+failureRate,0.1,a,200,flaky,without,0,0,550,,0.0000,0.0000
+failureRate,0.1,a,200,flaky or suspect,with,376,0,174,1.0000,0.6836,0.8121
+failureRate,0.1,a,200,flaky or suspect,without,376,0,174,1.0000,0.6836,0.8121
+failureRate,0.1,b,50,flaky,with,322,0,228,1.0000,0.5855,0.7385
+failureRate,0.1,b,50,flaky,without,322,0,228,1.0000,0.5855,0.7385
+failureRate,0.1,b,50,flaky or suspect,with,344,0,206,1.0000,0.6255,0.7696
+failureRate,0.1,b,50,flaky or suspect,without,344,0,206,1.0000,0.6255,0.7696
+failureRate,0.1,b,200,flaky,with,345,0,205,1.0000,0.6273,0.7709
+failureRate,0.1,b,200,flaky,without,345,0,205,1.0000,0.6273,0.7709
+failureRate,0.1,b,200,flaky or suspect,with,391,0,159,1.0000,0.7109,0.8310
+failureRate,0.1,b,200,flaky or suspect,without,391,0,159,1.0000,0.7109,0.8310
+failureRate,0.1,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.1,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.1,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.1,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+failureRate,0.1,c,200,flaky,with,460,400,90,0.5349,0.8364,0.6525
+failureRate,0.1,c,200,flaky,without,460,0,90,1.0000,0.8364,0.9109
+failureRate,0.1,c,200,flaky or suspect,with,460,400,90,0.5349,0.8364,0.6525
+failureRate,0.1,c,200,flaky or suspect,without,460,0,90,1.0000,0.8364,0.9109
+confidence,0.8,a,50,flaky,with,0,0,550,,0.0000,0.0000
+confidence,0.8,a,50,flaky,without,0,0,550,,0.0000,0.0000
+confidence,0.8,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+confidence,0.8,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+confidence,0.8,a,200,flaky,with,0,0,550,,0.0000,0.0000
+confidence,0.8,a,200,flaky,without,0,0,550,,0.0000,0.0000
+confidence,0.8,a,200,flaky or suspect,with,435,0,115,1.0000,0.7909,0.8832
+confidence,0.8,a,200,flaky or suspect,without,435,0,115,1.0000,0.7909,0.8832
+confidence,0.8,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+confidence,0.8,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+confidence,0.8,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+confidence,0.8,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+confidence,0.8,b,200,flaky,with,435,0,115,1.0000,0.7909,0.8832
+confidence,0.8,b,200,flaky,without,435,0,115,1.0000,0.7909,0.8832
+confidence,0.8,b,200,flaky or suspect,with,454,0,96,1.0000,0.8255,0.9044
+confidence,0.8,b,200,flaky or suspect,without,454,0,96,1.0000,0.8255,0.9044
+confidence,0.8,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+confidence,0.8,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+confidence,0.8,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+confidence,0.8,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+confidence,0.8,c,200,flaky,with,517,400,33,0.5638,0.9400,0.7048
+confidence,0.8,c,200,flaky,without,517,0,33,1.0000,0.9400,0.9691
+confidence,0.8,c,200,flaky or suspect,with,517,400,33,0.5638,0.9400,0.7048
+confidence,0.8,c,200,flaky or suspect,without,517,0,33,1.0000,0.9400,0.9691
+confidence,0.9,a,50,flaky,with,0,0,550,,0.0000,0.0000
+confidence,0.9,a,50,flaky,without,0,0,550,,0.0000,0.0000
+confidence,0.9,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+confidence,0.9,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+confidence,0.9,a,200,flaky,with,0,0,550,,0.0000,0.0000
+confidence,0.9,a,200,flaky,without,0,0,550,,0.0000,0.0000
+confidence,0.9,a,200,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+confidence,0.9,a,200,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+confidence,0.9,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+confidence,0.9,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+confidence,0.9,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+confidence,0.9,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+confidence,0.9,b,200,flaky,with,461,400,89,0.5354,0.8382,0.6534
+confidence,0.9,b,200,flaky,without,461,0,89,1.0000,0.8382,0.9120
+confidence,0.9,b,200,flaky or suspect,with,474,400,76,0.5423,0.8618,0.6657
+confidence,0.9,b,200,flaky or suspect,without,474,0,76,1.0000,0.8618,0.9258
+confidence,0.9,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+confidence,0.9,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+confidence,0.9,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+confidence,0.9,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+confidence,0.9,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+confidence,0.9,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+confidence,0.9,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+confidence,0.9,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+confidence,0.99,a,50,flaky,with,0,0,550,,0.0000,0.0000
+confidence,0.99,a,50,flaky,without,0,0,550,,0.0000,0.0000
+confidence,0.99,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+confidence,0.99,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+confidence,0.99,a,200,flaky,with,0,0,550,,0.0000,0.0000
+confidence,0.99,a,200,flaky,without,0,0,550,,0.0000,0.0000
+confidence,0.99,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+confidence,0.99,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+confidence,0.99,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+confidence,0.99,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+confidence,0.99,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+confidence,0.99,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+confidence,0.99,b,200,flaky,with,482,400,68,0.5465,0.8764,0.6732
+confidence,0.99,b,200,flaky,without,482,0,68,1.0000,0.8764,0.9341
+confidence,0.99,b,200,flaky or suspect,with,492,400,58,0.5516,0.8945,0.6824
+confidence,0.99,b,200,flaky or suspect,without,492,0,58,1.0000,0.8945,0.9443
+confidence,0.99,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+confidence,0.99,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+confidence,0.99,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+confidence,0.99,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+confidence,0.99,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+confidence,0.99,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+confidence,0.99,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+confidence,0.99,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,3,a,50,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,3,a,50,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,3,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+massMinFailures,3,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+massMinFailures,3,a,200,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,3,a,200,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,3,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+massMinFailures,3,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+massMinFailures,3,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+massMinFailures,3,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+massMinFailures,3,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+massMinFailures,3,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+massMinFailures,3,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+massMinFailures,3,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+massMinFailures,3,b,200,flaky or suspect,with,482,400,68,0.5465,0.8764,0.6732
+massMinFailures,3,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+massMinFailures,3,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,3,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,3,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,3,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,3,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,3,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,3,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,3,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,10,a,50,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,10,a,50,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,10,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+massMinFailures,10,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+massMinFailures,10,a,200,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,10,a,200,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,10,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+massMinFailures,10,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+massMinFailures,10,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+massMinFailures,10,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+massMinFailures,10,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+massMinFailures,10,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+massMinFailures,10,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+massMinFailures,10,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+massMinFailures,10,b,200,flaky or suspect,with,482,400,68,0.5465,0.8764,0.6732
+massMinFailures,10,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+massMinFailures,10,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,10,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,10,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,10,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,10,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,10,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,10,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,10,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,20,a,50,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,20,a,50,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,20,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+massMinFailures,20,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+massMinFailures,20,a,200,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,20,a,200,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,20,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+massMinFailures,20,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+massMinFailures,20,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+massMinFailures,20,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+massMinFailures,20,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+massMinFailures,20,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+massMinFailures,20,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+massMinFailures,20,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+massMinFailures,20,b,200,flaky or suspect,with,482,400,68,0.5465,0.8764,0.6732
+massMinFailures,20,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+massMinFailures,20,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,20,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,20,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,20,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+massMinFailures,20,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,20,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,20,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,20,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,150,a,50,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,150,a,50,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,150,a,50,flaky or suspect,with,299,0,251,1.0000,0.5436,0.7044
+massMinFailures,150,a,50,flaky or suspect,without,299,0,251,1.0000,0.5436,0.7044
+massMinFailures,150,a,200,flaky,with,0,0,550,,0.0000,0.0000
+massMinFailures,150,a,200,flaky,without,0,0,550,,0.0000,0.0000
+massMinFailures,150,a,200,flaky or suspect,with,452,400,98,0.5305,0.8218,0.6448
+massMinFailures,150,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+massMinFailures,150,b,50,flaky,with,357,400,193,0.4716,0.6491,0.5463
+massMinFailures,150,b,50,flaky,without,357,0,193,1.0000,0.6491,0.7872
+massMinFailures,150,b,50,flaky or suspect,with,376,400,174,0.4845,0.6836,0.5671
+massMinFailures,150,b,50,flaky or suspect,without,376,0,174,1.0000,0.6836,0.8121
+massMinFailures,150,b,200,flaky,with,473,400,77,0.5418,0.8600,0.6648
+massMinFailures,150,b,200,flaky,without,473,0,77,1.0000,0.8600,0.9247
+massMinFailures,150,b,200,flaky or suspect,with,484,400,66,0.5475,0.8800,0.6750
+massMinFailures,150,b,200,flaky or suspect,without,484,0,66,1.0000,0.8800,0.9362
+massMinFailures,150,c,50,flaky,with,450,400,100,0.5294,0.8182,0.6429
+massMinFailures,150,c,50,flaky,without,450,0,100,1.0000,0.8182,0.9000
+massMinFailures,150,c,50,flaky or suspect,with,450,400,100,0.5294,0.8182,0.6429
+massMinFailures,150,c,50,flaky or suspect,without,450,0,100,1.0000,0.8182,0.9000
+massMinFailures,150,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,150,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+massMinFailures,150,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+massMinFailures,150,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+massShare,0.05,a,50,flaky,with,0,0,550,,0.0000,0.0000
+massShare,0.05,a,50,flaky,without,0,0,550,,0.0000,0.0000
+massShare,0.05,a,50,flaky or suspect,with,85,0,465,1.0000,0.1545,0.2677
+massShare,0.05,a,50,flaky or suspect,without,85,0,465,1.0000,0.1545,0.2677
+massShare,0.05,a,200,flaky,with,0,0,550,,0.0000,0.0000
+massShare,0.05,a,200,flaky,without,0,0,550,,0.0000,0.0000
+massShare,0.05,a,200,flaky or suspect,with,277,0,273,1.0000,0.5036,0.6699
+massShare,0.05,a,200,flaky or suspect,without,277,0,273,1.0000,0.5036,0.6699
+massShare,0.05,b,50,flaky,with,134,0,416,1.0000,0.2436,0.3918
+massShare,0.05,b,50,flaky,without,134,0,416,1.0000,0.2436,0.3918
+massShare,0.05,b,50,flaky or suspect,with,146,0,404,1.0000,0.2655,0.4195
+massShare,0.05,b,50,flaky or suspect,without,146,0,404,1.0000,0.2655,0.4195
+massShare,0.05,b,200,flaky,with,323,400,227,0.4467,0.5873,0.5075
+massShare,0.05,b,200,flaky,without,323,0,227,1.0000,0.5873,0.7400
+massShare,0.05,b,200,flaky or suspect,with,345,400,205,0.4631,0.6273,0.5328
+massShare,0.05,b,200,flaky or suspect,without,345,0,205,1.0000,0.6273,0.7709
+massShare,0.05,c,50,flaky,with,183,0,367,1.0000,0.3327,0.4993
+massShare,0.05,c,50,flaky,without,183,0,367,1.0000,0.3327,0.4993
+massShare,0.05,c,50,flaky or suspect,with,184,0,366,1.0000,0.3345,0.5014
+massShare,0.05,c,50,flaky or suspect,without,184,0,366,1.0000,0.3345,0.5014
+massShare,0.05,c,200,flaky,with,400,400,150,0.5000,0.7273,0.5926
+massShare,0.05,c,200,flaky,without,400,0,150,1.0000,0.7273,0.8421
+massShare,0.05,c,200,flaky or suspect,with,400,400,150,0.5000,0.7273,0.5926
+massShare,0.05,c,200,flaky or suspect,without,400,0,150,1.0000,0.7273,0.8421
+massShare,0.1,a,50,flaky,with,0,0,550,,0.0000,0.0000
+massShare,0.1,a,50,flaky,without,0,0,550,,0.0000,0.0000
+massShare,0.1,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+massShare,0.1,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+massShare,0.1,a,200,flaky,with,0,0,550,,0.0000,0.0000
+massShare,0.1,a,200,flaky,without,0,0,550,,0.0000,0.0000
+massShare,0.1,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+massShare,0.1,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+massShare,0.1,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+massShare,0.1,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+massShare,0.1,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+massShare,0.1,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+massShare,0.1,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+massShare,0.1,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+massShare,0.1,b,200,flaky or suspect,with,482,400,68,0.5465,0.8764,0.6732
+massShare,0.1,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+massShare,0.1,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+massShare,0.1,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+massShare,0.1,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+massShare,0.1,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+massShare,0.1,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+massShare,0.1,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+massShare,0.1,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+massShare,0.1,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+massShare,0.3,a,50,flaky,with,0,0,550,,0.0000,0.0000
+massShare,0.3,a,50,flaky,without,0,0,550,,0.0000,0.0000
+massShare,0.3,a,50,flaky or suspect,with,299,0,251,1.0000,0.5436,0.7044
+massShare,0.3,a,50,flaky or suspect,without,299,0,251,1.0000,0.5436,0.7044
+massShare,0.3,a,200,flaky,with,0,0,550,,0.0000,0.0000
+massShare,0.3,a,200,flaky,without,0,0,550,,0.0000,0.0000
+massShare,0.3,a,200,flaky or suspect,with,452,400,98,0.5305,0.8218,0.6448
+massShare,0.3,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+massShare,0.3,b,50,flaky,with,357,400,193,0.4716,0.6491,0.5463
+massShare,0.3,b,50,flaky,without,357,0,193,1.0000,0.6491,0.7872
+massShare,0.3,b,50,flaky or suspect,with,376,400,174,0.4845,0.6836,0.5671
+massShare,0.3,b,50,flaky or suspect,without,376,0,174,1.0000,0.6836,0.8121
+massShare,0.3,b,200,flaky,with,473,400,77,0.5418,0.8600,0.6648
+massShare,0.3,b,200,flaky,without,473,0,77,1.0000,0.8600,0.9247
+massShare,0.3,b,200,flaky or suspect,with,484,400,66,0.5475,0.8800,0.6750
+massShare,0.3,b,200,flaky or suspect,without,484,0,66,1.0000,0.8800,0.9362
+massShare,0.3,c,50,flaky,with,450,400,100,0.5294,0.8182,0.6429
+massShare,0.3,c,50,flaky,without,450,0,100,1.0000,0.8182,0.9000
+massShare,0.3,c,50,flaky or suspect,with,450,400,100,0.5294,0.8182,0.6429
+massShare,0.3,c,50,flaky or suspect,without,450,0,100,1.0000,0.8182,0.9000
+massShare,0.3,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+massShare,0.3,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+massShare,0.3,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+massShare,0.3,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,2,a,50,flaky,with,0,0,550,,0.0000,0.0000
+recurringRuns,2,a,50,flaky,without,0,0,550,,0.0000,0.0000
+recurringRuns,2,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+recurringRuns,2,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+recurringRuns,2,a,200,flaky,with,0,0,550,,0.0000,0.0000
+recurringRuns,2,a,200,flaky,without,0,0,550,,0.0000,0.0000
+recurringRuns,2,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+recurringRuns,2,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+recurringRuns,2,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+recurringRuns,2,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+recurringRuns,2,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+recurringRuns,2,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+recurringRuns,2,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+recurringRuns,2,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+recurringRuns,2,b,200,flaky or suspect,with,482,400,68,0.5465,0.8764,0.6732
+recurringRuns,2,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+recurringRuns,2,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,2,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,2,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,2,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,2,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+recurringRuns,2,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,2,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+recurringRuns,2,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,4,a,50,flaky,with,0,0,550,,0.0000,0.0000
+recurringRuns,4,a,50,flaky,without,0,0,550,,0.0000,0.0000
+recurringRuns,4,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+recurringRuns,4,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+recurringRuns,4,a,200,flaky,with,0,0,550,,0.0000,0.0000
+recurringRuns,4,a,200,flaky,without,0,0,550,,0.0000,0.0000
+recurringRuns,4,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+recurringRuns,4,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+recurringRuns,4,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+recurringRuns,4,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+recurringRuns,4,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+recurringRuns,4,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+recurringRuns,4,b,200,flaky,with,471,400,79,0.5408,0.8564,0.6629
+recurringRuns,4,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+recurringRuns,4,b,200,flaky or suspect,with,482,400,68,0.5465,0.8764,0.6732
+recurringRuns,4,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+recurringRuns,4,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,4,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,4,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,4,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,4,c,200,flaky,with,532,400,18,0.5708,0.9673,0.7179
+recurringRuns,4,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,4,c,200,flaky or suspect,with,532,400,18,0.5708,0.9673,0.7179
+recurringRuns,4,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,5,a,50,flaky,with,0,0,550,,0.0000,0.0000
+recurringRuns,5,a,50,flaky,without,0,0,550,,0.0000,0.0000
+recurringRuns,5,a,50,flaky or suspect,with,295,0,255,1.0000,0.5364,0.6982
+recurringRuns,5,a,50,flaky or suspect,without,295,0,255,1.0000,0.5364,0.6982
+recurringRuns,5,a,200,flaky,with,0,0,550,,0.0000,0.0000
+recurringRuns,5,a,200,flaky,without,0,0,550,,0.0000,0.0000
+recurringRuns,5,a,200,flaky or suspect,with,452,0,98,1.0000,0.8218,0.9022
+recurringRuns,5,a,200,flaky or suspect,without,452,0,98,1.0000,0.8218,0.9022
+recurringRuns,5,b,50,flaky,with,354,0,196,1.0000,0.6436,0.7832
+recurringRuns,5,b,50,flaky,without,354,0,196,1.0000,0.6436,0.7832
+recurringRuns,5,b,50,flaky or suspect,with,374,0,176,1.0000,0.6800,0.8095
+recurringRuns,5,b,50,flaky or suspect,without,374,0,176,1.0000,0.6800,0.8095
+recurringRuns,5,b,200,flaky,with,471,0,79,1.0000,0.8564,0.9226
+recurringRuns,5,b,200,flaky,without,471,0,79,1.0000,0.8564,0.9226
+recurringRuns,5,b,200,flaky or suspect,with,482,0,68,1.0000,0.8764,0.9341
+recurringRuns,5,b,200,flaky or suspect,without,482,0,68,1.0000,0.8764,0.9341
+recurringRuns,5,c,50,flaky,with,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,5,c,50,flaky,without,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,5,c,50,flaky or suspect,with,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,5,c,50,flaky or suspect,without,448,0,102,1.0000,0.8145,0.8978
+recurringRuns,5,c,200,flaky,with,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,5,c,200,flaky,without,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,5,c,200,flaky or suspect,with,532,0,18,1.0000,0.9673,0.9834
+recurringRuns,5,c,200,flaky or suspect,without,532,0,18,1.0000,0.9673,0.9834
