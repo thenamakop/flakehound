@@ -32,7 +32,7 @@ Most tools for this are hosted services. flakeverdict is open source, needs no s
                     rerun loop ──► more evidence ──► confirmed / cleared
 ```
 
-The core rule: if the same test both passed and failed on the same commit, it is flaky. Everything statistical (suspects, confidence, rerun budgets) builds on that, and the [evaluation](https://github.com/thenamakop/flakeverdict/blob/master/docs/PLAN.md#9-evaluation-plan) measures precision and recall on a benchmark of tests with known, seeded flakiness.
+The core rule: if the same test both passed and failed on the same commit, it is flaky. Everything statistical (suspects, confidence, rerun budgets) builds on that, and the [evaluation](https://github.com/thenamakop/flakeverdict/blob/master/docs/EVALUATION.md) measures precision and recall on a benchmark of tests with known, seeded flakiness. After 200 CI runs, 40 of them nightly second runs, `flaky` found 476 of 550 flaky results (110 flaky tests, five seeds). Precision was 100.0% without the outage tests and 54.3% with them, because all 80 tests that failed together in four outages, and never otherwise, were wrongly called `flaky`.
 
 ## GitHub Action
 
