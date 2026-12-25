@@ -126,7 +126,7 @@ const RULES = [
 export function wronglyAccused(rows) {
   const left = 190;
   const full = 390;
-  const top = 100;
+  const top = 118;
   const title = 'Wrongly accused results, by category';
   const body = [
     '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="s2" width="6" height="6"/><line class="hatch" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>',
@@ -134,14 +134,15 @@ export function wronglyAccused(rows) {
     text(
       20,
       46,
-      'Shape (b), 200 runs, seeds 201 to 205. Outages included. Shorter is better.',
+      'Shape (b), 200 runs, seeds 201 to 205. Outages included.',
       ' class="muted"',
     ),
+    text(20, 64, 'A bar is the share of its category. Shorter is better.', ' class="muted"'),
   ];
   for (const [i, { name, fill }] of RULES.entries()) {
     const at = 20 + i * 180;
-    body.push(`<rect ${fill} x="${at}" y="60" width="14" height="14" rx="2"/>`);
-    body.push(text(at + 20, 72, name));
+    body.push(`<rect ${fill} x="${at}" y="78" width="14" height="14" rx="2"/>`);
+    body.push(text(at + 20, 90, name));
   }
   const described = [];
   let drawn = 0;

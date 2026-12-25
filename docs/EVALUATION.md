@@ -75,7 +75,7 @@ We left the three settings about mass failures (`massMinFailures`, `massShare` a
 
 **No tried value was clearly better under this rule**, so the defaults stayed. This does not show that they are the best ones. Four tried values accused no outage test:
 
-* `recurringRuns` 5 switches off the rule for recurring groups here, because there are only four outages. On this benchmark it costs no recall, which is why the benchmark cannot judge it.
+* `recurringRuns` 5 switches off the rule for recurring groups here, because there are only four outages. On this benchmark it costs no recall. The benchmark cannot judge it, because it has no group of truly flaky tests that fail together. That is what the rule is there to find, so its loss cannot show here.
 * `confidence` 0.8, `failureRate` 0.05 and `failureRate` 0.1 cost recall. They forget evidence sooner, and the outages happen to lie far enough back. That is not the same as telling an outage apart from flakiness.
 
 See the [settings tables](../bench/tables/settings/settings.md).
@@ -194,6 +194,7 @@ We also ran `rerun` with `--max-runs 20` on tokentally, a TypeScript command-lin
 * One author wrote both the tests and the detector.
 * Precision depends on the mix of tests. Here 110 of 420 tests are flaky. A real project has far fewer, so the same mistakes would weigh more.
 * Tests that must not be accused behave the same in every seed, so five seeds say no more about them than one.
+* No truly flaky tests fail together as a group. The rule for recurring groups is there to find those, so what is lost by switching it off cannot show here.
 * We placed the outages on purpose, on the same 80 tests four times. Another timing or another group would change the outage results.
 * One CI job on one machine, on Windows only.
 
@@ -208,7 +209,10 @@ node bench/run.mjs --group reported
 node bench/lib/theory.mjs bench/results/reported - bench/tables/reported
 node bench/lib/runs-until.mjs bench/results/reported bench/tables/reported
 node bench/lib/charts.mjs
+git diff --stat -- bench/tables/reported docs/images
 ```
+
+The last command compares what you made with the tracked tables and charts. No output means the same result.
 
 The run prints a hash of the run records of each seed. On the machine above, seed 201 gave `70a029f7be377e960e0234e91748c36a8972a3cd296a2b1f81f68ab09b96868b`.
 
