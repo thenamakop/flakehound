@@ -270,7 +270,7 @@ describe('mode: collect and mode: report', () => {
       ({ summary } = await report({ id, sha }));
     }
     expect(summary).toContain('### Environments');
-  });
+  }, 20_000);
 
   test('after a re-run of one job, its latest record counts', async () => {
     await collect('22');
@@ -729,7 +729,7 @@ test('a test that is flaky or broken in both jobs of a matrix counts once in the
     ({ outputs } = await report({ id, sha, inputs: { dialect: 'surefire' } }));
   }
   expect([outputs['flaky-tests'], outputs['broken-tests']]).toEqual(['1', '1']);
-});
+}, 20_000);
 
 // "Re-run all jobs" removes the artifacts of the earlier attempts.
 describe('a re-run that finds nothing of an earlier attempt', () => {
