@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="410" viewBox="0 0 720 410" role="img" aria-labelledby="title desc">
+<title id="title">Flaky tests called flaky, by number of runs</title>
+<desc id="desc">Shape (b), seeds 201 to 205. fails 20% of runs: 150 of 150 by run 200; fails 5% of runs: 148 of 150 by run 200; fails 1% of runs: 80 of 150 by run 200.</desc>
+<style>
+svg { --surface: #ffffff; --ink: #191919; --muted: #666666; --grid: #e4e4e4; --s1: #257de0; --s2: #f47230; --s3: #00b894; }
+@media (prefers-color-scheme: dark) { svg { --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #3a3a3a; --s1: #338ced; --s2: #e76624; --s3: #00a888; } }
+text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink); }
+.title { font-size: 15px; font-weight: 600; }
+.muted { fill: var(--muted); }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.surface { fill: var(--surface); }
+.s1 { fill: var(--s1); } .s2 { fill: var(--s2); } .s3 { fill: var(--s3); }
+.line { fill: none; stroke-width: 2; }
+.l1 { stroke: var(--s1); } .l2 { stroke: var(--s2); stroke-dasharray: 9 5; } .l3 { stroke: var(--s3); stroke-dasharray: 2 4; }
+.hatch { stroke: var(--surface); stroke-width: 2; }
+</style>
+<rect class="surface" width="720" height="410" rx="6"/>
+<text x="20" y="26" class="title">Flaky tests called flaky, by number of runs</text>
+<text x="20" y="46" class="muted">Shape (b), seeds 201 to 205. Tests with a random failure rate.</text>
+<line class="grid" x1="60" x2="690" y1="350" y2="350"/>
+<text x="52" y="354" class="muted" text-anchor="end">0%</text>
+<line class="grid" x1="60" x2="690" y1="282" y2="282"/>
+<text x="52" y="286" class="muted" text-anchor="end">25%</text>
+<line class="grid" x1="60" x2="690" y1="214" y2="214"/>
+<text x="52" y="218" class="muted" text-anchor="end">50%</text>
+<line class="grid" x1="60" x2="690" y1="146" y2="146"/>
+<text x="52" y="150" class="muted" text-anchor="end">75%</text>
+<line class="grid" x1="60" x2="690" y1="78" y2="78"/>
+<text x="52" y="82" class="muted" text-anchor="end">100%</text>
+<text x="60" y="370" class="muted" text-anchor="middle">10</text>
+<text x="205.77" y="370" class="muted" text-anchor="middle">20</text>
+<text x="398.46" y="370" class="muted" text-anchor="middle">50</text>
+<text x="544.23" y="370" class="muted" text-anchor="middle">100</text>
+<text x="690" y="370" class="muted" text-anchor="middle">200</text>
+<text x="375" y="390" class="muted" text-anchor="middle">runs (log scale)</text>
+<polyline class="line l1" points="60,186.8 205.77,132.4 398.46,88.88 544.23,79.81 690,78"/>
+<circle cx="60" cy="186.8" r="4.5" class="s1" data-share="90/150" data-y="186.8"/>
+<circle cx="205.77" cy="132.4" r="4.5" class="s1" data-share="120/150" data-y="132.4"/>
+<text x="197.77" y="124.4" text-anchor="end">20%</text>
+<circle cx="398.46" cy="88.88" r="4.5" class="s1" data-share="144/150" data-y="88.88"/>
+<circle cx="544.23" cy="79.81" r="4.5" class="s1" data-share="149/150" data-y="79.81"/>
+<circle cx="690" cy="78" r="4.5" class="s1" data-share="150/150" data-y="78"/>
+<line class="line l1" x1="520" x2="556" y1="278" y2="278"/>
+<circle cx="538" cy="278" r="4.5" class="s1"/>
+<text x="564" y="282">fails 20% of runs</text>
+<polyline class="line l2" points="60,291.97 205.77,255.71 398.46,190.43 544.23,126.96 690,81.63"/>
+<rect x="56" y="287.97" width="8" height="8" class="s2" data-share="32/150" data-y="291.97"/>
+<rect x="201.77" y="251.71" width="8" height="8" class="s2" data-share="52/150" data-y="255.71"/>
+<text x="197.77" y="247.71" text-anchor="end">5%</text>
+<rect x="394.46" y="186.43" width="8" height="8" class="s2" data-share="88/150" data-y="190.43"/>
+<rect x="540.23" y="122.96" width="8" height="8" class="s2" data-share="123/150" data-y="126.96"/>
+<rect x="686" y="77.63" width="8" height="8" class="s2" data-share="148/150" data-y="81.63"/>
+<line class="line l2" x1="520" x2="556" y1="298" y2="298"/>
+<rect x="534" y="294" width="8" height="8" class="s2"/>
+<text x="564" y="302">fails 5% of runs</text>
+<polyline class="line l3" points="60,340.93 205.77,326.43 398.46,297.41 544.23,259.33 690,204.93"/>
+<path d="M 60 335.43 l 5 9 h -10 z" class="s3" data-share="5/150" data-y="340.93"/>
+<path d="M 205.77 320.93 l 5 9 h -10 z" class="s3" data-share="13/150" data-y="326.43"/>
+<text x="197.77" y="318.43" text-anchor="end">1%</text>
+<path d="M 398.46 291.91 l 5 9 h -10 z" class="s3" data-share="29/150" data-y="297.41"/>
+<path d="M 544.23 253.83 l 5 9 h -10 z" class="s3" data-share="50/150" data-y="259.33"/>
+<path d="M 690 199.43 l 5 9 h -10 z" class="s3" data-share="80/150" data-y="204.93"/>
+<line class="line l3" x1="520" x2="556" y1="318" y2="318"/>
+<path d="M 538 312.5 l 5 9 h -10 z" class="s3"/>
+<text x="564" y="322">fails 1% of runs</text>
+</svg>
